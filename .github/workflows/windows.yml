@@ -1,0 +1,55 @@
+name: Windows build
+
+# Every push and pull request: checks + production build + Windows installers (as workflow artifacts).
+# Pushing a tag like v0.1.0 also creates a DRAFT GitHub release with the installers attached;
+# publish it by hand after testing.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck, lint, test, front-end build
+        run: npm run verify
+
+      - name: Build installers and portable zip
+        shell: pwsh
+        run: ./scripts/package-release.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shinobi-windows
+          path: release/*
+          if-no-files-found: error
+
+      - name: Draft release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: gh release create $env:GITHUB_REF_NAME release/* --draft --title "SHINOBI Desktop $env:GITHUB_REF_NAME" --notes "Unsigned Windows build. See README > Distribution."

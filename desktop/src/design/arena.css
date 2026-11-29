@@ -1,0 +1,59 @@
+/* Shinobi Arena, nature clash and Jutsu Laboratory. */
+
+.arena { gap: 44px; }
+.versus { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr); gap: 12px; align-items: stretch; max-width: 900px; }
+.versus__mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.versus__seal { display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid var(--c-seal); color: var(--c-seal); font-family: var(--f-jp); font-size: 18px; transform: rotate(45deg); }
+.fighter { position: relative; display: flex; flex-direction: column; text-align: left; background: var(--c-surface); border: 1px solid var(--c-hairline); border-radius: var(--r-md); overflow: hidden; transition: border-color var(--d-quick), transform var(--d-base) var(--ease-out); }
+.fighter:hover { border-color: var(--el, var(--c-accent)); transform: translateY(-2px); }
+.fighter__art { aspect-ratio: 4 / 5; max-height: 380px; }
+.fighter__art .art__mark { font-size: 64px; }
+.fighter__edge { height: 2px; width: 32px; background: var(--el); }
+.fighter__meta { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; }
+.fighter--empty { align-items: center; justify-content: center; gap: 10px; min-height: 320px; border-style: dashed; color: var(--c-text-muted); }
+.fighter-list { margin-top: 8px; }
+.fighter-list .entity-line[aria-current='true'] { background: var(--c-surface-raised); }
+
+.arena-clash { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 18px; align-items: start; }
+@container content (min-width: 1100px) { .arena-clash { grid-template-columns: 300px minmax(0, 1fr); } }
+.nature-pickers { display: flex; flex-direction: column; gap: 18px; }
+.nature-picker { display: flex; flex-direction: column; gap: 8px; }
+.nature-picker__chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.nature-chip { position: relative; display: grid; place-items: center; width: 46px; height: 46px; border: 1px dashed var(--c-hairline); border-radius: var(--r-sm); color: var(--c-text-muted); transition: border-color var(--d-quick), background var(--d-quick), color var(--d-quick); }
+.nature-chip[data-recorded] { border-style: solid; }
+.nature-chip:hover { border-color: var(--el); color: var(--c-text); }
+.nature-chip[aria-checked='true'] { border-color: var(--el); background: var(--c-surface-raised); color: var(--el-2); }
+.nature-chip .jp-small { font-size: 16px; letter-spacing: 0; }
+.nature-chip i { position: absolute; right: 5px; top: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--el); }
+
+.sim-stage { position: relative; display: block; width: 100%; padding: 0; background: var(--c-bg-deep); border: 1px solid var(--c-border); border-radius: var(--r-sm); overflow: hidden; }
+.sim-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sim-stage__note { position: absolute; left: 12px; top: 12px; font-size: 9px; color: var(--c-text-muted); pointer-events: none; }
+.clash { display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+.clash__stage { aspect-ratio: 100 / 62; }
+.clash__name { position: absolute; bottom: 10px; color: var(--c-text-secondary); pointer-events: none; }
+.clash__name--l { left: 12px; }
+.clash__name--r { right: 12px; }
+.clash__result { display: flex; flex-direction: column; gap: 8px; }
+.chip--speculation { color: var(--c-speculation); border-color: rgba(195, 139, 224, 0.4); }
+
+.versus-table { display: flex; flex-direction: column; max-width: 900px; margin-top: 12px; }
+.versus-table__row { display: grid; grid-template-columns: minmax(0, 1fr) 200px minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--c-hairline); }
+.versus-table__row > span:first-child { text-align: right; }
+.versus-table__row > .label { text-align: center; font-size: 10px; }
+.versus-table__row--head { border-bottom-color: var(--c-border); }
+.versus-table__row--head .label { color: var(--c-text-secondary); }
+.versus-table > p { margin-top: 12px; }
+
+.lab-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 16px; }
+.lab-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 18px; align-items: center; gap: 18px; padding: 18px 20px; background: var(--c-surface); border: 1px solid var(--c-hairline); border-radius: var(--r-sm); overflow: hidden; color: var(--c-text-secondary); }
+.lab-card::before { content: ''; position: absolute; left: -30px; top: -30px; width: 120px; height: 120px; border-radius: 50%; background: var(--el-glow); opacity: 0.35; }
+.lab-card:hover { border-color: var(--el); }
+.lab-card__kanji { position: relative; font-family: var(--f-jp); font-size: 26px; color: var(--el-2); }
+.lab-card > span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; color: var(--c-text); }
+
+.jutsu-lab { display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
+.jutsu-lab__stage { aspect-ratio: 1 / 0.95; border-color: var(--el); cursor: pointer; touch-action: none; user-select: none; }
+.jutsu-lab__stage:focus-visible { outline: 2px solid var(--c-accent-bright); outline-offset: 2px; }
+.jutsu-lab__meter { height: 2px; background: var(--c-surface-high); overflow: hidden; }
+.jutsu-lab__meter > div { height: 100%; width: 100%; background: var(--el); transform: scaleX(0); transform-origin: left; }

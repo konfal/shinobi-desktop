@@ -1,0 +1,22 @@
+{
+  "name": "shinobi-desktop-repo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SHINOBI Desktop: the Naruto companion for Windows (React + Vite + Tauri 2).",
+  "workspaces": [
+    "desktop"
+  ],
+  "scripts": {
+    "app": "npm run app -w desktop",
+    "app:build": "npm run app:build -w desktop",
+    "dev": "npm run dev -w desktop",
+    "build": "npm run build -w desktop",
+    "typecheck": "npm run typecheck -w desktop",
+    "lint": "npm run lint -w desktop",
+    "test": "npm test -w desktop",
+    "verify": "npm run typecheck && npm run lint && npm test && npm run build"
+  },
+  "engines": {
+    "node": ">=22.6"
+  }
+}

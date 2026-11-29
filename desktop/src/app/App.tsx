@@ -1,0 +1,117 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+
+import { hydrateFromCache, useContentSync } from '@/services/content/sync';
+
+import { loadFonts } from '../design/fonts';
+import type { Route } from '../router/routes';
+import { ArchivesScreen } from '../screens/Archives';
+import { DiscoverScreen } from '../screens/Discover';
+import { HomeScreen } from '../screens/Home';
+import { MangaArcScreen } from '../screens/manga/Arc';
+import { MangaArchiveScreen } from '../screens/manga/Archive';
+import { MangaBrowseScreen } from '../screens/manga/Browse';
+import { MangaChapterScreen } from '../screens/manga/Chapter';
+import { MangaFinderScreen } from '../screens/manga/Finder';
+import { AcademyScreen } from '../screens/academy/Academy';
+import { IdentityScreen } from '../screens/academy/Identity';
+import { QuizScreen } from '../screens/academy/Quiz';
+import { AssistantScreen } from '../screens/Assistant';
+import { MysteriesScreen, MysteryScreen } from '../screens/Mysteries';
+import { NotFoundScreen } from '../screens/NotFound';
+import { InvestigationHome } from '../screens/scenario/InvestigationHome';
+import { ScenarioScreen } from '../screens/scenario/ScenarioScreen';
+import { DIFFICULTIES, type Difficulty } from '@/features/scenario/schema';
+import { RecordScreen } from '../screens/Record';
+import { SettingsScreen } from '../screens/Settings';
+import { ArenaScreen } from '../screens/arena/Arena';
+import { NetworkScreen } from '../screens/Network';
+import { AtlasScreen } from '../screens/atlas/Atlas';
+import { DiagnosticsScreen } from '../screens/Diagnostics';
+import { ChronicleCharacterScreen } from '../screens/chronicle/Character';
+import { ChronicleEventScreen } from '../screens/chronicle/Event';
+import { ChronicleCompareScreen, ChronicleHomeScreen, ChronicleJourneysScreen } from '../screens/chronicle/Home';
+import { TimelineAtlasScreen } from '../screens/timeline/Atlas';
+import { TimelineConnectionsScreen } from '../screens/timeline/Connections';
+import { TimelineEraScreen } from '../screens/timeline/Era';
+import { TimelineEventScreen } from '../screens/timeline/Event';
+import { TimelineExplorerScreen } from '../screens/timeline/Explorer';
+import { TimelineLearnScreen } from '../screens/timeline/Learn';
+import { TimelineLessonScreen } from '../screens/timeline/Lesson';
+import { ClassicCaseScreen } from '../screens/intel';
+import { JournalScreen } from '../screens/journal';
+import { AppShell } from '../shell/AppShell';
+import { LoadingState } from '../ui/States';
+
+/** Same policy as the mobile root layout: the bundled archive works offline; updates arrive in the background. */
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { networkMode: 'offlineFirst', refetchOnWindowFocus: false } },
+});
+
+/** Background content sync (shared): validated snapshots from Supabase, when configured. */
+function ContentSync() {
+  useContentSync();
+  return null;
+}
+
+function screenFor(route: Route) {
+  switch (route.name) {
+    case 'home': return <HomeScreen />;
+    case 'discover': return <DiscoverScreen category={route.category} />;
+    case 'archives': return <ArchivesScreen section={route.section} />;
+    case 'record': return <RecordScreen key={`${route.ref.kind}:${route.ref.id}`} entityRef={route.ref} />;
+    case 'settings': return <SettingsScreen />;
+    case 'manga': return <MangaArchiveScreen />;
+    case 'manga-browse': return <MangaBrowseScreen params={route.params} />;
+    case 'manga-finder': return <MangaFinderScreen initialQuery={route.q} />;
+    case 'manga-arc': return <MangaArcScreen key={route.id} id={route.id} />;
+    case 'manga-chapter': return <MangaChapterScreen key={route.n} n={route.n} />;
+    case 'mysteries': return <MysteriesScreen />;
+    case 'mystery': return <MysteryScreen key={route.id} id={route.id} />;
+    case 'assistant': return <AssistantScreen />;
+    case 'academy': return <AcademyScreen />;
+    case 'academy-quiz': return <QuizScreen key={route.category} category={route.category} />;
+    case 'academy-identity': return <IdentityScreen />;
+    case 'academy-trial': return <ScenarioScreen key={route.id} scenarioId={route.id} />;
+    case 'intel': return <InvestigationHome />;
+    case 'intel-play': return <ScenarioScreen key={route.id} scenarioId={route.id} difficulty={DIFFICULTIES.includes(route.d as Difficulty) ? (route.d as Difficulty) : undefined} />;
+    case 'intel-hq': case 'intel-desk': case 'intel-case': case 'intel-evidence': case 'intel-interview': return <ClassicCaseScreen route={route} />;
+    case 'journal': case 'journal-library': case 'journal-collections': case 'journal-collection': case 'journal-investigations':
+    case 'journal-investigation': case 'journal-studio': case 'journal-doc': case 'journal-dispatches': case 'journal-export':
+    case 'journal-backup': case 'journal-versions': case 'journal-save': case 'journal-reference': case 'journal-search':
+      return <JournalScreen route={route} />;
+    case 'timeline': return <TimelineAtlasScreen />;
+    case 'timeline-era': return <TimelineEraScreen key={route.id} id={route.id} />;
+    case 'timeline-event': return <TimelineEventScreen key={route.id} id={route.id} />;
+    case 'timeline-explore': return <TimelineExplorerScreen era={route.era} entity={route.entity} />;
+    case 'timeline-connections': return <TimelineConnectionsScreen focus={route.focus} />;
+    case 'timeline-learn': return <TimelineLearnScreen />;
+    case 'timeline-lesson': return <TimelineLessonScreen key={route.id} id={route.id} />;
+    case 'arena': return <ArenaScreen key={route.pick ?? ''} pick={route.pick} />;
+    case 'diagnostics': return <DiagnosticsScreen />;
+    case 'world': return <AtlasScreen key={`${route.focus ?? ''}:${route.bench ? 1 : 0}`} focus={route.focus} bench={route.bench} />;
+    case 'network': return <NetworkScreen key={route.id} id={route.id} />;
+    case 'chronicle': return <ChronicleHomeScreen />;
+    case 'chronicle-journeys': return <ChronicleJourneysScreen />;
+    case 'chronicle-compare': return <ChronicleCompareScreen a={route.a} b={route.b} />;
+    case 'chronicle-character': return <ChronicleCharacterScreen key={route.id} id={route.id} />;
+    case 'chronicle-event': return <ChronicleEventScreen key={`${route.id}:${route.as ?? ''}`} id={route.id} as={route.as} />;
+    case 'not-found': return <NotFoundScreen path={route.path} />;
+  }
+}
+
+export function App() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    // Fonts and a previously downloaded content update, as on mobile; both fall back safely.
+    Promise.allSettled([loadFonts(), hydrateFromCache()]).then(() => setReady(true));
+  }, []);
+
+  if (!ready) return <div className="boot"><LoadingState label="Opening the archive" /></div>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ContentSync />
+      <AppShell>{screenFor}</AppShell>
+    </QueryClientProvider>
+  );
+}

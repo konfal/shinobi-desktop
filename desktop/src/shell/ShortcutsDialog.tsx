@@ -1,0 +1,39 @@
+import { useEffect, useRef } from 'react';
+
+import { useUi } from '../app/uiStore';
+import { modKey } from '../platform/window';
+
+import { ALL_NAV } from './nav';
+
+/** Every keyboard shortcut the desktop actually handles (see useShortcuts). */
+export function ShortcutsDialog() {
+  const open = useUi((s) => s.shortcutsOpen);
+  const setShortcuts = useUi((s) => s.setShortcuts);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (open) closeBtn.current?.focus(); }, [open]);
+  if (!open) return null;
+  const m = modKey();
+  const rows: [string, string][] = [
+    [`${m} K  or  /`, 'Search SHINOBI'],
+    [`${m} B`, 'Collapse or expand the sidebar'],
+    [`${m} ,`, 'Spoiler protection & settings'],
+    ['Alt ←  /  Alt →', 'Back / forward'],
+    ...ALL_NAV.filter((n) => n.digit).map((n) => [`${m} ${n.digit}`, n.label] as [string, string]),
+    ['?', 'This list'],
+    ['Esc', 'Close a dialog or the navigation drawer'],
+  ];
+  return (
+    <div className="overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setShortcuts(false); }}
+      onKeyDown={(e) => { if (e.key === 'Escape') setShortcuts(false); }}>
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+        <div className="dialog__head">
+          <h2 className="heading" id="shortcuts-title">Keyboard shortcuts</h2>
+          <button ref={closeBtn} type="button" className="btn btn--quiet" onClick={() => setShortcuts(false)}>Close</button>
+        </div>
+        <dl className="shortcut-list">
+          {rows.map(([k, v]) => (<div key={k} className="shortcut-list__row"><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>))}
+        </dl>
+      </div>
+    </div>
+  );
+}

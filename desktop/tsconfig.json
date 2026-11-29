@@ -1,0 +1,66 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "moduleSuffixes": [
+      ".web",
+      ""
+    ],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [
+      "vite/client"
+    ],
+    "paths": {
+      "@/*": [
+        "../src/*"
+      ],
+      "@desktop/*": [
+        "./src/*"
+      ],
+      "expo-router": [
+        "./src/platform/shims/expo-router.d.ts"
+      ],
+      "react": [
+        "../node_modules/@types/react"
+      ],
+      "react/*": [
+        "../node_modules/@types/react/*"
+      ],
+      "zustand": [
+        "../node_modules/zustand"
+      ],
+      "zustand/*": [
+        "../node_modules/zustand/*"
+      ],
+      "zod": [
+        "../node_modules/zod"
+      ],
+      "@tanstack/react-query": [
+        "../node_modules/@tanstack/react-query"
+      ]
+    }
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src-tauri",
+    "src/**/*.test.ts"
+  ]
+}

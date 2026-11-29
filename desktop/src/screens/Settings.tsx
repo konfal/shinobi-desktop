@@ -1,0 +1,181 @@
+import { useEffect, useState } from 'react';
+
+import { useContentStore } from '@/database/contentStore';
+import { arcFor, PARTS, titleFor, TOTAL_CHAPTERS } from '@/database/manga/catalog';
+import { getVisibleEntity, type AnyEntity } from '@/database/repository';
+import type { AnimeSeries, ReaderProgress } from '@/database/types';
+import { describeProgress } from '@/features/spoilers/spoilers';
+import { remoteConfigured } from '@/services/content/sync';
+import { useUser } from '@/store/user';
+
+import { keyOf } from '../lib/entities';
+import { inTauri } from '../platform/window';
+import { Button } from '../ui/Button';
+import { Link } from '../router/router';
+import { EditorialLabel, SectionHeader } from '../ui/Editorial';
+import { EntityRow } from '../ui/EntityCard';
+import { Icon } from '../ui/Icon';
+import { EmptyState } from '../ui/States';
+
+/** Episode ranges for the two series, as the anime gate data uses them. */
+const EPISODES: Record<AnimeSeries, number> = { naruto: 220, shippuden: 500 };
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n)));
+
+export function SettingsScreen() {
+  return (
+    <div className="page page--narrow">
+      <header className="page-head">
+        <EditorialLabel>Settings · 設定</EditorialLabel>
+        <h1 className="title">Spoiler protection</h1>
+        <p className="body secondary page-head__lead">
+          Tell SHINOBI how far you are. Every screen — records, search, images, suggestions — hides what comes later.
+          The same rule as on your phone; this computer keeps its own setting.
+        </p>
+      </header>
+      <SpoilerEditor />
+      <SavedList />
+      <About />
+    </div>
+  );
+}
+
+function SpoilerEditor() {
+  const progress = useUser((s) => s.progress);
+  const setProgress = useUser((s) => s.setProgress);
+  const lastManga = progress.mode === 'manga' ? progress.chapter : 1;
+  const lastAnime = progress.mode === 'anime' ? progress : { series: 'naruto' as AnimeSeries, episode: 1 };
+
+  const choose = (mode: ReaderProgress['mode']) => {
+    if (mode === progress.mode) return;
+    if (mode === 'manga') setProgress({ mode: 'manga', chapter: lastManga });
+    else if (mode === 'anime') setProgress({ mode: 'anime', series: lastAnime.series, episode: lastAnime.episode });
+    else setProgress({ mode: 'full' });
+  };
+
+  return (
+    <section className="settings-card" aria-labelledby="sp-title">
+      <div className="settings-card__head">
+        <h2 className="subheading" id="sp-title">How far are you?</h2>
+        <span className="spoiler-chip" data-mode={progress.mode}><Icon name={progress.mode === 'full' ? 'eye' : 'lock'} size={15} />{describeProgress(progress)}</span>
+      </div>
+      <div className="segmented" role="radiogroup" aria-label="Follow the story by">
+        {([['manga', 'Manga'], ['anime', 'Anime'], ['full', 'Protection off']] as const).map(([m, label]) => (
+          <button key={m} type="button" role="radio" aria-checked={progress.mode === m} className="segmented__item" onClick={() => choose(m)}>{label}</button>
+        ))}
+      </div>
+      {progress.mode === 'manga' ? <MangaPicker chapter={progress.chapter} onCommit={(chapter) => setProgress({ mode: 'manga', chapter })} /> : null}
+      {progress.mode === 'anime' ? <AnimePicker series={progress.series} episode={progress.episode} onCommit={(series, episode) => setProgress({ mode: 'anime', series, episode })} /> : null}
+      {progress.mode === 'full' ? (
+        <p className="notice notice--warn"><Icon name="eye" size={15} />Everything is visible — including the ending, and facts whose reveal point is not yet verified.</p>
+      ) : null}
+      {progress.mode === 'anime' ? (
+        <p className="caption muted">Anime readers only see facts whose anime placement is known; anything not yet placed stays hidden, as on mobile.</p>
+      ) : null}
+    </section>
+  );
+}
+
+function MangaPicker({ chapter, onCommit }: { chapter: number; onCommit: (n: number) => void }) {
+  const [draft, setDraft] = useState(chapter);
+  useEffect(() => { setDraft(chapter); }, [chapter]);
+  const commit = (n: number) => { const v = clamp(n, 1, TOTAL_CHAPTERS); setDraft(v); if (v !== chapter) onCommit(v); };
+  const arc = arcFor(draft);
+  const title = titleFor(draft).title;
+  const part = arc ? PARTS.find((p) => p.id === arc.part) : undefined;
+  return (
+    <div className="picker">
+      <div className="picker__row">
+        <label className="picker__label label muted" htmlFor="sp-chapter">Up to chapter</label>
+        <input id="sp-chapter" className="number-input" type="number" min={1} max={TOTAL_CHAPTERS} value={draft}
+          onChange={(e) => setDraft(Number(e.target.value) || 1)}
+          onBlur={() => commit(draft)} onKeyDown={(e) => { if (e.key === 'Enter') commit(draft); }} />
+        <span className="caption muted">{`of ${TOTAL_CHAPTERS}`}</span>
+      </div>
+      <input className="range" type="range" min={1} max={TOTAL_CHAPTERS} value={draft} aria-label="Chapter"
+        onChange={(e) => setDraft(Number(e.target.value))}
+        onPointerUp={() => commit(draft)} onKeyUp={() => commit(draft)} />
+      <p className="small secondary picker__where">
+        {`Chapter ${draft}${title ? ` — ${title}` : ''}`}
+        {arc ? <span className="caption muted">{`${arc.title}${part ? ` · ${part.label}` : ''}`}</span> : null}
+      </p>
+    </div>
+  );
+}
+
+function AnimePicker({ series, episode, onCommit }: { series: AnimeSeries; episode: number; onCommit: (s: AnimeSeries, e: number) => void }) {
+  const [draft, setDraft] = useState(episode);
+  useEffect(() => { setDraft(episode); }, [episode]);
+  const max = EPISODES[series];
+  const commit = (n: number) => { const v = clamp(n, 1, max); setDraft(v); if (v !== episode) onCommit(series, v); };
+  return (
+    <div className="picker">
+      <div className="picker__row">
+        <label className="picker__label label muted" htmlFor="sp-series">Series</label>
+        <select id="sp-series" className="select" value={series} onChange={(e) => { const s = e.target.value as AnimeSeries; onCommit(s, clamp(draft, 1, EPISODES[s])); }}>
+          <option value="naruto">Naruto</option>
+          <option value="shippuden">Naruto Shippūden</option>
+        </select>
+        <label className="picker__label label muted" htmlFor="sp-episode">Up to episode</label>
+        <input id="sp-episode" className="number-input" type="number" min={1} max={max} value={draft}
+          onChange={(e) => setDraft(Number(e.target.value) || 1)}
+          onBlur={() => commit(draft)} onKeyDown={(e) => { if (e.key === 'Enter') commit(draft); }} />
+      </div>
+      <input className="range" type="range" min={1} max={max} value={draft} aria-label="Episode"
+        onChange={(e) => setDraft(Number(e.target.value))} onPointerUp={() => commit(draft)} onKeyUp={() => commit(draft)} />
+    </div>
+  );
+}
+
+function SavedList() {
+  const progress = useUser((s) => s.progress);
+  const saved = useUser((s) => s.saved);
+  const toggleSaved = useUser((s) => s.toggleSaved);
+  const items = saved.map((r) => ({ r, e: getVisibleEntity(r, progress) })).filter((x): x is { r: typeof x.r; e: AnyEntity } => !!x.e);
+  const withheld = saved.length - items.length;
+  return (
+    <section className="settings-section" aria-labelledby="saved-head">
+      <SectionHeader kanji="蔵" title="Saved records" id="saved-head"
+        caption={withheld ? `${withheld} more ${withheld === 1 ? 'is' : 'are'} hidden at your current setting and will reappear when you reach ${withheld === 1 ? 'it' : 'them'}.` : undefined} />
+      {items.length ? (
+        <ul className="saved-list">
+          {items.map(({ r, e }) => (
+            <li key={keyOf(e)} className="saved-list__row">
+              <EntityRow entity={e} />
+              <Button variant="quiet" icon="trash" onClick={() => toggleSaved(r)} aria-label={`Remove ${e.name} from saved`}>Remove</Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState kanji="蔵" title={saved.length ? 'Your saved records are hidden right now' : 'Nothing saved yet'}>
+          {saved.length ? 'They lie beyond your current spoiler setting.' : 'Use Save on any record or on Today’s discovery to keep it here.'}
+        </EmptyState>
+      )}
+    </section>
+  );
+}
+
+function About() {
+  const { version, source, publishedAt } = useContentStore();
+  const sourceLabel = source === 'bundled' ? 'Bundled with the app' : source === 'cache' ? 'A downloaded update (saved on this computer)' : 'Latest published update';
+  return (
+    <section className="settings-section" aria-labelledby="about-head">
+      <SectionHeader kanji="計" title="This computer" id="about-head" />
+      <dl className="facts facts--wide">
+        <div className="facts__row"><dt className="label muted">Archive</dt><dd>{`${sourceLabel} · version ${version}`}<span className="caption muted facts__q">{`Published ${new Date(publishedAt).toLocaleDateString()}`}</span></dd></div>
+        <div className="facts__row"><dt className="label muted">Updates</dt><dd>{remoteConfigured ? 'Checks for published archive updates in the background' : 'Not configured — this build uses the bundled archive only'}</dd></div>
+        <div className="facts__row"><dt className="label muted">Your data</dt><dd>Spoiler setting, saved and recently viewed records are stored on this computer only. They are separate from SHINOBI on your phone until sign-in and sync exist.</dd></div>
+        <div className="facts__row"><dt className="label muted">Runtime</dt><dd>{inTauri() ? 'SHINOBI Desktop (Tauri)' : 'Browser preview (development)'}</dd></div>
+      </dl>
+      <div className="settings-links">
+        <Link to={{ name: 'journal' }} className="settings-link">
+          <span><span className="bodyStrong">Journal</span><span className="caption muted">Your library, collections, investigations, writing and backups</span></span>
+          <Icon name="arrow" size={16} />
+        </Link>
+        <Link to={{ name: 'diagnostics' }} className="settings-link">
+          <span><span className="bodyStrong">Device report</span><span className="caption muted">Performance checks and app details for testing on this computer</span></span>
+          <Icon name="arrow" size={16} />
+        </Link>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,109 @@
+import { useContentStore } from '@/database/contentStore';
+import { describeProgress } from '@/features/spoilers/spoilers';
+import { useUser } from '@/store/user';
+
+import { useUi } from '../app/uiStore';
+import type { NavMode } from '../lib/layout';
+import { modKey } from '../platform/window';
+import { Link } from '../router/router';
+import { Icon } from '../ui/Icon';
+
+import { ARCHIVE_NAV, EXPERIENCE_NAV, PRIMARY_NAV, SETTINGS_NAV, type NavItem } from './nav';
+
+interface SidebarProps {
+  mode: NavMode;
+  activeKey: string;
+  /** The window is wide enough for the reader to choose sidebar or rail. */
+  canCollapse: boolean;
+}
+
+/**
+ * Primary navigation. One component, three presentations: a full sidebar,
+ * an icon rail (labels become tooltips), and a drawer for compact windows.
+ */
+export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
+  const drawerOpen = useUi((s) => s.drawerOpen);
+  const setDrawer = useUi((s) => s.setDrawer);
+  const setPalette = useUi((s) => s.setPalette);
+  const toggleSidebar = useUi((s) => s.toggleSidebar);
+  const collapsed = useUi((s) => s.sidebarCollapsed);
+  const progress = useUser((s) => s.progress);
+  const source = useContentStore((s) => s.source);
+  const rail = mode === 'rail';
+  const close = () => { if (mode === 'drawer') setDrawer(false); };
+
+  if (mode === 'drawer' && !drawerOpen) return null;
+
+  const item = (n: NavItem) => (
+    <Link key={n.key} to={n.to} className="nav-item" aria-current={activeKey === n.key ? 'page' : undefined}
+      title={rail ? n.label : undefined} onClick={close}>
+      <span className="nav-item__glyph" aria-hidden="true">
+        {n.icon ? <Icon name={n.icon} size={19} /> : <span className="nav-item__kanji">{n.kanji}</span>}
+      </span>
+      <span className="nav-item__label">{n.label}</span>
+      {!rail && n.digit ? <kbd className="nav-item__kbd">{modKey()} {n.digit}</kbd> : null}
+    </Link>
+  );
+
+  const panel = (
+    <nav className="sidebar" data-mode={mode} aria-label="Primary">
+      <div className="sidebar__brand">
+        <span className="seal" data-size="sm" aria-hidden="true">忍</span>
+        <span className="sidebar__wordmark">SHINOBI</span>
+        {mode === 'drawer' ? (
+          <button type="button" className="icon-btn sidebar__close" aria-label="Close navigation" onClick={() => setDrawer(false)}>
+            <Icon name="close" size={18} />
+          </button>
+        ) : null}
+      </div>
+
+      <button type="button" className="nav-item nav-item--search" onClick={() => setPalette(true)} title={rail ? `Search (${modKey()}+K)` : undefined}>
+        <span className="nav-item__glyph" aria-hidden="true"><Icon name="search" size={19} /></span>
+        <span className="nav-item__label">Search</span>
+        {!rail ? <kbd className="nav-item__kbd">{modKey()} K</kbd> : null}
+      </button>
+
+      <div className="sidebar__group">{PRIMARY_NAV.map(item)}</div>
+
+      <div className="sidebar__group">
+        <span className="sidebar__heading label">Archives</span>
+        {ARCHIVE_NAV.map(item)}
+      </div>
+
+      <div className="sidebar__group">
+        <span className="sidebar__heading label">Experiences</span>
+        {EXPERIENCE_NAV.map(item)}
+      </div>
+
+      <div className="sidebar__foot">
+        <Link to={SETTINGS_NAV.to} className="nav-item nav-item--status" aria-current={activeKey === SETTINGS_NAV.key ? 'page' : undefined}
+          title={rail ? `Spoiler protection: ${describeProgress(progress)}` : undefined} onClick={close}>
+          <span className="nav-item__glyph" aria-hidden="true"><Icon name={progress.mode === 'full' ? 'eye' : 'lock'} size={19} /></span>
+          <span className="nav-item__label nav-item__label--stack">
+            <span>Spoiler protection</span>
+            <span className="nav-item__sub">{describeProgress(progress)}</span>
+          </span>
+        </Link>
+        {mode !== 'drawer' ? (
+          <div className="sidebar__meta">
+            {!rail ? <span className="caption muted">{source === 'bundled' ? 'Bundled archive' : source === 'cache' ? 'Archive · saved update' : 'Archive · latest update'}</span> : null}
+            {canCollapse ? (
+              <button type="button" className="icon-btn" onClick={toggleSidebar} aria-expanded={!collapsed}
+                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={`${collapsed ? 'Expand' : 'Collapse'} sidebar (${modKey()}+B)`}>
+                <Icon name="panel" size={17} />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </nav>
+  );
+
+  if (mode !== 'drawer') return panel;
+  return (
+    <div className="drawer" role="dialog" aria-modal="true" aria-label="Navigation">
+      <div className="drawer__scrim" onClick={() => setDrawer(false)} />
+      {panel}
+    </div>
+  );
+}

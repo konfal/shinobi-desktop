@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/schemas/
+release/
+*.tsbuildinfo
+
+# Local environment (keep the sanitized example)
+.env
+.env.*
+!.env.example
+
+# Credentials and signing material: never commit
+*.pfx
+*.p12
+*.pem
+*.key
+*.jks
+*.keystore
+credentials.json
+service-account*.json
+*.tauri-signing*
+
+# Installers and archives are published as GitHub release assets, not committed
+*.msi
+*.exe
+*.zip
+*.bundle
+
+# Logs, caches, editor and OS files
+*.log
+npm-debug.*
+.vite/
+.cache/
+coverage/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
