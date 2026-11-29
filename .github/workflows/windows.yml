@@ -52,4 +52,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release create $env:GITHUB_REF_NAME release/* --draft --title "SHINOBI Desktop $env:GITHUB_REF_NAME" --notes "Unsigned Windows build. See README > Distribution."
+        run: |
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $env:GITHUB_REF_NAME already exists; its assets are left untouched. CI build is in the workflow artifact."
+            exit 0
+          }
+          $notes = "docs/releases/$env:GITHUB_REF_NAME.md"
+          if (-not (Test-Path $notes)) { $notes = $null }
+          $ghArgs = @($env:GITHUB_REF_NAME) + (Get-ChildItem release -File | ForEach-Object FullName) + @('--draft', '--title', "SHINOBI Desktop $env:GITHUB_REF_NAME")
+          if ($notes) { $ghArgs += @('--notes-file', $notes) } else { $ghArgs += @('--notes', 'Unsigned Windows build.') }
+          gh release create @ghArgs

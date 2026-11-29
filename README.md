@@ -95,7 +95,8 @@ shinobi-desktop/
 │  ├─ index.html, vite.config.ts, tsconfig*.json, eslint.config.js, package.json
 ├─ src/                         shared code used by the desktop (173 files, vendored; see src/README.md)
 ├─ assets/                      images (+ licence/attribution sidecars), audio, atlas, icon.png
-├─ docs/                        architecture, parity, data provenance, asset guide, verification report
+├─ docs/                        architecture, parity, data provenance, asset guide,
+│                               VERIFICATION.md, releases/ (release notes)
 ├─ scripts/
 │  ├─ package-release.ps1       build + collect installer, MSI, portable zip, checksums in release/
 │  ├─ sync-shared.mjs           refresh src/ and assets/ from the mobile project
@@ -215,12 +216,12 @@ builds everything and collects the distributable files in `release\`:
 
 | File | For |
 |---|---|
-| `SHINOBI_<version>_x64-setup.exe` | **Recommended installer.** Per-user install (no administrator rights), Start-menu shortcut, optional desktop shortcut, uninstaller in *Settings > Apps*. Installs WebView2 if it is missing (downloads it) |
+| `SHINOBI_<version>_x64-setup.exe` | **Recommended installer.** Per-user install by default (no administrator rights; the location can be changed on the installer's folder page), Start-menu and desktop shortcuts, uninstaller in *Settings > Apps*. Installs WebView2 if it is missing (downloads it) |
 | `SHINOBI_<version>_x64_en-US.msi` | Managed / per-machine installs |
 | `SHINOBI_<version>_x64-portable.zip` | Unzip anywhere and run `SHINOBI.exe`; nothing installed, needs WebView2 (present on Windows 10/11) |
 | `SHA256SUMS.txt` | Checksums to give testers |
 
-Use `-SkipBuild` to only re-collect after a build. The installers do not need Node.js, npm, Rust or any development tool on the tester's computer.
+Use `-SkipBuild` to only re-collect after a build. What was verified for 0.1.0 is in [docs/VERIFICATION.md](docs/VERIFICATION.md). The installers do not need Node.js, npm, Rust or any development tool on the tester's computer.
 
 **Code signing is not configured.** The installers and the executable are unsigned, so Windows SmartScreen shows *"Windows protected your PC"* on first run. Testers choose **More info → Run anyway**. For wider distribution, buy a code-signing certificate (or use Azure Trusted Signing) and set `bundle.windows.certificateThumbprint` / `signCommand` in `tauri.conf.json`; never commit the certificate.
 
