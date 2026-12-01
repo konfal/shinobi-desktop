@@ -1,6 +1,6 @@
 {
   "name": "shinobi-desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "SHINOBI Desktop — React + Vite front end in a Tauri shell. Shares logic, data and content with the mobile app through ../src.",

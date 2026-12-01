@@ -26,6 +26,12 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    # Public Supabase settings compiled into the app (accounts, sync, archive updates). The repo has no
+    # .env.local in CI, so without these variables a build silently ships with accounts off (as 0.2.0 did).
+    # Only the publishable key belongs here, never a secret or service-role key (vite.config.ts refuses those).
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -50,6 +56,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
+          if (-not $env:EXPO_PUBLIC_SUPABASE_URL -or -not $env:EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY) { throw 'Set the EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY repository variables: a release without them has no accounts or sync.' }
           $version = (Get-Content desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match the app version $version (desktop/src-tauri/tauri.conf.json). Run npm run release:version -- <x.y.z> first." }
 
