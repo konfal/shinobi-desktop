@@ -13,4 +13,6 @@ export interface SqlDriver {
   get<T = Record<string, SqlValue>>(sql: string, params?: SqlValue[]): T | undefined;
   /** Runs `fn` atomically: all of its writes land, or none do. */
   transaction(fn: () => void): void;
+  /** Closes the connection (before its file is deleted). Optional: not every host can. */
+  close?(): void;
 }

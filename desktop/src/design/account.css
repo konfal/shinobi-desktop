@@ -1,0 +1,85 @@
+/*
+ * Account, profile and cloud sync (screens/account/*).
+ *
+ * Built from the desktop's existing vocabulary — settings cards, notices,
+ * editorial labels, the blue accent, the vermilion seal kept for warnings —
+ * so the account pages read as part of SHINOBI, not as a form bolted on.
+ * Two columns on wide windows (what you are doing | who you are), one below
+ * 980 px of content width.
+ */
+
+.acct-page { gap: 32px; }
+.acct-page.page--narrow { max-width: 720px; }
+.acct-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.acct-stack--tight { gap: 4px; }
+.acct-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 28px; align-items: start; }
+.acct-aside { position: sticky; top: 24px; }
+@container content (max-width: 980px) {
+  .acct-columns { grid-template-columns: minmax(0, 1fr); }
+  .acct-aside { position: static; order: -1; }
+}
+
+.acct-card {
+  display: flex; flex-direction: column; gap: 16px; padding: 24px;
+  background: var(--c-surface); border: 1px solid var(--c-hairline); border-radius: var(--r-md);
+}
+.acct-card[data-tone='danger'] { border-color: rgba(217, 72, 43, 0.28); }
+.acct-form { gap: 18px; }
+.acct-form .row-actions { margin-top: 2px; }
+
+.acct-hero { display: flex; align-items: center; gap: 18px; }
+.acct-identity { display: flex; align-items: center; gap: 18px; }
+
+/* Fields: label above, the desktop field box, one line of help or error below. */
+.acct-field { display: flex; flex-direction: column; gap: 6px; }
+.acct-field__label { font-size: 10px; }
+.acct-field__box {
+  display: flex; align-items: center; height: 42px; padding: 0 6px 0 12px;
+  background: var(--c-bg-deep); border: 1px solid var(--c-border-subtle); border-radius: var(--r-sm);
+  transition: border-color var(--d-quick);
+}
+.acct-field__box:focus-within { border-color: var(--c-accent); }
+.acct-field[data-invalid] .acct-field__box { border-color: var(--c-seal); }
+.acct-field__box input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; color: var(--c-text); font-size: 14.5px; }
+.acct-field__box input:focus-visible { box-shadow: none; }
+.acct-field__box input:disabled { color: var(--c-text-muted); }
+.acct-field__toggle { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-sm); color: var(--c-text-muted); }
+.acct-field__toggle:hover, .acct-field__toggle[aria-pressed='true'] { color: var(--c-text); background: rgba(233, 238, 245, 0.06); }
+.acct-field__error { color: #F08A73; }
+.acct-field__good { color: var(--c-canon); }
+
+.acct-banner { display: flex; align-items: flex-start; }
+.acct-banner svg { margin-top: 3px; }
+.notice--error { border-left-color: var(--c-seal); color: var(--c-text); }
+.notice--error svg { color: var(--c-seal); }
+
+.acct-note { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-left: 2px solid var(--c-hairline); }
+.acct-link { color: var(--c-accent-bright); }
+.acct-link:hover { text-decoration: underline; }
+
+/* Avatar: picture, initial, or the guest outline figure. */
+.acct-avatar {
+  display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; object-fit: cover;
+  border: 1px solid var(--c-glass-border); background: var(--c-surface-raised); color: var(--c-text-secondary);
+}
+.acct-avatar--initial { background: var(--c-accent-deep); color: var(--c-text); font-family: var(--f-body-semibold); }
+.acct-avatar--guest { background: var(--c-bg-deep); color: var(--c-text-muted); }
+.nav-item--account .nav-item__glyph .acct-avatar { border-width: 1px; }
+
+/* Sync panel */
+.sync-panel__head { display: flex; align-items: center; gap: 14px; }
+.sync-panel__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sync-panel__text .label { font-size: 10px; }
+.sync-panel__icon {
+  display: grid; place-items: center; width: 40px; height: 40px; flex: none;
+  border: 1px solid var(--c-hairline); border-radius: var(--r-sm); background: var(--c-bg-deep); color: var(--c-text-secondary);
+}
+.sync-panel[data-tone='good'] .sync-panel__icon { color: var(--c-canon); border-color: rgba(111, 207, 151, 0.35); }
+.sync-panel[data-tone='busy'] .sync-panel__icon { color: var(--c-accent-bright); }
+.sync-panel[data-tone='warning'] .sync-panel__icon { color: var(--c-seal); border-color: rgba(217, 72, 43, 0.35); }
+.sync-panel__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 24px; padding: 14px 0; border-top: 1px solid var(--c-hairline); border-bottom: 1px solid var(--c-hairline); }
+.sync-panel__facts div { display: flex; flex-direction: column; gap: 2px; }
+.sync-spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(66, 143, 229, 0.25); border-top-color: var(--c-accent-bright); animation: sync-spin 0.9s linear infinite; }
+@keyframes sync-spin { to { transform: rotate(360deg); } }
+
+.dialog__body { display: flex; flex-direction: column; gap: 10px; }

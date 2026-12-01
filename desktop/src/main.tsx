@@ -8,9 +8,12 @@ import './design/features.css';
 import './design/timeline.css';
 import './design/chronicle.css';
 import './design/arena.css';
+import './design/appearances.css';
 import './design/atlas.css';
 import './design/intel.css';
 import './design/journal.css';
+import './design/updates.css';
+import './design/account.css';
 import { applyTheme } from './design/theme';
 import { prepareJournal } from './platform/journalDb';
 
@@ -18,5 +21,5 @@ applyTheme();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('SHINOBI: #root is missing from index.html');
-// The Journal's database opens first (a few milliseconds) so the Journal can stay synchronous, as on the phone.
+// The Journal's databases (one per identity) open first, in a few milliseconds, so the Journal can stay synchronous, as on the phone.
 void prepareJournal().finally(() => createRoot(root).render(<StrictMode><App /></StrictMode>));

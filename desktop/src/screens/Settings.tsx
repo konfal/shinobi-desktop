@@ -5,10 +5,12 @@ import { arcFor, PARTS, titleFor, TOTAL_CHAPTERS } from '@/database/manga/catalo
 import { getVisibleEntity, type AnyEntity } from '@/database/repository';
 import type { AnimeSeries, ReaderProgress } from '@/database/types';
 import { describeProgress } from '@/features/spoilers/spoilers';
+import { updateActions, useUpdates } from '@/features/updates/store';
 import { remoteConfigured } from '@/services/content/sync';
 import { useUser } from '@/store/user';
 
 import { keyOf } from '../lib/entities';
+import { statusLine } from '../lib/updateView';
 import { inTauri } from '../platform/window';
 import { Button } from '../ui/Button';
 import { Link } from '../router/router';
@@ -34,6 +36,7 @@ export function SettingsScreen() {
       </header>
       <SpoilerEditor />
       <SavedList />
+      <AppUpdatesCard />
       <About />
     </div>
   );
@@ -154,6 +157,50 @@ function SavedList() {
   );
 }
 
+/** The app's own version and updates (not the archive's content updates, which are below). */
+function AppUpdatesCard() {
+  const state = useUpdates();
+  const [version, setVersion] = useState<string | null>(null);
+  useEffect(() => {
+    if (!inTauri()) return;
+    let live = true;
+    void import('@tauri-apps/api/app').then(({ getVersion }) => getVersion()).then((v) => { if (live) setVersion(v); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const busy = state.phase === 'checking' || state.phase === 'downloading' || state.phase === 'installing';
+  const pct = state.phase === 'downloading' && state.progress !== null ? Math.round(state.progress * 100) : null;
+  return (
+    <section className="settings-card" aria-labelledby="app-updates-title">
+      <div className="settings-card__head">
+        <h2 className="subheading" id="app-updates-title">App updates</h2>
+        <span className="caption muted">{version ? `SHINOBI Desktop ${version}` : inTauri() ? 'SHINOBI Desktop' : 'Browser preview'}</span>
+      </div>
+      <div className="update-card__row">
+        <p className="small secondary" role="status" aria-live="polite">{statusLine(state)}</p>
+        {state.phase === 'disabled' ? null : (
+          <div className="update-card__actions">
+            {state.phase === 'available' || ((state.phase === 'failed' || state.phase === 'offline') && state.update) ? (
+              <Button onClick={() => void updateActions.download()}>Download and install</Button>
+            ) : null}
+            {state.phase === 'ready' ? <Button onClick={() => void updateActions.restart()}>Restart to update</Button> : null}
+            <Button variant="ghost" disabled={busy} onClick={() => void updateActions.checkNow()}>Check now</Button>
+          </div>
+        )}
+      </div>
+      {state.phase === 'downloading' ? (
+        <div className="update-card__bar" role="progressbar" aria-label="Download progress" aria-valuemin={0} aria-valuemax={100}
+          aria-valuenow={pct ?? undefined} data-indeterminate={pct === null || undefined}>
+          <span style={pct === null ? undefined : { width: `${pct}%` }} />
+        </div>
+      ) : null}
+      {state.update?.notes && (state.phase === 'available' || state.phase === 'ready') ? (
+        <p className="small secondary update-notice__body">{state.update.notes}</p>
+      ) : null}
+      <p className="caption muted">Updates come only from SHINOBI’s official releases and are installed only after their digital signature checks out. Your saved data is kept.</p>
+    </section>
+  );
+}
+
 function About() {
   const { version, source, publishedAt } = useContentStore();
   const sourceLabel = source === 'bundled' ? 'Bundled with the app' : source === 'cache' ? 'A downloaded update (saved on this computer)' : 'Latest published update';
@@ -162,11 +209,15 @@ function About() {
       <SectionHeader kanji="計" title="This computer" id="about-head" />
       <dl className="facts facts--wide">
         <div className="facts__row"><dt className="label muted">Archive</dt><dd>{`${sourceLabel} · version ${version}`}<span className="caption muted facts__q">{`Published ${new Date(publishedAt).toLocaleDateString()}`}</span></dd></div>
-        <div className="facts__row"><dt className="label muted">Updates</dt><dd>{remoteConfigured ? 'Checks for published archive updates in the background' : 'Not configured — this build uses the bundled archive only'}</dd></div>
-        <div className="facts__row"><dt className="label muted">Your data</dt><dd>Spoiler setting, saved and recently viewed records are stored on this computer only. They are separate from SHINOBI on your phone until sign-in and sync exist.</dd></div>
+        <div className="facts__row"><dt className="label muted">Archive updates</dt><dd>{remoteConfigured ? 'Checks for published archive updates in the background' : 'Not configured — this build uses the bundled archive only'}</dd></div>
+        <div className="facts__row"><dt className="label muted">Your data</dt><dd>Spoiler setting, saved and recently viewed records and the Journal are stored on this computer. Sign in and turn on sync in Account &amp; sync to keep them in your account and on your phone; until then nothing leaves this computer.</dd></div>
         <div className="facts__row"><dt className="label muted">Runtime</dt><dd>{inTauri() ? 'SHINOBI Desktop (Tauri)' : 'Browser preview (development)'}</dd></div>
       </dl>
       <div className="settings-links">
+        <Link to={{ name: 'account' }} className="settings-link">
+          <span><span className="bodyStrong">Account &amp; sync</span><span className="caption muted">Sign in, your private profile and cloud sync with your phone (optional)</span></span>
+          <Icon name="arrow" size={16} />
+        </Link>
         <Link to={{ name: 'journal' }} className="settings-link">
           <span><span className="bodyStrong">Journal</span><span className="caption muted">Your library, collections, investigations, writing and backups</span></span>
           <Icon name="arrow" size={16} />

@@ -5,7 +5,7 @@ import type { ImageRecord } from '@/database/media';
 import { galleryImages } from '@/database/repository';
 import type { EntityRef, Provenance } from '@/database/types';
 import { placeById } from '@/features/atlas/data/places';
-import { useArena } from '@/features/battle/arenaStore';
+import { addToComparison } from '@/features/appearances/actions';
 import { inRoster } from '@/features/chronicle/roster';
 import { getFeature } from '@/features/directory/registry';
 import { relatedExperiences, type RelatedLink, type RelatedTopic } from '@/features/directory/related';
@@ -138,7 +138,7 @@ export function relatedFor(ref: EntityRef, name: string, exclude: RelatedTopic[]
 }
 
 export function openRelated(link: RelatedLink) {
-  if (link.arenaPick) useArena.getState().choose('left', link.arenaPick);
+  if (link.appearancesPick) addToComparison(link.appearancesPick);
   const to = fromMobileHref(link.href);
   if (to) navigate(to);
 }

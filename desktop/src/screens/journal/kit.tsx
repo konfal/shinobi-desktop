@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { Fragment, useDeferredValue, useMemo, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 
 import { listCharacters, refOf, searchDocs } from '@/database/repository';
 import { elements } from '@/design-system/tokens';
@@ -8,7 +8,7 @@ import { KIND_LABEL, KIND_PLURAL, matchChapters, resolveKey } from '@/features/j
 import { formatWhen } from '@/features/journal/model/format';
 import { newBlockId } from '@/features/journal/model/ids';
 import { ENTITY_KINDS, keyString, PROVENANCE_LABEL, type CollectionItemType, type EntityKey, type JournalEntityKind, type Provenance } from '@/features/journal/model/types';
-import { getJournal, journalUnavailableReason, useJournalQuery } from '@/features/journal/state/journal';
+import { getJournal, journalUnavailableReason, useJournalGeneration, useJournalQuery } from '@/features/journal/state/journal';
 import { search } from '@/features/search/search';
 import { useUser } from '@/store/user';
 
@@ -65,10 +65,16 @@ export function JournalUnavailable() {
   );
 }
 
+/**
+ * Gives a screen the open Journal. Keyed on the open file, so when the
+ * identity changes (sign-in with sync, sign-out, account deletion) the screen
+ * remounts on the new file instead of holding the closed one (as mobile).
+ */
 export function WithJournal({ children }: { children: (store: JournalStore) => ReactNode }) {
+  const generation = useJournalGeneration();
   const store = getJournal();
   if (!store) return <JournalUnavailable />;
-  return <>{children(store)}</>;
+  return <Fragment key={generation}>{children(store)}</Fragment>;
 }
 
 export function Section({ title, kanji, action, children }: { title: string; kanji?: string; action?: { label: string; onPress: () => void }; children: ReactNode }) {

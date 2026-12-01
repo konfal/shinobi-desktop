@@ -10,10 +10,19 @@
        SHINOBI_<version>_x64_en-US.msi     MSI installer (for managed installs)
        SHINOBI_<version>_x64-portable.zip  the app executable alone, runs without installing
        SHA256SUMS.txt
+  With -Updater it builds a signed release for the in-app updater instead
+  (docs/UPDATE_SYSTEM.md in the SHINOBI project) and also writes:
+       SHINOBI_<version>_x64-setup.exe.sig  minisign signature of the installer
+       latest.json                         the manifest installed apps read
+  -Updater needs, in the environment:
+       TAURI_UPDATER_PUBKEY                public key (.key.pub content), not secret
+       TAURI_SIGNING_PRIVATE_KEY           private key (secret; never commit it)
+       TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (secret)
+       GITHUB_REPOSITORY or SHINOBI_UPDATER_REPO  owner/name of the repository hosting releases
   Writes only inside this repository.
 #>
 [CmdletBinding()]
-param([switch]$SkipBuild)
+param([switch]$SkipBuild, [switch]$Updater)
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
@@ -21,12 +30,24 @@ $Desktop = Join-Path $Root 'desktop'
 $Version = (Get-Content (Join-Path $Desktop 'src-tauri\tauri.conf.json') -Raw | ConvertFrom-Json).version
 $Target = Join-Path $Desktop 'src-tauri\target\release'
 $Out = Join-Path $Root 'release'
+$Script = Join-Path $Desktop 'scripts\updater-release.ts'
+
+function Invoke-Checked([string]$what, [scriptblock]$block) {
+  & $block
+  if ($LASTEXITCODE -ne 0) { throw "$what failed with exit code $LASTEXITCODE" }
+}
+
+if ($Updater) {
+  if (-not $SkipBuild -and -not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'TAURI_SIGNING_PRIVATE_KEY is not set: an updater release must be signed.' }
+  # Writes desktop\src-tauri\tauri.updater.conf.json (git-ignored): public key + update endpoint.
+  Invoke-Checked 'updater config' { node --experimental-strip-types --no-warnings $Script config }
+}
 
 if (-not $SkipBuild) {
   Push-Location $Root
   try {
-    npm run app:build
-    if ($LASTEXITCODE -ne 0) { throw "npm run app:build failed with exit code $LASTEXITCODE" }
+    if ($Updater) { Invoke-Checked 'npm run release:build' { npm run release:build } }
+    else { Invoke-Checked 'npm run app:build' { npm run app:build } }
   } finally { Pop-Location }
 }
 
@@ -39,6 +60,11 @@ if (-not (Test-Path $exe)) { throw "Release executable not found: $exe" }
 New-Item -ItemType Directory -Force $Out | Out-Null
 Copy-Item $setup.FullName (Join-Path $Out $setup.Name) -Force
 if ($msi) { Copy-Item $msi.FullName (Join-Path $Out $msi.Name) -Force }
+
+if ($Updater) {
+  # latest.json + the installer's .sig, checked against the version and tag.
+  Invoke-Checked 'updater manifest' { node --experimental-strip-types --no-warnings $Script manifest --out $Out }
+}
 
 # Portable build: the release executable embeds the whole front end and the bundled archive.
 $stage = Join-Path $Out 'portable'

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { coverImage, getVisibleEntity } from '@/database/repository';
 import type { EntityRef } from '@/database/types';
-import { CATEGORIES, drawQuiz, type Category, type Question } from '@/features/academy/challenges';
-import { useAcademy } from '@/features/academy/useAcademy';
+import { CATEGORIES } from '@/features/academy/challenges';
+import type { QuizCategory } from '@/features/academy/quizSession';
+import { useQuizSession } from '@/features/academy/useQuizSession';
 import { useUser } from '@/store/user';
 
 import { focusPosition, imageSrc } from '../../platform/images';
@@ -13,7 +14,6 @@ import { Button, LinkButton } from '../../ui/Button';
 import { EditorialLabel } from '../../ui/Editorial';
 import { EmptyState } from '../../ui/States';
 
-const LENGTH = 10;
 const VALID = new Set<string>(['mixed', 'review', ...CATEGORIES.map((c) => c.key)]);
 
 /**
@@ -21,42 +21,21 @@ const VALID = new Set<string>(['mixed', 'review', ...CATEGORIES.map((c) => c.key
  * missed ones first, scored once per question ever. Keys 1–5 pick an answer,
  * Enter moves on.
  */
-export function QuizScreen({ category: raw }: { category: string }) {
-  const category = (VALID.has(raw) ? raw : 'mixed') as Category | 'mixed' | 'review';
+export function QuizScreen({ category: raw, session: sessionParam, onSession }: { category: string; session?: string; onSession: (id: string) => void }) {
+  const category = (VALID.has(raw) ? raw : 'mixed') as QuizCategory;
   const progress = useUser((s) => s.progress);
-  const recordAnswer = useUser((s) => s.recordAnswer);
-  const recordQuiz = useUser((s) => s.recordQuiz);
-  const { pool, mastered, missed, rank } = useAcademy();
-  const [round, setRound] = useState(() => Date.now() % 1_000_000);
-  const questions = useMemo<Question[]>(() => {
-    const m = new Set(mastered);
-    const x = new Set(missed);
-    if (category === 'review') return drawQuiz(pool.filter((q) => x.has(q.key)), 'any', LENGTH, round, m, x);
-    return drawQuiz(pool, category, LENGTH, round, m, x);
-  }, [round, category]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [index, setIndex] = useState(0);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [score, setScore] = useState(0);
-  const [gained, setGained] = useState(0);
-  const [finished, setFinished] = useState(false);
   const meta = CATEGORIES.find((c) => c.key === category);
+  // The quiz lives in the shared session store (src/features/academy), not in this screen. Opening a
+  // record replaces this screen, and Back mounts it again: the session id in the URL brings back the same quiz.
+  const quiz = useQuizSession(category, sessionParam, onSession, meta?.minRank);
+  const { session, question: q, picked, score, gained, mastered, locked } = quiz;
+  const questions = session?.questions ?? [];
+  const index = session?.index ?? 0;
+  const finished = !!session?.finished;
   const title = category === 'mixed' ? 'Mixed quiz' : category === 'review' ? 'Review missed' : meta?.title ?? 'Quiz';
-  const locked = meta?.minRank !== undefined && rank.index < meta.minRank;
-  const q = questions[index];
-
-  const choose = (id: string) => {
-    if (picked || !q) return;
-    const correct = id === q.answer;
-    setPicked(id);
-    if (correct) { setScore((s) => s + 1); if (!mastered.includes(q.key)) setGained((g) => g + 1); }
-    recordAnswer(q.key, correct);
-  };
-  const next = () => {
-    if (index + 1 < questions.length) { setIndex(index + 1); setPicked(null); return; }
-    recordQuiz({ at: new Date().toISOString(), category, correct: score, total: questions.length });
-    setFinished(true);
-  };
-  const again = () => { setRound((r) => r + 1); setIndex(0); setPicked(null); setScore(0); setGained(0); setFinished(false); };
+  const choose = quiz.choose;
+  const next = quiz.next;
+  const again = quiz.again;
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -72,6 +51,7 @@ export function QuizScreen({ category: raw }: { category: string }) {
     <div className="page page--narrow quiz">
       <EditorialLabel>{`Academy · ${title}`}</EditorialLabel>
       {locked ? <EmptyState kanji="鍵" title="The advanced lore examination opens at Chunin rank" action={<LinkButton to={{ name: 'academy' }} variant="ghost">Back to Academy</LinkButton>} />
+        : !quiz.ready ? null
         : !questions.length ? <EmptyState kanji="無" title="No questions available yet" action={<LinkButton to={{ name: 'academy' }} variant="ghost">Back to Academy</LinkButton>}>Read further, or explore the archive and come back.</EmptyState>
         : finished ? (
           <section className="quiz__done">

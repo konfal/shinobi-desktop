@@ -41,7 +41,7 @@ export const EXPERIENCE_NAV: NavItem[] = [
   { key: 'intel', label: 'Investigation Division', kanji: '捜', to: { name: 'intel' }, hint: 'Solve original cases' },
   { key: 'academy', label: 'Academy', kanji: '学', to: { name: 'academy' }, hint: 'Rank challenges, quizzes, identity' },
   { key: 'chronicle', label: 'Chronicle', kanji: '伝', to: { name: 'chronicle' }, hint: 'Character journeys and perspectives' },
-  { key: 'arena', label: 'Shinobi Arena', kanji: '戦', to: { name: 'arena' }, hint: 'Compare two shinobi; clash their natures' },
+  { key: 'appearances', label: 'Character Appearances', kanji: '登', to: { name: 'appearances' }, hint: 'Who appears in the most manga chapters' },
   { key: 'network', label: 'Relationship Network', kanji: '絆', to: { name: 'network', id: 'naruto' }, hint: 'Bonds between shinobi, clans and villages' },
   { key: 'mysteries', label: 'Mystery Archives', kanji: '秘', to: { name: 'mysteries' }, hint: 'Canon, open questions, theories' },
   { key: 'journal', label: 'SHINOBI Journal', kanji: '記', to: { name: 'journal' }, hint: 'Your saved references, notes and writing' },
@@ -50,4 +50,7 @@ export const EXPERIENCE_NAV: NavItem[] = [
 
 export const SETTINGS_NAV: NavItem = { key: 'settings', label: 'Spoiler protection', to: { name: 'settings' }, icon: 'lock', hint: 'How far you are in the story' };
 
-export const ALL_NAV: NavItem[] = [...PRIMARY_NAV, ...ARCHIVE_NAV, ...EXPERIENCE_NAV, SETTINGS_NAV];
+/** Account, profile and cloud sync (mobile: Profile tab → Account). Optional: guests never need it. */
+export const ACCOUNT_NAV: NavItem = { key: 'account', label: 'Account & sync', to: { name: 'account' }, icon: 'profile', hint: 'Sign in, your profile and cloud sync' };
+
+export const ALL_NAV: NavItem[] = [...PRIMARY_NAV, ...ARCHIVE_NAV, ...EXPERIENCE_NAV, ACCOUNT_NAV, SETTINGS_NAV];

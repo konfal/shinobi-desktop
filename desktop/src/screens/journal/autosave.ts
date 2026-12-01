@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { onBeforeJournalSwitch } from '@/features/journal/state/beforeSwitch';
+
 export type SaveState = 'saved' | 'unsaved' | 'error';
 
 /**
@@ -7,6 +9,9 @@ export type SaveState = 'saved' | 'unsaved' | 'error';
  * `schedule()` after each change saves after `delay` ms of quiet; `flush()`
  * saves now (leaving the screen, opening a linked record, the window hiding).
  * A failing save keeps the text on screen and retries on the next change.
+ * Before the Journal switches to another identity's file (sign-in with sync,
+ * sign-out, account deletion), pending text is saved into the file it was
+ * written in — never into the next person's, never lost (beforeSwitch.ts).
  */
 export function useAutosave(save: () => void, delay = 600) {
   const [state, setState] = useState<SaveState>('saved');
@@ -45,7 +50,8 @@ export function useAutosave(save: () => void, delay = 600) {
     const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', flush);
-    return () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', flush); flush(); };
+    const offSwitch = onBeforeJournalSwitch(() => { flush(); });
+    return () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', flush); offSwitch(); flush(); };
   }, [flush]);
 
   return { state, lastSavedAt, error, schedule, flush };

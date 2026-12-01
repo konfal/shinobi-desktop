@@ -25,6 +25,7 @@ test('every route survives a format → parse round trip', () => {
     { name: 'assistant' },
     { name: 'academy' },
     { name: 'academy-quiz', category: 'review' },
+    { name: 'academy-quiz', category: 'mixed', session: 'q1abc' },
     { name: 'academy-identity' },
     { name: 'academy-trial', id: 'fog-bridge' },
     { name: 'intel' },
@@ -62,13 +63,12 @@ test('every route survives a format → parse round trip', () => {
     { name: 'timeline-connections', focus: { kind: 'event', id: 'nine-tails-attack' } },
     { name: 'timeline-learn' },
     { name: 'timeline-connections' },
-    { name: 'arena' },
+    { name: 'appearances' },
     { name: 'network', id: 'naruto' },
     { name: 'world' },
     { name: 'diagnostics' },
     { name: 'world', focus: 'konoha' },
     { name: 'world', bench: true },
-    { name: 'arena', pick: 'right' },
     { name: 'chronicle' },
     { name: 'chronicle-journeys' },
     { name: 'chronicle-compare' },
@@ -77,6 +77,14 @@ test('every route survives a format → parse round trip', () => {
     { name: 'chronicle-event', id: 'uchiha-downfall' },
     { name: 'chronicle-event', id: 'uchiha-downfall', as: 'itachi' },
     { name: 'timeline-lesson', id: 'nine-tails-attack' },
+    { name: 'account' },
+    { name: 'account-sign-in' },
+    { name: 'account-sign-up' },
+    { name: 'account-verify' },
+    { name: 'account-forgot' },
+    { name: 'account-reset' },
+    { name: 'account-settings' },
+    { name: 'account-delete' },
   ];
   for (const r of routes) assert.deepEqual(parseRoute(formatRoute(r)), r);
 });
@@ -130,7 +138,23 @@ test('history records open in the Living Timeline, as on mobile', () => {
   assert.equal(parseRoute('#/timeline/connections?kind=nope&id=x').name, 'not-found');
 });
 
-test('old Arena links open the Arena', () => {
-  assert.deepEqual(parseRoute('#/battle'), { name: 'arena' });
-  assert.deepEqual(parseRoute('#/battle/select?side=left'), { name: 'arena', pick: 'left' });
+test('old Arena and Battle links open Character Appearances, which replaced them', () => {
+  assert.deepEqual(parseRoute('#/arena'), { name: 'appearances' });
+  assert.deepEqual(parseRoute('#/battle'), { name: 'appearances' });
+  assert.deepEqual(parseRoute('#/battle/select?side=left'), { name: 'appearances' });
+  assert.deepEqual(parseRoute('#/appearances/select'), { name: 'appearances' });
+});
+
+test('a quiz keeps its session in the URL, so Back from a record restores it', () => {
+  assert.deepEqual(parseRoute('#/academy/quiz?category=mixed&session=q1abc'), { name: 'academy-quiz', category: 'mixed', session: 'q1abc' });
+  assert.deepEqual(parseRoute('#/academy/quiz?category=jutsu'), { name: 'academy-quiz', category: 'jutsu' });
+});
+
+test('account pages use the phone’s paths, and nothing else under /account is a page', () => {
+  assert.equal(formatRoute({ name: 'account' }), '#/account');
+  assert.equal(formatRoute({ name: 'account-sign-in' }), '#/account/sign-in');
+  assert.equal(formatRoute({ name: 'account-delete' }), '#/account/delete');
+  assert.deepEqual(parseRoute('#/account/settings'), { name: 'account-settings' });
+  assert.equal(parseRoute('#/account/billing').name, 'not-found');
+  assert.equal(parseRoute('#/account/sign-in/extra').name, 'not-found');
 });

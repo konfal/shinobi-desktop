@@ -22,7 +22,44 @@ const shared = fileURLToPath(new URL('../src', import.meta.url));
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
 /** Only these values may reach the bundle. Never add a server-side secret here. */
-const PUBLIC_ENV = ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_ANON_KEY', 'EXPO_PUBLIC_MANGA_SEMANTIC'] as const;
+const PUBLIC_ENV = ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'EXPO_PUBLIC_MANGA_SEMANTIC'] as const;
+
+/** The `role` claim of a JWT-shaped value, or null. Never logs the value. */
+function jwtRole(value: string): string | null {
+  const part = value.split('.')[1];
+  if (!value.startsWith('eyJ') || !part) return null;
+  try {
+    const claims: unknown = JSON.parse(Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+    return claims && typeof claims === 'object' && typeof (claims as { role?: unknown }).role === 'string' ? (claims as { role: string }).role : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Stops a build that would ship a server credential, or that would quietly
+ * lose its Supabase key (Issue G, 30 Nov 2026). Every EXPO_PUBLIC_* value is
+ * readable by anyone who has the app. Messages name the variable, never its value.
+ */
+export function checkPublicEnv(env: Record<string, string>, warn: (message: string) => void = console.warn): void {
+  for (const [name, value] of Object.entries(env)) {
+    if (!name.startsWith('EXPO_PUBLIC_') || !value) continue;
+    if (value.trim().startsWith('sb_secret_')) {
+      throw new Error(`${name} holds a Supabase secret key (sb_secret_…), which must never be inside an app. Use the publishable key (sb_publishable_…).`);
+    }
+    if (jwtRole(value.trim()) === 'service_role') {
+      throw new Error(`${name} holds a Supabase service-role key, which must never be inside an app. Use the publishable key (sb_publishable_…).`);
+    }
+  }
+  // The key was renamed (DECISIONS.md → D17). A build that still only has the
+  // old name would otherwise start with no key at all and silently run offline.
+  if (env.EXPO_PUBLIC_SUPABASE_ANON_KEY && !env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    throw new Error('EXPO_PUBLIC_SUPABASE_ANON_KEY is set but is no longer read. Rename it to EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY and give it the sb_publishable_… key (Supabase → Project Settings → API Keys).');
+  }
+  if (env.EXPO_PUBLIC_SUPABASE_URL && !env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    warn('[shinobi] EXPO_PUBLIC_SUPABASE_URL is set without EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: this build has no Supabase access (archive updates, accounts and semantic search are off).');
+  }
+}
 
 /**
  * The generated image manifest (src/database/content/images.generated.ts)
@@ -47,6 +84,7 @@ function metroAssetRequires(): Plugin {
 export default defineConfig(({ mode }) => {
   // The desktop app reads the same .env / .env.local as the mobile app (repo root).
   const env = loadEnv(mode, repoRoot, 'EXPO_PUBLIC_');
+  checkPublicEnv(env);
   const define: Record<string, string> = {};
   for (const key of PUBLIC_ENV) define[`process.env.${key}`] = env[key] ? JSON.stringify(env[key]) : 'undefined';
 
@@ -65,7 +103,7 @@ export default defineConfig(({ mode }) => {
       // `.web.*` first: the shared code's platform adapters for non-native runtimes.
       extensions: ['.web.ts', '.web.tsx', '.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'],
       // Shared files in ../src and desktop files must use one copy of each runtime library.
-      dedupe: ['react', 'react-dom', 'zustand', 'zod', '@tanstack/react-query'],
+      dedupe: ['react', 'react-dom', 'zustand', 'zod', '@tanstack/react-query', '@supabase/supabase-js'],
     },
     server: {
       host: '127.0.0.1',

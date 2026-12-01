@@ -41,6 +41,17 @@ export interface RemoteAdapter {
   pull(cursor: string | null): Promise<{ rows: RemoteRow[]; cursor: string | null }>;
   /** Uploads an image file; returns its storage path. Optional: without it images stay on the device. */
   uploadFile?(attachmentId: string, localUri: string, mime: string): Promise<string>;
+  /**
+   * Fetches an image another device uploaded and saves it on this device.
+   * Returns the local file URI, or null when the server does not have the
+   * file (yet): the other device uploads it on its next sync.
+   */
+  downloadFile?(attachmentId: string, mime: string): Promise<string | null>;
+}
+
+export interface SyncEngineOptions {
+  /** Whether a local image file exists; without it, images from other devices are not fetched. */
+  fileExists?: (uri: string) => boolean;
 }
 
 export type SyncState = 'disabled' | 'idle' | 'syncing' | 'offline' | 'error';
@@ -57,11 +68,13 @@ export class SyncEngine {
   private running: Promise<SyncStatus> | null = null;
   private status: SyncStatus;
   private listeners = new Set<(s: SyncStatus) => void>();
+  private fileExists: ((uri: string) => boolean) | null;
 
-  constructor(store: JournalStore, remote: RemoteAdapter | null, deviceId: string) {
+  constructor(store: JournalStore, remote: RemoteAdapter | null, deviceId: string, options: SyncEngineOptions = {}) {
     this.store = store;
     this.remote = remote;
     this.deviceId = deviceId;
+    this.fileExists = options.fileExists ?? null;
     this.status = { state: remote ? 'idle' : 'disabled', pending: store.pendingCount(), conflicts: this.conflictCount(), lastSyncAt: store.getMeta('sync.lastAt'), lastError: null };
   }
 
@@ -98,6 +111,7 @@ export class SyncEngine {
       // Rows merged or kept during this round (conflicts, deletions elsewhere) go up straight away.
       await this.push(remote);
       await this.uploadImages(remote);
+      await this.downloadImages(remote);
       const at = this.store.now();
       this.store.setMeta('sync.lastAt', at);
       this.set({ state: 'idle', lastSyncAt: at });
@@ -134,6 +148,7 @@ export class SyncEngine {
       if (!sent) continue;
       if (r.status === 'ok') this.store.markSynced(r.table, r.id, r.rev, sent.localRev);
       else if (r.status === 'conflict') this.resolveIncoming(r.remote, true);
+      else if (r.error === 'row not found') this.store.forgetSyncedRev(r.table, r.id);
       else this.store.markSyncFailed(r.table, r.id, r.error);
     }
   }
@@ -181,6 +196,20 @@ export class SyncEngine {
       s.applyRemoteRow(remote.table, remote.data, remote.rev);
     } else {
       s.db.run(`UPDATE ${remote.table} SET synced_rev = ? WHERE id = ?`, [remote.rev, remote.id]);
+    }
+  }
+
+  /** Images added on another device: fetched once their file has reached the server. */
+  private async downloadImages(remote: RemoteAdapter) {
+    if (!remote.downloadFile || !this.fileExists) return;
+    for (const a of this.store.attachmentsMissingFiles(this.fileExists)) {
+      try {
+        const uri = await remote.downloadFile(a.id, a.mime);
+        if (uri) this.store.relinkAttachmentFile(a.id, uri, null);
+      } catch (e) {
+        if (e instanceof NetworkError) throw e;
+        console.warn('[journal-sync] could not fetch an image from another device', e instanceof Error ? e.message : e);
+      }
     }
   }
 

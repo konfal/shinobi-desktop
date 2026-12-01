@@ -1,4 +1,10 @@
+import { useEffect } from 'react';
+
 import { useContentStore } from '@/database/contentStore';
+import { useAccount } from '@/features/account/auth';
+import { ensureAccountProfile, useAccountProfile } from '@/features/account/runtime';
+import { useSync } from '@/features/account/syncRuntime';
+import { syncCaption } from '@/features/account/ui/syncModel';
 import { describeProgress } from '@/features/spoilers/spoilers';
 import { useUser } from '@/store/user';
 
@@ -8,7 +14,9 @@ import { modKey } from '../platform/window';
 import { Link } from '../router/router';
 import { Icon } from '../ui/Icon';
 
-import { ARCHIVE_NAV, EXPERIENCE_NAV, PRIMARY_NAV, SETTINGS_NAV, type NavItem } from './nav';
+import { AccountAvatar } from '../screens/account/kit';
+
+import { ACCOUNT_NAV, ARCHIVE_NAV, EXPERIENCE_NAV, PRIMARY_NAV, SETTINGS_NAV, type NavItem } from './nav';
 
 interface SidebarProps {
   mode: NavMode;
@@ -76,6 +84,7 @@ export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
       </div>
 
       <div className="sidebar__foot">
+        <AccountEntry active={activeKey === ACCOUNT_NAV.key} rail={rail} onClick={close} />
         <Link to={SETTINGS_NAV.to} className="nav-item nav-item--status" aria-current={activeKey === SETTINGS_NAV.key ? 'page' : undefined}
           title={rail ? `Spoiler protection: ${describeProgress(progress)}` : undefined} onClick={close}>
           <span className="nav-item__glyph" aria-hidden="true"><Icon name={progress.mode === 'full' ? 'eye' : 'lock'} size={19} /></span>
@@ -105,5 +114,35 @@ export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
       <div className="drawer__scrim" onClick={() => setDrawer(false)} />
       {panel}
     </div>
+  );
+}
+
+/**
+ * The way to the account (mobile: the Profile tab's avatar). Shows who is
+ * signed in and the state of sync in a few words; a guest sees "Sign in
+ * (optional)". Never a badge or a prompt: an account is only ever opened on purpose.
+ */
+function AccountEntry({ active, rail, onClick }: { active: boolean; rail: boolean; onClick: () => void }) {
+  const phase = useAccount((s) => s.phase);
+  const session = useAccount((s) => s.session);
+  const verified = useAccount((s) => s.isActive());
+  const username = useAccountProfile((s) => s.profile?.username ?? null);
+  const sync = useSync();
+  useEffect(() => { if (verified) ensureAccountProfile(); }, [verified, session?.userId]);
+
+  const name = phase === 'signedIn' && session ? username ?? session.email ?? 'Your account' : ACCOUNT_NAV.label;
+  const sub = phase === 'unavailable' ? 'Not in this build'
+    : phase !== 'signedIn' || !session ? 'Sign in (optional)'
+      : !session.emailConfirmed ? 'Confirm your email'
+        : sync.available ? syncCaption(sync) : 'Signed in';
+  return (
+    <Link to={ACCOUNT_NAV.to} className="nav-item nav-item--status nav-item--account" aria-current={active ? 'page' : undefined}
+      title={rail ? `${name} — ${sub}` : undefined} onClick={onClick}>
+      <span className="nav-item__glyph" aria-hidden="true"><AccountAvatar size={24} /></span>
+      <span className="nav-item__label nav-item__label--stack">
+        <span>{name}</span>
+        <span className="nav-item__sub">{sub}</span>
+      </span>
+    </Link>
   );
 }

@@ -1,0 +1,50 @@
+/* Character Appearances (replaced the Shinobi Arena). Tokens only: colours come from the shared palette. */
+
+.appear-tray { display: flex; flex-direction: column; gap: 12px; }
+.appear-tray__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.appear-chip { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 2px 0 6px; border: 1px solid var(--c-hairline); border-radius: var(--r-sm); background: var(--c-surface); }
+.appear-chip__art { width: 28px; height: 28px; }
+.appear-chip .icon-btn { width: 28px; height: 28px; }
+
+.appear-chart { list-style: none; margin: 16px 0 0; padding: 0; max-width: 980px; }
+.appear-row { display: grid; grid-template-columns: 28px 44px minmax(0, 1fr) 16px; align-items: center; gap: 14px; width: 100%; padding: 12px 8px; margin: 0 -8px; border-bottom: 1px solid var(--c-hairline); border-radius: var(--r-sm); text-align: left; color: var(--c-text-muted); transition: background var(--d-quick); }
+.appear-row:hover { background: rgba(233, 238, 245, 0.03); }
+.appear-row__rank { font-variant-numeric: tabular-nums; }
+.appear-row__art { width: 44px; height: 44px; }
+.appear-row__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.appear-row__top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--c-text); }
+.appear-row__value { display: inline-flex; align-items: baseline; gap: 6px; }
+.appear-row__value b { font-family: var(--f-display-heavy); font-size: 24px; letter-spacing: -0.02em; color: var(--c-text); font-variant-numeric: tabular-nums; }
+.appear-row__track { position: relative; display: block; height: 8px; background: var(--c-surface-raised); border-radius: var(--r-hair); overflow: hidden; }
+.appear-row__track i { position: absolute; inset: 0; transform-origin: left center; border-radius: var(--r-hair); transition: transform var(--d-slow) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .appear-row__track i { transition: none; } }
+
+.appear-details { display: flex; flex-direction: column; gap: 16px; padding: 14px 0 18px 86px; border-bottom: 1px solid var(--c-hairline); }
+.appear-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.appear-facts div { display: flex; flex-direction: column; gap: 2px; }
+.appear-facts dd { margin: 0; }
+.appear-vs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
+.appear-vs li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.appear-vs i { width: 8px; height: 8px; }
+.appear-vs b { color: var(--c-text); font-variant-numeric: tabular-nums; font-weight: normal; }
+
+.appear-strips { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; max-width: 980px; }
+.appear-strip { display: flex; flex-direction: column; gap: 4px; }
+.appear-strip__label { display: flex; justify-content: space-between; gap: 12px; }
+.appear-strip__bar { display: flex; height: 18px; background: var(--c-surface-raised); }
+.appear-strip__bar i { flex: 1; }
+.appear-axis { display: flex; justify-content: space-between; }
+
+.appear-arcs { display: flex; flex-direction: column; gap: 2px; margin-top: 16px; max-width: 980px; overflow-x: auto; }
+.appear-arcs__row { display: grid; gap: 2px; align-items: stretch; }
+.appear-arcs__row--head span { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding-bottom: 8px; }
+.appear-arcs__row--head i { width: 8px; height: 8px; }
+.appear-arcs__arc { display: flex; flex-direction: column; justify-content: center; padding-right: 12px; min-height: 36px; }
+.appear-arcs__cell { position: relative; display: grid; place-items: center; background: var(--c-surface); font-variant-numeric: tabular-nums; }
+.appear-arcs__cell i { position: absolute; inset: 0; }
+.appear-arcs__cell span { position: relative; }
+
+.appear-about { max-width: 820px; }
+.appear-pick .entity-line[aria-checked='true'] { background: var(--c-surface-raised); }
+.appear-pick .entity-line[disabled] { opacity: 0.4; }
+.appear-check { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--c-border); color: var(--c-bg); }

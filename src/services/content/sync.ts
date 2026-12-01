@@ -17,8 +17,9 @@ import { persistStorage } from '@/services/storage/persist';
 const CACHE_KEY = 'shinobi-content-snapshot';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-export const remoteConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+/** The project's publishable key (`sb_publishable_…`): sent in `apikey` only, never as a Bearer token. */
+const SUPABASE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+export const remoteConfigured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
 
 function validate(payload: unknown): ContentSnapshot {
   const { snapshot, issues } = checkSnapshot(payload);
@@ -49,8 +50,9 @@ export async function hydrateFromCache(): Promise<void> {
 export async function fetchLatestSnapshot(): Promise<ContentSnapshot | null> {
   if (!remoteConfigured) return null;
   const url = `${SUPABASE_URL}/rest/v1/content_snapshots?select=version,payload&order=version.desc&limit=1`;
+  // A public read: the key alone, with no Authorization header, is the anon role.
   const res = await fetch(url, {
-    headers: { apikey: SUPABASE_ANON_KEY!, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+    headers: { apikey: SUPABASE_PUBLISHABLE_KEY! },
   });
   if (!res.ok) throw new Error(`content_snapshots request failed: ${res.status}`);
   const rows = (await res.json()) as { version: number; payload: unknown }[];

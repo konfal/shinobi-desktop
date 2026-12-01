@@ -1,0 +1,29 @@
+/* App updates: the floating notice (shell/UpdateNotice.tsx) and the Settings card. */
+.update-notice {
+  position: fixed; right: 20px; bottom: 20px; z-index: 45;
+  width: min(380px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 10px; padding: 16px 18px;
+  background: var(--c-surface); border: 1px solid var(--c-glass-border); border-left: 2px solid var(--c-accent);
+  border-radius: var(--r-md); box-shadow: var(--shadow-pop);
+  animation: update-in var(--d-base) var(--ease-out);
+}
+.update-notice[data-tone='warn'] { border-left-color: var(--c-estimate); }
+.update-notice__head { display: flex; align-items: center; gap: 10px; }
+.update-notice__head svg { flex: none; color: var(--c-accent-bright); }
+.update-notice[data-tone='warn'] .update-notice__head svg { color: var(--c-estimate); }
+.update-notice__body { white-space: pre-line; max-height: 8.5em; overflow: auto; }
+.update-notice__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+.update-notice__bar, .update-card__bar { position: relative; height: 4px; border-radius: 2px; background: var(--c-surface-high); overflow: hidden; }
+.update-notice__bar > span, .update-card__bar > span { position: absolute; inset: 0 auto 0 0; background: var(--c-accent-bright); border-radius: inherit; transition: width var(--d-quick) linear; }
+.update-notice__bar[data-indeterminate] > span, .update-card__bar[data-indeterminate] > span { width: 35%; animation: update-slide 1.2s var(--ease-out) infinite; }
+
+.update-card__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.update-card__actions { display: flex; gap: 8px; }
+
+@keyframes update-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes update-slide { from { left: -35%; } to { left: 100%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .update-notice { animation: none; }
+  .update-notice__bar[data-indeterminate] > span, .update-card__bar[data-indeterminate] > span { animation: none; width: 100%; opacity: 0.5; }
+}

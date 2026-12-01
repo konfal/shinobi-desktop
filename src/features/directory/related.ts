@@ -13,7 +13,7 @@ import { normalize } from '../search/search.ts';
  * a screen with nothing to show.
  */
 
-export type RelatedTopic = 'chronicle' | 'manga' | 'network' | 'atlas' | 'arena' | 'timeline';
+export type RelatedTopic = 'chronicle' | 'manga' | 'network' | 'atlas' | 'appearances' | 'timeline';
 
 export interface RelatedLink {
   topic: RelatedTopic;
@@ -23,8 +23,8 @@ export interface RelatedLink {
   caption: string;
   /** A real route, with query string where needed. */
   href: string;
-  /** Opening the Arena also puts this character in the left corner. */
-  arenaPick?: string;
+  /** Opening Character Appearances also adds this character to the comparison. */
+  appearancesPick?: string;
 }
 
 export interface RelatedContext {
@@ -48,7 +48,7 @@ export function relatedExperiences(ctx: RelatedContext): RelatedLink[] {
     out.push({ topic: 'manga', featureId: 'manga-browse', label: 'Manga chapters', caption: `Chapters where ${name} appears`, href: `/manga/browse?character=${enc(ref.id)}` });
     out.push({ topic: 'network', featureId: 'network', label: 'Relationship network', caption: `Follow ${name}’s bonds`, href: `/network/${enc(ref.id)}` });
     out.push({ topic: 'timeline', featureId: 'timeline-explorer', label: 'On the timeline', caption: `Events ${name} takes part in`, href: `/timeline/explore?kind=character&id=${enc(ref.id)}` });
-    out.push({ topic: 'arena', featureId: 'arena', label: 'Shinobi Arena', caption: `Compare ${name} with another shinobi`, href: '/arena', arenaPick: ref.id });
+    out.push({ topic: 'appearances', featureId: 'appearances', label: 'Chapter appearances', caption: `How many chapters ${name} appears in, compared`, href: '/appearances', appearancesPick: ref.id });
   }
   if (ref.kind === 'village' || ref.kind === 'location') {
     if (ctx.onAtlas) {
@@ -72,7 +72,7 @@ const TOPIC_WORDS: Record<RelatedTopic, string[]> = {
   manga: ['chapter', 'chapters', 'manga', 'appearance', 'appearances', 'appears', 'appear'],
   network: ['bonds', 'bond', 'relationships', 'relationship', 'family', 'friends', 'network', 'relatives'],
   atlas: ['map', 'where', 'located', 'location'],
-  arena: ['vs', 'versus', 'fight', 'fights', 'arena', 'matchup', 'compare'],
+  appearances: ['vs', 'versus', 'compare', 'comparison', 'often', 'frequency', 'count', 'presence'],
   timeline: ['events', 'timeline'],
 };
 
@@ -107,6 +107,6 @@ export const TOPIC_KINDS: Record<RelatedTopic, EntityKind[]> = {
   manga: ['character', 'village', 'location'],
   network: ['character'],
   atlas: ['village', 'location'],
-  arena: ['character'],
+  appearances: ['character'],
   timeline: ['character', 'village', 'location', 'clan', 'organization'],
 };

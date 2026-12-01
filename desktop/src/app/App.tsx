@@ -1,9 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
+import { startUpdates, updateActions } from '@/features/updates/store';
 import { hydrateFromCache, useContentSync } from '@/services/content/sync';
 
 import { loadFonts } from '../design/fonts';
+import { AccountRuntime } from './AccountRuntime';
+import { navigate } from '../router/router';
 import type { Route } from '../router/routes';
 import { ArchivesScreen } from '../screens/Archives';
 import { DiscoverScreen } from '../screens/Discover';
@@ -24,7 +27,7 @@ import { ScenarioScreen } from '../screens/scenario/ScenarioScreen';
 import { DIFFICULTIES, type Difficulty } from '@/features/scenario/schema';
 import { RecordScreen } from '../screens/Record';
 import { SettingsScreen } from '../screens/Settings';
-import { ArenaScreen } from '../screens/arena/Arena';
+import { AppearancesScreen } from '../screens/appearances/Appearances';
 import { NetworkScreen } from '../screens/Network';
 import { AtlasScreen } from '../screens/atlas/Atlas';
 import { DiagnosticsScreen } from '../screens/Diagnostics';
@@ -40,7 +43,10 @@ import { TimelineLearnScreen } from '../screens/timeline/Learn';
 import { TimelineLessonScreen } from '../screens/timeline/Lesson';
 import { ClassicCaseScreen } from '../screens/intel';
 import { JournalScreen } from '../screens/journal';
+import { AccountScreen } from '../screens/account';
+import { DESKTOP_UPDATE_POLICY, tauriUpdaterAdapter } from '../platform/tauriUpdater';
 import { AppShell } from '../shell/AppShell';
+import { UpdateNotice } from '../shell/UpdateNotice';
 import { LoadingState } from '../ui/States';
 
 /** Same policy as the mobile root layout: the bundled archive works offline; updates arrive in the background. */
@@ -54,6 +60,25 @@ function ContentSync() {
   return null;
 }
 
+/** Remembers which update the person postponed; local storage may be unavailable, which is fine. */
+const updateStorage = {
+  getItem: (key: string) => { try { return window.localStorage.getItem(key); } catch { return null; } },
+  setItem: (key: string, value: string) => { try { window.localStorage.setItem(key, value); } catch { /* not remembered */ } },
+};
+
+/** App updates (signed Tauri updater): one check shortly after launch, then every six hours while open. */
+function AppUpdates() {
+  useEffect(() => {
+    startUpdates(tauriUpdaterAdapter(), DESKTOP_UPDATE_POLICY, {
+      storage: updateStorage,
+      log: (message, detail) => console.info(`[updates] ${message}`, detail ?? ''),
+    });
+    const timer = window.setInterval(() => { void updateActions.resumed(); }, 30 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <UpdateNotice />;
+}
+
 function screenFor(route: Route) {
   switch (route.name) {
     case 'home': return <HomeScreen />;
@@ -61,6 +86,9 @@ function screenFor(route: Route) {
     case 'archives': return <ArchivesScreen section={route.section} />;
     case 'record': return <RecordScreen key={`${route.ref.kind}:${route.ref.id}`} entityRef={route.ref} />;
     case 'settings': return <SettingsScreen />;
+    case 'account': case 'account-sign-in': case 'account-sign-up': case 'account-verify': case 'account-forgot':
+    case 'account-reset': case 'account-settings': case 'account-delete':
+      return <AccountScreen route={route} />;
     case 'manga': return <MangaArchiveScreen />;
     case 'manga-browse': return <MangaBrowseScreen params={route.params} />;
     case 'manga-finder': return <MangaFinderScreen initialQuery={route.q} />;
@@ -70,7 +98,8 @@ function screenFor(route: Route) {
     case 'mystery': return <MysteryScreen key={route.id} id={route.id} />;
     case 'assistant': return <AssistantScreen />;
     case 'academy': return <AcademyScreen />;
-    case 'academy-quiz': return <QuizScreen key={route.category} category={route.category} />;
+    // The session id rides in the URL, so Back from a record (which unmounts the quiz) restores the same quiz.
+    case 'academy-quiz': return <QuizScreen key={route.category} category={route.category} session={route.session} onSession={(session) => navigate({ ...route, session }, { replace: true })} />;
     case 'academy-identity': return <IdentityScreen />;
     case 'academy-trial': return <ScenarioScreen key={route.id} scenarioId={route.id} />;
     case 'intel': return <InvestigationHome />;
@@ -87,7 +116,7 @@ function screenFor(route: Route) {
     case 'timeline-connections': return <TimelineConnectionsScreen focus={route.focus} />;
     case 'timeline-learn': return <TimelineLearnScreen />;
     case 'timeline-lesson': return <TimelineLessonScreen key={route.id} id={route.id} />;
-    case 'arena': return <ArenaScreen key={route.pick ?? ''} pick={route.pick} />;
+    case 'appearances': return <AppearancesScreen />;
     case 'diagnostics': return <DiagnosticsScreen />;
     case 'world': return <AtlasScreen key={`${route.focus ?? ''}:${route.bench ? 1 : 0}`} focus={route.focus} bench={route.bench} />;
     case 'network': return <NetworkScreen key={route.id} id={route.id} />;
@@ -111,7 +140,9 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ContentSync />
+      <AccountRuntime />
       <AppShell>{screenFor}</AppShell>
+      <AppUpdates />
     </QueryClientProvider>
   );
 }

@@ -6,7 +6,7 @@ import { previewLine } from '@/features/journal/model/blocks';
 import { KIND_LABEL } from '@/features/journal/model/canonical';
 import { formatWhen, greeting, plural } from '@/features/journal/model/format';
 import { DOC_KIND_LABEL, DOC_STATUS_LABEL, INVESTIGATION_STATUS_LABEL, type Activity } from '@/features/journal/model/types';
-import { getSyncEngine, useJournalQuery } from '@/features/journal/state/journal';
+import { getSyncEngine, journalIdentity, useJournalQuery } from '@/features/journal/state/journal';
 import { useUser } from '@/store/user';
 
 import type { Route } from '../../router/routes';
@@ -34,7 +34,8 @@ function Home({ store }: { store: JournalStore }) {
   const pending = useJournalQuery((s) => s.pendingCount(), [], 0);
   const progress = useUser((s) => s.progress);
   const bookmarks = useUser((s) => s.saved).filter((r) => !!getVisibleEntity(r, progress) && !store.referenceByKey(r));
-  const sync = getSyncEngine()?.getStatus();
+  // Sync only ever runs for an account's own Journal file, never the guest's (as on mobile).
+  const synced = !!journalIdentity() && getSyncEngine()?.getStatus().state !== 'disabled';
   const isEmpty = counts.references + counts.collections + counts.documents + counts.investigations === 0;
 
   const importBookmarks = () => {
@@ -159,7 +160,9 @@ function Home({ store }: { store: JournalStore }) {
 
       <div className="j-stack-3 j-foot">
         <Notice tone="info">
-          {`Everything is saved on this computer as you write and works offline. Cloud sync is built but switched off: SHINOBI has no sign-in yet, so nothing leaves this computer.${pending && sync?.state === 'disabled' ? ` ${plural(pending, 'change')} will upload once sign-in exists.` : ''} Use Backup to keep a copy elsewhere.`}
+          {synced
+            ? `Everything is saved on this computer as you write and works offline. Sync is on: this Journal is also kept in your account and on your other devices.${pending ? ` ${plural(pending, 'change')} waiting to upload.` : ''}`
+            : 'Everything is saved on this computer as you write and works offline, and nothing leaves this computer. To keep your Journal in your account and on your other devices, turn on sync in Account. Use Backup to keep a copy elsewhere.'}
         </Notice>
         <div><Action label="Export & backup" icon="share" onPress={() => go({ name: 'journal-backup' })} /></div>
       </div>

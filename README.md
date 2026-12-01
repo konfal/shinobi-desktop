@@ -70,7 +70,7 @@ How the shared code is wired in (all in `desktop/vite.config.ts` and `desktop/ts
 - `@/…` resolves to `src/…`, `@desktop/…` to `desktop/src/…`.
 - `.web.ts` variants are preferred, so shared modules use their browser adapters (for example `src/services/storage/persist.web.ts` → `localStorage`). No Expo or React Native module is bundled.
 - A small Vite plugin turns the image manifest's Metro `require('….webp')` calls into asset URLs; Vite fingerprints and copies each image.
-- Only `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` and `EXPO_PUBLIC_MANGA_SEMANTIC` can reach the bundle.
+- Only `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `EXPO_PUBLIC_MANGA_SEMANTIC` can reach the bundle. The build stops if any `EXPO_PUBLIC_*` value is a secret or service-role key, or if only the retired `EXPO_PUBLIC_SUPABASE_ANON_KEY` is set.
 
 The root is an **npm workspace** (`desktop/` is the only workspace), so the shared code in `src/` and the desktop resolve the same single copy of each package from the root `node_modules`.
 
@@ -152,7 +152,7 @@ To enable online archive updates, copy `.env.example` to `.env.local` **in the r
 | Variable | Purpose |
 |---|---|
 | `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL used for archive updates (`content_snapshots`) |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | That project's public anon key |
+| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | That project's publishable key (`sb_publishable_…`); replaces the retired `EXPO_PUBLIC_SUPABASE_ANON_KEY` |
 | `EXPO_PUBLIC_MANGA_SEMANTIC` | `1` lets the Chapter Finder call the `manga-search` Edge Function |
 
 These values are compiled into the app and visible to anyone who has it. **Never put a service-role key or other secret in any env file of this repository.** `.env` and `.env.*` (except `.env.example`) are git-ignored. Values are read at build time: restart `npm run app` or rebuild after changing them.

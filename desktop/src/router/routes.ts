@@ -31,7 +31,7 @@ export type Route =
   | { name: 'mystery'; id: string }
   | { name: 'assistant' }
   | { name: 'academy' }
-  | { name: 'academy-quiz'; category: string }
+  | { name: 'academy-quiz'; category: string; session?: string }
   | { name: 'academy-identity' }
   | { name: 'academy-trial'; id: string }
   | { name: 'intel' }
@@ -68,7 +68,7 @@ export type Route =
   | { name: 'chronicle-compare'; a?: string; b?: string }
   | { name: 'chronicle-character'; id: string }
   | { name: 'chronicle-event'; id: string; as?: string }
-  | { name: 'arena'; pick?: 'left' | 'right' }
+  | { name: 'appearances' }
   | { name: 'network'; id: string }
   | { name: 'world'; focus?: string; bench?: boolean }
   | { name: 'diagnostics' }
@@ -76,7 +76,16 @@ export type Route =
   | { name: 'archives'; section: ArchiveSection }
   | { name: 'record'; ref: EntityRef }
   | { name: 'settings' }
+  | AccountRoute
   | { name: 'not-found'; path: string };
+
+/**
+ * Account screens (mobile /account/*): the same paths as the phone, so the
+ * two apps describe the same place the same way.
+ */
+export const ACCOUNT_PAGES = ['sign-in', 'sign-up', 'verify', 'forgot', 'reset', 'settings', 'delete'] as const;
+export type AccountPage = (typeof ACCOUNT_PAGES)[number];
+export type AccountRoute = { name: 'account' } | { name: `account-${AccountPage}` };
 
 export type RouteName = Route['name'];
 
@@ -112,10 +121,10 @@ export function parseRoute(hash: string): Route {
     if (isSection(b) && !c) return { name: 'archives', section: b };
   }
   if (a === 'record' && b && c && !rest.length && isKind(b)) return recordRoute({ kind: b, id: c });
-  // The Arena (mobile /arena); old /battle links and the fighter picker (/battle/select?side=) open it too.
-  if (a === 'arena' && !b) return { name: 'arena' };
-  if (a === 'battle' && !b) return { name: 'arena' };
-  if (a === 'battle' && b === 'select' && !c) return { name: 'arena', pick: params.get('side') === 'right' ? 'right' : 'left' };
+  // Character Appearances (mobile /appearances), which replaced the Shinobi Arena: old /arena and /battle links open it.
+  if (a === 'appearances' && (!b || (b === 'select' && !c))) return { name: 'appearances' };
+  if (a === 'arena' && !b) return { name: 'appearances' };
+  if (a === 'battle' && (!b || (b === 'select' && !c))) return { name: 'appearances' };
   if (a === 'network' && b && !c) return { name: 'network', id: b };
   if (a === 'diagnostics' && !b) return { name: 'diagnostics' };
   if (a === 'world' && !b) {
@@ -153,6 +162,10 @@ export function parseRoute(hash: string): Route {
     }
   }
   if (a === 'settings' && !b) return { name: 'settings' };
+  if (a === 'account') {
+    if (!b) return { name: 'account' };
+    if (!c && (ACCOUNT_PAGES as readonly string[]).includes(b)) return { name: `account-${b as AccountPage}` };
+  }
   if (a === 'manga') {
     if (!b) return { name: 'manga' };
     if (b === 'browse' && !c) {
@@ -176,7 +189,10 @@ export function parseRoute(hash: string): Route {
   if (a === 'assistant' && !b) return { name: 'assistant' };
   if (a === 'academy') {
     if (!b) return { name: 'academy' };
-    if (b === 'quiz' && !c) return { name: 'academy-quiz', category: params.get('category') || 'mixed' };
+    if (b === 'quiz' && !c) {
+      const session = params.get('session');
+      return { name: 'academy-quiz', category: params.get('category') || 'mixed', ...(session ? { session } : {}) };
+    }
     if (b === 'identity' && !c) return { name: 'academy-identity' };
     if (b === 'trial' && c && !rest.length) return { name: 'academy-trial', id: c };
   }
@@ -229,6 +245,10 @@ export function formatRoute(route: Route): string {
     case 'archives': return `#/archives/${route.section}`;
     case 'record': return `#/record/${route.ref.kind}/${encodeURIComponent(route.ref.id)}`;
     case 'settings': return '#/settings';
+    case 'account': return '#/account';
+    case 'account-sign-in': case 'account-sign-up': case 'account-verify': case 'account-forgot':
+    case 'account-reset': case 'account-settings': case 'account-delete':
+      return `#/account/${route.name.slice('account-'.length)}`;
     case 'manga': return '#/manga';
     case 'manga-browse': {
       const q = new URLSearchParams();
@@ -243,7 +263,7 @@ export function formatRoute(route: Route): string {
     case 'mystery': return `#/mysteries/${encodeURIComponent(route.id)}`;
     case 'assistant': return '#/assistant';
     case 'academy': return '#/academy';
-    case 'academy-quiz': return `#/academy/quiz?category=${encodeURIComponent(route.category)}`;
+    case 'academy-quiz': return `#/academy/quiz?category=${encodeURIComponent(route.category)}${route.session ? `&session=${encodeURIComponent(route.session)}` : ''}`;
     case 'academy-identity': return '#/academy/identity';
     case 'academy-trial': return `#/academy/trial/${encodeURIComponent(route.id)}`;
     case 'intel': return '#/intel';
@@ -280,7 +300,7 @@ export function formatRoute(route: Route): string {
     }
     case 'intel-evidence': return `#/intel/${encodeURIComponent(route.caseId)}/evidence/${encodeURIComponent(route.id)}`;
     case 'intel-interview': return `#/intel/${encodeURIComponent(route.caseId)}/interview/${encodeURIComponent(route.person)}`;
-    case 'arena': return route.pick ? `#/battle/select?side=${route.pick}` : '#/arena';
+    case 'appearances': return '#/appearances';
     case 'network': return `#/network/${encodeURIComponent(route.id)}`;
     case 'diagnostics': return '#/diagnostics';
     case 'world': {
@@ -352,7 +372,7 @@ export function registryPathFor(route: Route): string | undefined {
       return `/archive/${kind}/${id}`;
     }
     case 'settings': return '/profile';
-    case 'arena': return '/arena';
+    case 'appearances': return '/appearances';
     case 'discover': return '/discover';
     case 'manga': case 'manga-browse': case 'manga-finder': case 'manga-arc': case 'manga-chapter':
     case 'mysteries': case 'mystery': case 'assistant': case 'academy': case 'academy-quiz': case 'academy-identity':

@@ -25,7 +25,7 @@ import type { ReaderProgress } from '../../../database/types.ts';
 
 import { allDocuments, documentsFor, type SearchDocument } from './documents.ts';
 import { normalize, tokens } from './text.ts';
-import type { SemanticHit, SemanticProvider } from './semantic.ts';
+import { SemanticError, type SemanticHit, type SemanticProvider } from './semantic.ts';
 import { understand, type Understanding } from './understand.ts';
 import type { Lexicon } from './vocabulary.ts';
 
@@ -171,8 +171,19 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
       // Never trust the server blindly: anything outside the reader's documents is dropped.
       semantic = new Map(hits.filter((h) => allowed.has(h.docId)).map((h, i) => [h.docId, Math.max(0, h.similarity) * (1 / (1 + i * 0.02))]));
       mode = 'hybrid';
-    } catch {
-      notices.push('Semantic matching is unavailable right now, so results use keyword and entity matching only.');
+    } catch (e) {
+      // Always fall back to on-device matching, but never hide a broken
+      // deployment behind "unavailable right now" (Issue F): a refused key or
+      // a missing function will not fix itself by trying again.
+      const kind = e instanceof SemanticError ? e.kind : 'network';
+      if (kind === 'auth' || kind === 'config') {
+        console.warn(`[finder] semantic search is misconfigured (${e instanceof Error ? e.message : String(e)}); using on-device matching`);
+        notices.push(kind === 'auth'
+          ? 'Semantic matching is switched on but the server refused this app, so results use keyword and entity matching only.'
+          : 'Semantic matching is switched on but not set up on the server, so results use keyword and entity matching only.');
+      } else {
+        notices.push('Semantic matching is unavailable right now, so results use keyword and entity matching only.');
+      }
     }
   }
 

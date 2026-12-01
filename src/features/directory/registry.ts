@@ -228,12 +228,12 @@ export const FEATURES: readonly Feature[] = [
 
   /* Analyze ------------------------------------------------------------ */
   {
-    id: 'arena', name: 'Shinobi Arena', kanji: '戦', category: 'analyze', priority: 2, element: 'fire', status: 'available',
-    tagline: 'Two shinobi, side by side',
-    description: 'Put two characters face to face, compare their records — rank, natures, techniques — and watch their natures clash. No winner is declared.',
-    href: '/arena', paths: ['/arena', '/battle'],
-    aliases: ['battle', 'versus', 'vs', 'matchup', 'compare fighters', 'power scaling', 'who would win', 'elemental matchups'],
-    intents: ['compare two shinobi'],
+    id: 'appearances', name: 'Character Appearances', kanji: '登場', category: 'analyze', priority: 2, element: 'lightning', status: 'available',
+    tagline: 'Who appears in the most chapters',
+    description: 'Pick characters and compare how many manga chapters each one appears in — counted once per chapter, from the Manga Archive’s breakdowns, at your spoiler setting — then see where in the story and in which arcs.',
+    href: '/appearances', paths: ['/appearances', '/arena', '/battle'],
+    aliases: ['appearances', 'chapter appearances', 'chapter count', 'how many chapters', 'screen time', 'most appearances', 'character statistics', 'character analytics', 'compare appearances', 'arena', 'battle'],
+    intents: ['compare characters', 'who appears the most'],
   },
   {
     id: 'compare', parent: 'chronicle', name: 'Compare journeys', kanji: '比', category: 'analyze', priority: 3, element: 'fire', status: 'available',

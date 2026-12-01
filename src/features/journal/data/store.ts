@@ -1143,6 +1143,18 @@ export class JournalStore {
   applyRemoteRow(table: SyncTable, row: Row, serverRev: number) {
     const id = String(row.id);
     const cols = { ...row, rev: serverRev, synced_rev: serverRev } as Row;
+    if (table === 'j_attachments' && String(row.source ?? 'device') === 'device') {
+      // Where the image file lives is this device's business, not the row's:
+      // another device's `uri` is a path on *that* device. Keep this device's
+      // own file columns; a row seen for the first time starts with no local
+      // file (the sync engine downloads it) and is never re-uploaded from here.
+      const mine = this.db.get<Row>(`SELECT uri, thumb_uri, upload_state, remote_path FROM j_attachments WHERE id = ?`, [id]);
+      if (mine) {
+        cols.uri = mine.uri; cols.thumb_uri = mine.thumb_uri; cols.upload_state = mine.upload_state; cols.remote_path = mine.remote_path;
+      } else {
+        cols.thumb_uri = null; cols.upload_state = 'uploaded'; cols.remote_path = null;
+      }
+    }
     // Rebuild the local search column for searchable tables.
     if (table === 'j_documents') {
       const d = toDocument(row);
@@ -1226,6 +1238,23 @@ export class JournalStore {
     // Already contains both texts: nothing new to write; the queued local row will be uploaded on the new base.
     if (merged === mine) { this.notify(); return; }
     this.write(() => this.patch(table, id, { [field]: merged }));
+  }
+
+  /**
+   * The server has no row this device believes it already uploaded (the row
+   * was never stored, or the account's data was removed): send it again as a
+   * new row instead of retrying the same refused base revision forever.
+   */
+  forgetSyncedRev(table: SyncTable, id: string) {
+    this.db.run(`UPDATE ${table} SET synced_rev = 0 WHERE id = ?`, [id]);
+    this.db.run(`UPDATE j_outbox SET attempts = 0, last_error = NULL, next_attempt_at = NULL WHERE table_name = ? AND row_id = ?`, [table, id]);
+  }
+
+  /** Device images whose file is not on this device (synced from another device). */
+  attachmentsMissingFiles(exists: (uri: string) => boolean): { id: string; mime: string }[] {
+    return this.db.all<{ id: string; uri: string; mime: string }>(
+      `SELECT id, uri, mime FROM j_attachments WHERE deleted_at IS NULL AND source = 'device'`,
+    ).filter((a) => !a.uri || !exists(a.uri)).map(({ id, mime }) => ({ id, mime }));
   }
 
   /* ------------------------------ backup ------------------------------ */

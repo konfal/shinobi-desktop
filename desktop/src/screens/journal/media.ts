@@ -6,6 +6,8 @@ import type { JournalStore } from '@/features/journal/data/store';
 import { newId } from '@/features/journal/model/ids';
 import type { JournalAttachment } from '@/features/journal/model/types';
 
+import { provideJournalSyncFiles } from '@/features/journal/media/syncFiles';
+
 import { imageSrc } from '../../platform/images';
 
 /**
@@ -15,6 +17,15 @@ import { imageSrc } from '../../platform/images';
  * the app's data folder) at full quality, with a 480 px thumbnail for lists
  * and the editor — so they survive the original file being moved or deleted.
  * SHINOBI artwork is referenced by asset id, never copied, exactly as on mobile.
+ *
+ * Cloud sync (an account's Journal, when sync is on): pictures travel as their
+ * original bytes through the private `journal` bucket, the same objects the
+ * phone uploads and downloads. A picture added on the phone has a phone file
+ * path as its `uri`; this computer sees it as missing, downloads it, and the
+ * attachment is re-pointed at the copy kept here (`idb:<id>`). The reverse is
+ * the same on the phone. `loadJournalImageIndex` lists what is stored before
+ * the app renders, so "is this picture here?" can be answered synchronously,
+ * as the shared sync engine asks it.
  */
 const DB = 'shinobi-journal-media';
 const STORE = 'images';
@@ -28,16 +39,22 @@ function open(): Promise<IDBDatabase> {
     req.onerror = () => reject(req.error);
   });
 }
+/** Keys of every stored picture, kept in step with put/del (filled by loadJournalImageIndex). */
+const stored = new Set<string>();
+
 async function put(key: string, blob: Blob) {
   const tx = (await open()).transaction(STORE, 'readwrite');
   tx.objectStore(STORE).put(blob, key);
   await new Promise<void>((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+  stored.add(key);
+  missing.delete(`${PREFIX}${key}`);
 }
 async function get(key: string): Promise<Blob | undefined> {
   const st = (await open()).transaction(STORE, 'readonly').objectStore(STORE);
   return new Promise((res, rej) => { const r = st.get(key); r.onsuccess = () => res(r.result as Blob | undefined); r.onerror = () => rej(r.error); });
 }
 async function del(key: string) {
+  stored.delete(key);
   const tx = (await open()).transaction(STORE, 'readwrite');
   tx.objectStore(STORE).delete(key);
   await new Promise<void>((res) => { tx.oncomplete = () => res(); tx.onerror = () => res(); });
@@ -253,4 +270,64 @@ export async function saveAttachmentFile(a: JournalAttachment, name: string): Pr
   const blob = await (await fetch(d)).blob();
   downloadFile(name, blob);
   return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Cloud sync of pictures (shared engine: features/journal/data/sync.ts) */
+/* ------------------------------------------------------------------ */
+
+const extFor = (mime: string) => (mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : mime.includes('gif') ? 'gif' : 'jpg');
+
+/** Whether a picture's file is on this computer. Another device's file path never is. */
+export function journalImageExists(uri: string): boolean {
+  if (!uri || uri.startsWith('asset:')) return true;
+  return uri.startsWith(PREFIX) && stored.has(uri.slice(PREFIX.length));
+}
+
+/** The original bytes of a stored picture (for upload). */
+async function readImageBytes(uri: string): Promise<Uint8Array> {
+  if (!uri.startsWith(PREFIX)) throw new Error('Image file is missing on this computer');
+  const blob = await get(uri.slice(PREFIX.length));
+  if (!blob) throw new Error('Image file is missing on this computer');
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+/** Keeps a picture downloaded from the account (added on another device); returns its URI here. */
+async function saveDownloadedImage(attachmentId: string, mime: string, bytes: Uint8Array): Promise<string> {
+  const id = attachmentId.replace(/[^A-Za-z0-9_-]/g, '');
+  if (!id) throw new Error('Not a valid attachment id');
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const blob = new Blob([copy.buffer], { type: mime || `image/${extFor(mime)}` });
+  await put(id, blob);
+  // The thumbnail is only a convenience: lists fall back to the original.
+  try { const { thumb } = await thumbnail(blob); if (thumb) await put(`${id}.t`, thumb); } catch { /* original shown scaled */ }
+  const uri = `${PREFIX}${id}`;
+  const old = urls.get(uri);
+  if (old) { URL.revokeObjectURL(old); urls.delete(uri); }
+  return uri;
+}
+
+/**
+ * Lists the stored pictures and registers them with Journal sync. Called
+ * once before the app renders (platform/journalDb.ts → prepareJournal).
+ */
+export async function loadJournalImageIndex(): Promise<void> {
+  provideJournalSyncFiles({ exists: journalImageExists, files: { read: readImageBytes, save: saveDownloadedImage } });
+  const st = (await open()).transaction(STORE, 'readonly').objectStore(STORE);
+  const keys = await new Promise<IDBValidKey[]>((res, rej) => { const r = st.getAllKeys(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  for (const k of keys) if (typeof k === 'string') stored.add(k);
+}
+
+/**
+ * Deletes pictures no Journal on this computer uses any more (an account's
+ * Journal removed from the device). URIs that are not stored pictures are ignored.
+ */
+export function forgetJournalImages(uris: readonly string[]): void {
+  for (const uri of uris) {
+    if (!uri.startsWith(PREFIX)) continue;
+    const u = urls.get(uri);
+    if (u) { URL.revokeObjectURL(u); urls.delete(uri); }
+    void del(uri.slice(PREFIX.length));
+  }
 }

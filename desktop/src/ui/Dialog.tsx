@@ -46,3 +46,44 @@ export function ConfirmDialog({ open, title, body, confirm, destructive, onConfi
     </div>
   );
 }
+
+export interface DialogChoice {
+  label: string;
+  destructive?: boolean;
+  onChoose: () => void;
+}
+
+/**
+ * A question with several answers (mobile Alert.alert with more than one
+ * action, e.g. "Keep them apart / Bring them in"). Cancel is always offered;
+ * the last choice is the default one and takes the focus. Line breaks in
+ * `body` start new paragraphs.
+ */
+export function ChoiceDialog({ open, title, body, choices, onCancel }: {
+  open: boolean; title: string; body: string; choices: DialogChoice[]; onCancel: () => void;
+}) {
+  const last = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (open) last.current?.focus(); }, [open]);
+  if (!open) return null;
+  return (
+    <div className="overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel(); } }}>
+      <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="choice-title" aria-describedby="choice-body">
+        <h2 className="heading" id="choice-title">{title}</h2>
+        <div className="dialog__body" id="choice-body">
+          {body.split(/\n+/).map((para, i) => <p key={i} className="body secondary">{para}</p>)}
+        </div>
+        <div className="row-actions">
+          <Button variant="quiet" onClick={onCancel}>Cancel</Button>
+          {choices.map((c, i) => (
+            <button key={c.label} ref={i === choices.length - 1 ? last : undefined} type="button"
+              className={`btn ${c.destructive ? 'btn--danger' : i === choices.length - 1 ? 'btn--primary' : 'btn--ghost'}`}
+              onClick={c.onChoose}>
+              <span>{c.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

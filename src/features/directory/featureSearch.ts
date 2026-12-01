@@ -4,8 +4,8 @@ import { FEATURES, type Feature } from './registry.ts';
 
 /**
  * Search over SHINOBI's own features, alongside content search: "atlas" →
- * World Atlas, "write an essay" → Writing Studio, "power scaling" → Shinobi
- * Arena. Uses the same normalisation and typo tolerance as content search.
+ * World Atlas, "write an essay" → Writing Studio, "how many chapters" →
+ * Character Appearances. Uses the same normalisation and typo tolerance as content search.
  */
 
 export interface FeatureHit {

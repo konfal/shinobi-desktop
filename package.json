@@ -9,6 +9,11 @@
   "scripts": {
     "app": "npm run app -w desktop",
     "app:build": "npm run app:build -w desktop",
+    "release:version": "npm run release:version -w desktop --",
+    "release:config": "npm run release:config -w desktop",
+    "release:build": "npm run release:build -w desktop",
+    "release:manifest": "npm run release:manifest -w desktop",
+    "release:package": "pwsh ./scripts/package-release.ps1 -Updater",
     "dev": "npm run dev -w desktop",
     "build": "npm run build -w desktop",
     "typecheck": "npm run typecheck -w desktop",

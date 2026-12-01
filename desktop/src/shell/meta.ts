@@ -43,6 +43,14 @@ export function describeRoute(route: Route, progress: ReaderProgress): { title: 
       return { title: e.name, crumbs: [...crumbs, { label: e.name }] };
     }
     case 'settings': return { title: 'Spoiler protection & settings', crumbs: [{ label: 'Settings' }] };
+    case 'account': return { title: 'Account', crumbs: [{ label: 'Account' }] };
+    case 'account-sign-in': return { title: 'Sign in', crumbs: [ACCOUNT, { label: 'Sign in' }] };
+    case 'account-sign-up': return { title: 'Create an account', crumbs: [ACCOUNT, { label: 'Create an account' }] };
+    case 'account-verify': return { title: 'Check your email', crumbs: [ACCOUNT, { label: 'Verify' }] };
+    case 'account-forgot': return { title: 'Reset your password', crumbs: [ACCOUNT, { label: 'Password recovery' }] };
+    case 'account-reset': return { title: 'Choose a new password', crumbs: [ACCOUNT, { label: 'New password' }] };
+    case 'account-settings': return { title: 'Profile & settings', crumbs: [ACCOUNT, { label: 'Profile & settings' }] };
+    case 'account-delete': return { title: 'Delete account', crumbs: [ACCOUNT, { label: 'Profile & settings', to: { name: 'account-settings' } }, { label: 'Delete account' }] };
     case 'manga': return { title: 'Manga Archive', crumbs: [{ label: 'Manga Archive' }] };
     case 'manga-browse': return { title: 'All chapters', crumbs: [MANGA, { label: 'All chapters' }] };
     case 'manga-finder': return { title: 'Chapter Finder', crumbs: [MANGA, { label: 'Chapter Finder' }] };
@@ -103,7 +111,7 @@ export function describeRoute(route: Route, progress: ReaderProgress): { title: 
     }
     case 'diagnostics': return { title: 'Device report', crumbs: [{ label: 'Settings', to: { name: 'settings' } }, { label: 'Device report' }] };
     case 'world': return { title: 'World Atlas', crumbs: [{ label: 'World Atlas' }] };
-    case 'arena': return { title: 'Shinobi Arena', crumbs: [{ label: 'Shinobi Arena' }] };
+    case 'appearances': return { title: 'Character Appearances', crumbs: [{ label: 'Character Appearances' }] };
     case 'network': {
       const e = getVisibleEntity({ kind: 'character', id: route.id }, progress);
       return { title: e ? `${e.name} · Network` : 'Relationship Network', crumbs: [{ label: 'Relationship Network' }, ...(e ? [{ label: e.name }] : [])] };
@@ -131,6 +139,8 @@ const ACADEMY: Crumb = { label: 'Academy', to: { name: 'academy' } };
 
 const MANGA: Crumb = { label: 'Manga Archive', to: { name: 'manga' } };
 
+const ACCOUNT: Crumb = { label: 'Account', to: { name: 'account' } };
+
 /** Which primary navigation item a route belongs to. */
 export function navKeyFor(route: Route): string {
   switch (route.name) {
@@ -141,6 +151,8 @@ export function navKeyFor(route: Route): string {
     case 'academy': case 'academy-quiz': case 'academy-identity': case 'academy-trial': return 'academy';
     case 'intel': case 'intel-play': case 'intel-hq': case 'intel-desk': case 'intel-case': case 'intel-evidence': case 'intel-interview': return 'intel';
     case 'diagnostics': return 'settings';
+    case 'account': case 'account-sign-in': case 'account-sign-up': case 'account-verify': case 'account-forgot':
+    case 'account-reset': case 'account-settings': case 'account-delete': return 'account';
     case 'journal': case 'journal-library': case 'journal-collections': case 'journal-collection': case 'journal-investigations':
     case 'journal-investigation': case 'journal-studio': case 'journal-doc': case 'journal-dispatches': case 'journal-export':
     case 'journal-backup': case 'journal-versions': case 'journal-save': case 'journal-reference': case 'journal-search': return 'journal';
