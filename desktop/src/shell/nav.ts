@@ -48,7 +48,7 @@ export const EXPERIENCE_NAV: NavItem[] = [
   { key: 'assistant', label: 'Ask the Archive', kanji: '問', to: { name: 'assistant' }, hint: 'Questions answered with sources' },
 ];
 
-export const SETTINGS_NAV: NavItem = { key: 'settings', label: 'Spoiler protection', to: { name: 'settings' }, icon: 'lock', hint: 'How far you are in the story' };
+export const SETTINGS_NAV: NavItem = { key: 'settings', label: 'Settings', to: { name: 'settings' }, icon: 'settings', hint: 'Spoiler protection, app updates, this computer' };
 
 /** Account, profile and cloud sync (mobile: Profile tab → Account). Optional: guests never need it. */
 export const ACCOUNT_NAV: NavItem = { key: 'account', label: 'Account & sync', to: { name: 'account' }, icon: 'profile', hint: 'Sign in, your profile and cloud sync' };

@@ -42,7 +42,7 @@ export function describeRoute(route: Route, progress: ReaderProgress): { title: 
       if (!e) return { title: 'Record unavailable', crumbs: [...crumbs, { label: 'Unavailable' }] };
       return { title: e.name, crumbs: [...crumbs, { label: e.name }] };
     }
-    case 'settings': return { title: 'Spoiler protection & settings', crumbs: [{ label: 'Settings' }] };
+    case 'settings': return { title: 'Settings', crumbs: [{ label: 'Settings' }] };
     case 'account': return { title: 'Account', crumbs: [{ label: 'Account' }] };
     case 'account-sign-in': return { title: 'Sign in', crumbs: [ACCOUNT, { label: 'Sign in' }] };
     case 'account-sign-up': return { title: 'Create an account', crumbs: [ACCOUNT, { label: 'Create an account' }] };

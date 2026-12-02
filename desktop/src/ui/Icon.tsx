@@ -13,7 +13,7 @@ export type IconName =
   | 'info' | 'lock' | 'eye' | 'clock' | 'spark'
   | 'journal' | 'plus' | 'trash' | 'image' | 'link' | 'undo' | 'redo' | 'up' | 'down' | 'more' | 'check' | 'pin'
   | 'share' | 'copy' | 'folder' | 'note' | 'history' | 'split' | 'merge' | 'outline' | 'panel'
-  | 'menu' | 'forward';
+  | 'menu' | 'forward' | 'settings';
 
 interface IconProps {
   name: IconName;
@@ -184,6 +184,12 @@ function glyph(name: IconName, p: P, tint: string) {
       return (<><rect x="4" y="4" width="16" height="16" {...p} /><line x1="4" y1="12" x2="20" y2="12" strokeDasharray="2 2" {...p} /></>);
     case 'outline':
       return (<><line x1="4" y1="6" x2="20" y2="6" {...p} /><line x1="8" y1="12" x2="20" y2="12" {...p} /><line x1="8" y1="18" x2="20" y2="18" {...p} /></>);
+    case 'settings':
+      return (<>
+        <circle cx="12" cy="12" r="3" {...p} />
+        <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" {...p} />
+        <circle cx="12" cy="12" r="6.5" {...p} />
+      </>);
     case 'panel':
       return (<><rect x="3.5" y="4" width="17" height="16" {...p} /><line x1="14" y1="4" x2="14" y2="20" {...p} /></>);
     case 'menu':

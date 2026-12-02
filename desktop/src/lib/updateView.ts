@@ -62,3 +62,11 @@ function ago(ms: number): string {
   const h = Math.round(min / 60);
   return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
 }
+
+/** The second line of the sidebar's Settings entry: an update that needs the person is named; otherwise what Settings holds. */
+export function settingsCaption(s: UpdateState): { text: string; attention: boolean } {
+  if (s.phase === 'available') return { text: s.update?.version ? `Update available: ${s.update.version}` : 'Update available', attention: true };
+  if (s.phase === 'ready' || s.phase === 'installing') return { text: 'Restart to update', attention: true };
+  if (s.phase === 'downloading') return { text: 'Downloading update…', attention: false };
+  return { text: 'Updates, this computer', attention: false };
+}

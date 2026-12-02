@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { UpdateState } from '../../../src/features/updates/updateController.ts';
-import { noticeView, statusLine } from './updateView.ts';
+import { noticeView, settingsCaption, statusLine } from './updateView.ts';
 
 const base: UpdateState = { phase: 'idle', update: null, progress: null, message: null, lastCheckedAt: null, postponed: false };
 const upd = { id: '0.2.0', version: '0.2.0', notes: '• Faster search' };
@@ -47,5 +47,19 @@ describe('desktop update notice', () => {
     assert.equal(statusLine({ ...base, phase: 'upToDate', lastCheckedAt: 0 }, 5 * 60_000), 'You have the latest version. Checked 5 min ago.');
     assert.equal(statusLine({ ...base, phase: 'downloading', progress: 0.25 }), 'Downloading the update… 25%');
     assert.equal(statusLine({ ...base, phase: 'disabled', message: 'local build' }), 'local build');
+  });
+});
+
+describe('sidebar Settings entry', () => {
+  const s = (phase: UpdateState['phase'], extra: Partial<UpdateState> = {}) => ({ phase, update: null, progress: null, message: null, lastCheckedAt: null, postponed: false, ...extra }) as UpdateState;
+  it('says plainly when an update needs the person', () => {
+    assert.deepEqual(settingsCaption(s('available', { update: { id: '0.2.2', version: '0.2.2', notes: null } })), { text: 'Update available: 0.2.2', attention: true });
+    assert.deepEqual(settingsCaption(s('ready', { update: { id: '0.2.2', version: '0.2.2', notes: null } })), { text: 'Restart to update', attention: true });
+    assert.deepEqual(settingsCaption(s('downloading')), { text: 'Downloading update…', attention: false });
+  });
+  it('otherwise names what is inside, without nagging', () => {
+    for (const phase of ['idle', 'checking', 'upToDate', 'failed', 'offline', 'disabled'] as const) {
+      assert.deepEqual(settingsCaption(s(phase)), { text: 'Updates, this computer', attention: false });
+    }
   });
 });

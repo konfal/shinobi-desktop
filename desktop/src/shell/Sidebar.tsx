@@ -6,10 +6,12 @@ import { ensureAccountProfile, useAccountProfile } from '@/features/account/runt
 import { useSync } from '@/features/account/syncRuntime';
 import { syncCaption } from '@/features/account/ui/syncModel';
 import { describeProgress } from '@/features/spoilers/spoilers';
+import { useUpdates } from '@/features/updates/store';
 import { useUser } from '@/store/user';
 
 import { useUi } from '../app/uiStore';
 import type { NavMode } from '../lib/layout';
+import { settingsCaption } from '../lib/updateView';
 import { modKey } from '../platform/window';
 import { Link } from '../router/router';
 import { Icon } from '../ui/Icon';
@@ -85,7 +87,7 @@ export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
 
       <div className="sidebar__foot">
         <AccountEntry active={activeKey === ACCOUNT_NAV.key} rail={rail} onClick={close} />
-        <Link to={SETTINGS_NAV.to} className="nav-item nav-item--status" aria-current={activeKey === SETTINGS_NAV.key ? 'page' : undefined}
+        <Link to={SETTINGS_NAV.to} className="nav-item nav-item--status"
           title={rail ? `Spoiler protection: ${describeProgress(progress)}` : undefined} onClick={close}>
           <span className="nav-item__glyph" aria-hidden="true"><Icon name={progress.mode === 'full' ? 'eye' : 'lock'} size={19} /></span>
           <span className="nav-item__label nav-item__label--stack">
@@ -93,6 +95,7 @@ export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
             <span className="nav-item__sub">{describeProgress(progress)}</span>
           </span>
         </Link>
+        <SettingsEntry active={activeKey === SETTINGS_NAV.key} rail={rail} onClick={close} />
         {mode !== 'drawer' ? (
           <div className="sidebar__meta">
             {!rail ? <span className="caption muted">{source === 'bundled' ? 'Bundled archive' : source === 'cache' ? 'Archive · saved update' : 'Archive · latest update'}</span> : null}
@@ -142,6 +145,21 @@ function AccountEntry({ active, rail, onClick }: { active: boolean; rail: boolea
       <span className="nav-item__label nav-item__label--stack">
         <span>{name}</span>
         <span className="nav-item__sub">{sub}</span>
+      </span>
+    </Link>
+  );
+}
+
+/** The way to Settings (spoiler protection, app updates, this computer). Names a waiting update, so it is findable from anywhere. */
+function SettingsEntry({ active, rail, onClick }: { active: boolean; rail: boolean; onClick: () => void }) {
+  const caption = settingsCaption(useUpdates());
+  return (
+    <Link to={SETTINGS_NAV.to} className={`nav-item nav-item--status${caption.attention ? ' nav-item--attention' : ''}`} aria-current={active ? 'page' : undefined}
+      title={rail ? `${SETTINGS_NAV.label} — ${caption.text}` : undefined} onClick={onClick}>
+      <span className="nav-item__glyph" aria-hidden="true"><Icon name="settings" size={19} /></span>
+      <span className="nav-item__label nav-item__label--stack">
+        <span>{SETTINGS_NAV.label}</span>
+        <span className="nav-item__sub">{caption.text}</span>
       </span>
     </Link>
   );

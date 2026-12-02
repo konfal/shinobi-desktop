@@ -1,16 +1,11 @@
-import { getVisibleEntity } from '@/database/repository';
-import { useUser } from '@/store/user';
-
-import { DEFAULT_SELECTION, useAppearances } from './store';
+import { useAppearances } from './store';
 
 /**
- * Adds a character to the comparison from outside the screen (a profile's
- * "Chapter appearances" link). Starts from what the screen would show — the
- * reader's picks or the defaults, minus anyone beyond their spoiler setting.
+ * Opens a fresh comparison from outside the screen (a profile's "Chapter
+ * appearances" link). Whatever the reader compared before is discarded —
+ * earlier picks and the defaults — so the comparison holds only this
+ * character. Picking more characters on the screen itself still adds to it.
  */
-export function addToComparison(id: string) {
-  const progress = useUser.getState().progress;
-  const { selected, add } = useAppearances.getState();
-  const current = (selected ?? [...DEFAULT_SELECTION]).filter((x) => !!getVisibleEntity({ kind: 'character', id: x }, progress));
-  add(id, current);
+export function startComparisonWith(id: string) {
+  useAppearances.getState().startWith(id);
 }

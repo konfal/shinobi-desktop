@@ -16,6 +16,8 @@ interface AppearancesState {
   remove: (id: string, current: readonly string[]) => void;
   toggle: (id: string, current: readonly string[]) => void;
   clear: () => void;
+  /** Throws away the current comparison and starts a new one with only this character. */
+  startWith: (id: string) => void;
 }
 
 const added = (list: readonly string[], id: string) => {
@@ -39,6 +41,7 @@ export const useAppearances = create<AppearancesState>()(
         selected: current.includes(id) ? current.filter((x) => x !== id) : current.length >= MAX_SELECTED ? [...current] : [...current, id],
       }),
       clear: () => set({ selected: [] }),
+      startWith: (id) => set({ selected: [id] }),
     }),
     {
       name: 'shinobi-appearances',

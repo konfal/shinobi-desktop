@@ -224,6 +224,7 @@ kbd {
 .nav-item__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-item__label--stack { display: flex; flex-direction: column; line-height: 1.25; padding: 6px 0; }
 .nav-item__sub { font-family: var(--f-body); font-size: 12px; color: var(--c-text-muted); overflow: hidden; text-overflow: ellipsis; }
+.nav-item--attention .nav-item__sub { color: var(--c-accent-bright); }
 .nav-item__kbd { opacity: 0; transition: opacity var(--d-quick); font-size: 10px; }
 .nav-item:hover .nav-item__kbd, .nav-item:focus-visible .nav-item__kbd { opacity: 1; }
 .nav-item--search { color: var(--c-text-secondary); }

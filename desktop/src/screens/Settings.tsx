@@ -28,9 +28,9 @@ export function SettingsScreen() {
     <div className="page page--narrow">
       <header className="page-head">
         <EditorialLabel>Settings · 設定</EditorialLabel>
-        <h1 className="title">Spoiler protection</h1>
+        <h1 className="title">Settings</h1>
         <p className="body secondary page-head__lead">
-          Tell SHINOBI how far you are. Every screen — records, search, images, suggestions — hides what comes later.
+          Spoiler protection, app updates and this computer. First, tell SHINOBI how far you are. Every screen — records, search, images, suggestions — hides what comes later.
           The same rule as on your phone; this computer keeps its own setting.
         </p>
       </header>
