@@ -4,6 +4,10 @@
  *
  *   node scripts/sync-shared.mjs "C:\Naruto App\shinobi"          # copy
  *   node scripts/sync-shared.mjs "C:\Naruto App\shinobi" --check  # report only
+ *   node scripts/sync-shared.mjs "C:\Naruto App\shinobi" --check --strict
+ *       report, and exit 1 if anything is out of date. package-release.ps1 runs
+ *       this before building: Desktop 0.2.3 shipped an old Boruto portrait
+ *       because this copy had not been refreshed after the new one was approved.
  *
  * The desktop app imports SHINOBI's data, rules and stores from ../src and
  * bundles images and audio from ../assets. This repository carries only the
@@ -22,11 +26,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const [source, flag] = process.argv.slice(2);
-const checkOnly = flag === '--check';
+const [source, ...flags] = process.argv.slice(2);
+const checkOnly = flags.includes('--check');
+const strict = flags.includes('--strict');
 
 if (!source) {
-  console.error('Usage: node scripts/sync-shared.mjs <path to the SHINOBI mobile project> [--check]');
+  console.error('Usage: node scripts/sync-shared.mjs <path to the SHINOBI mobile project> [--check [--strict]]');
   process.exit(2);
 }
 const from = resolve(source);
@@ -62,4 +67,5 @@ for (const rel of [...list('shared-files.txt'), ...list('shared-assets.txt')]) {
 }
 console.log(`\n${changed} file(s) ${checkOnly ? 'differ' : 'updated'}, ${missing} missing.`);
 if (!checkOnly && changed) console.log('Next: npm run verify');
-process.exit(missing ? 1 : 0);
+if (strict && checkOnly && changed) console.error('Out of date: run without --check to refresh the copy, then rebuild.');
+process.exit(missing || (strict && checkOnly && changed) ? 1 : 0);

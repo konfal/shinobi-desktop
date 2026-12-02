@@ -14,6 +14,7 @@ import { batch14 } from './enrichment.batch14.ts';
 import { batch15 } from './enrichment.batch15.ts';
 import { batch16 } from './enrichment.batch16.ts';
 import { batch17 } from './enrichment.batch17.ts';
+import { batch18 } from './enrichment.batch18.ts';
 import { batch11 } from './enrichment.batch11.ts';
 import { batch12 } from './enrichment.batch12.ts';
 import { atlasBatch } from './enrichment.atlas.ts';
@@ -241,6 +242,10 @@ const batches = [batch1, batch2, batch3, batch4, batch5, batch6, batch7, batch8,
 const merged: Enrichment['characters'] = {};
 for (const source of [...batches.map((b) => b.characters), characters]) {
   for (const [id, entry] of Object.entries(source)) merged[id] = { ...merged[id], ...entry };
+}
+// Batch 18 only adds milestones: appended to whatever a character already has, never replacing it.
+for (const [id, entry] of Object.entries(batch18.characters)) {
+  merged[id] = { ...merged[id], milestones: [...(merged[id]?.milestones ?? []), ...(entry.milestones ?? [])] };
 }
 
 export const enrichment: Enrichment = {

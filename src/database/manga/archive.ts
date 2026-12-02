@@ -66,8 +66,17 @@ export function setEditorialContent(raw: unknown, includeDrafts = false): void {
   summaries = null;
 }
 
+let editorialList: { from: Map<number, ChapterContent>; list: ChapterContent[] } | null = null;
+
+/**
+ * The written breakdowns in chapter order. Memoised per editorial layer: the
+ * same array is returned until the layer is replaced, so caches keyed on it
+ * (the Finder's documents and index) survive across queries. Callers must not
+ * mutate it.
+ */
 export function editorialChapters(): ChapterContent[] {
-  return [...editorial.values()].sort((a, b) => a.number - b.number);
+  if (editorialList?.from !== editorial) editorialList = { from: editorial, list: [...editorial.values()].sort((a, b) => a.number - b.number) };
+  return editorialList.list;
 }
 
 /* ------------------------------------------------------------------ */

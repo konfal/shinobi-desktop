@@ -1,7 +1,7 @@
 import type { Enrichment } from '../enrich.ts';
 import type { Character } from '../types.ts';
 
-import { arc, at, now, title, wiki } from './enrichmentKit.ts';
+import { arc, at, bond, now, title, wiki } from './enrichmentKit.ts';
 
 /**
  * Batch 3 — full biographies for Team 7 and the Legendary Sannin.
@@ -233,6 +233,9 @@ export const batch3: Enrichment = {
 
     /* ------------------------------------------------------------------ */
     orochimaru: {
+      // Added 2 Dec 2026 for the archive's relationship questions ("Sasuke's teacher"): Sasuke trained
+      // under Orochimaru after leaving Konoha (ch. 183); the reader first sees it at the hideout in ch. 309.
+      relationships: [at(309, bond('sasuke', 'student', 'Student', 'Teacher'), wiki(309, O, 'Sasuke trains under Orochimaru after leaving Konoha.'))],
       sections: [
         sec('early-life', 'Early life', '幼少期',
           at(122, 'Orphaned young, he became the most gifted of the Third Hokage\'s three pupils.', wiki(122, O, 'The most gifted of Team Hiruzen.')),

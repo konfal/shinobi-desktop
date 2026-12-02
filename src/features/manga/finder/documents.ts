@@ -40,6 +40,11 @@ export interface SearchDocument {
   threadId?: string;
   eventId?: string;
   evidence?: EvidenceLink;
+  /**
+   * Characters the chapter shows on the page (involvement "appears"). An event
+   * also lists people it only mentions; those count for less when ranking.
+   */
+  present?: string[];
   /** Index tokens (stems + concepts), title words counted twice. */
   tokens: string[];
   /** Content hash input for embeddings (stable text). */
@@ -48,7 +53,10 @@ export interface SearchDocument {
 
 const keyOf = (prefix: 'character' | 'jutsu' | 'place', id: string) => `${prefix}:${id}`;
 
+const presentIn = (c: ChapterContent) => c.characters.filter((x) => x.involvement === 'appears').map((x) => keyOf('character', x.characterId));
+
 function eventDocs(c: ChapterContent): SearchDocument[] {
+  const present = presentIn(c);
   return c.events.map((e) => {
     const masks: Record<string, number> = {};
     for (const m of e.masks ?? []) masks[m.characterId] = m.revealedAt;
@@ -57,7 +65,7 @@ function eventDocs(c: ChapterContent): SearchDocument[] {
       id: `event:${c.number}:${e.id}`, kind: 'event', chapter: c.number, revealAt: e.revealAt ?? c.number,
       heading: e.title, text,
       entities: [...e.characterIds.map((id) => keyOf('character', id)), ...e.jutsuIds.map((id) => keyOf('jutsu', id)), ...e.locationIds.map((id) => keyOf('place', id))],
-      masks, eventType: e.eventType, subject: e.characterIds[0] ? keyOf('character', e.characterIds[0]) : undefined, role: e.eventRole, importance: e.importance, threadId: e.threadId, eventId: e.id,
+      masks, eventType: e.eventType, subject: e.characterIds[0] ? keyOf('character', e.characterIds[0]) : undefined, role: e.eventRole, importance: e.importance, threadId: e.threadId, eventId: e.id, present,
       tokens: [...tokens(e.title), ...tokens(e.title), ...tokens(text), ...e.keywords.flatMap((k) => [...tokens(k), ...tokens(k)]), ...c.keywords.flatMap((k) => tokens(k))],
       embedText: `${e.title}. ${text}${e.keywords.length ? ` Also described as: ${e.keywords.join('; ')}.` : ''}`,
     };
@@ -108,6 +116,28 @@ export function allDocuments(evidence: Map<number, EvidenceLink[]>): SearchDocum
   }
   for (const list of evidence.values()) for (const e of list) docs.push(evidenceDoc(e));
   cache = { key, docs };
+  return docs;
+}
+
+const perReader = new WeakMap<SearchDocument[], Map<string, SearchDocument[]>>();
+const progressKey = (p: ReaderProgress) => JSON.stringify(p);
+
+/**
+ * `documentsFor`, memoised per document set and spoiler setting: the filtered
+ * list (and the index built on it) is reused across queries instead of being
+ * rebuilt each time. A new content snapshot yields a new `all` array, which
+ * drops the old entries with it.
+ */
+export function readerDocuments(all: SearchDocument[], progress: ReaderProgress): SearchDocument[] {
+  let m = perReader.get(all);
+  if (!m) { m = new Map(); perReader.set(all, m); }
+  const k = progressKey(progress);
+  let docs = m.get(k);
+  if (!docs) {
+    docs = documentsFor(all, progress);
+    if (m.size > 8) m.clear(); // a reader changes their setting rarely; keep the cache small
+    m.set(k, docs);
+  }
   return docs;
 }
 

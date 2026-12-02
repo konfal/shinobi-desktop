@@ -23,7 +23,7 @@ import type { EventRole } from '../../../database/manga/schema.ts';
 import { isChapterRevealed, revealedRanges } from '../../../database/manga/visibility.ts';
 import type { ReaderProgress } from '../../../database/types.ts';
 
-import { allDocuments, documentsFor, type SearchDocument } from './documents.ts';
+import { allDocuments, readerDocuments, type SearchDocument } from './documents.ts';
 import { normalize, tokens } from './text.ts';
 import { SemanticError, type SemanticHit, type SemanticProvider } from './semantic.ts';
 import { understand, type Understanding } from './understand.ts';
@@ -60,6 +60,8 @@ export interface FinderResult {
   candidates: MatchItem[];
   /** One targeted question when several readings are plausible. */
   clarification?: { question: string; options: { label: string; chapter: number }[] };
+  /** The top chapters as ranked, before grouping (for callers that apply their own constraints). */
+  ranked?: { chapter: number; eventId?: string; heading: string; score: number }[];
   /** Honest notes: semantic unavailable, unknown names, nothing reliable… */
   notices: string[];
   ms: number;
@@ -83,39 +85,89 @@ const ROLE_WEIGHT: Record<EventRole | 'evidenced', number> = { occurs: 1, introd
 
 interface Scored { doc: SearchDocument; lexical: number; semantic: number; entities: number; type: number; total: number }
 
+/** Per document set: term frequencies, document frequencies and postings — built once, reused by every query. */
+export interface Prepared {
+  tf: Map<string, number>[];
+  len: number[];
+  avg: number;
+  df: Map<string, number>;
+  postings: Map<string, number[]>;
+  /** Entity key → indexes of documents that carry it. */
+  entityPostings: Map<string, number[]>;
+  vocab: Set<string>;
+  byId: Map<string, number>;
+}
+const preparedCache = new WeakMap<SearchDocument[], Prepared>();
+
+export function prepare(docs: SearchDocument[]): Prepared {
+  const hit = preparedCache.get(docs);
+  if (hit) return hit;
+  const tf: Map<string, number>[] = [];
+  const len: number[] = [];
+  const df = new Map<string, number>();
+  const postings = new Map<string, number[]>();
+  const entityPostings = new Map<string, number[]>();
+  const byId = new Map<string, number>();
+  docs.forEach((d, i) => {
+    byId.set(d.id, i);
+    const m = new Map<string, number>();
+    for (const t of d.tokens) m.set(t, (m.get(t) ?? 0) + 1);
+    tf.push(m);
+    len.push(d.tokens.length);
+    for (const t of m.keys()) {
+      df.set(t, (df.get(t) ?? 0) + 1);
+      const p = postings.get(t);
+      if (p) p.push(i); else postings.set(t, [i]);
+    }
+    for (const k of new Set(d.entities)) {
+      const p = entityPostings.get(k);
+      if (p) p.push(i); else entityPostings.set(k, [i]);
+    }
+  });
+  const avg = len.reduce((s, x) => s + x, 0) / (docs.length || 1) || 1;
+  const p: Prepared = { tf, len, avg, df, postings, entityPostings, vocab: new Set(df.keys()), byId };
+  preparedCache.set(docs, p);
+  return p;
+}
+
 function bm25(docs: SearchDocument[], terms: string[]): Map<string, number> {
   const out = new Map<string, number>();
   if (!terms.length) return out;
+  const P = prepare(docs);
   const N = docs.length || 1;
-  const avg = docs.reduce((s, d) => s + d.tokens.length, 0) / N || 1;
-  const df = new Map<string, number>();
-  for (const t of new Set(terms)) df.set(t, 0);
-  for (const d of docs) {
-    const seen = new Set(d.tokens);
-    for (const t of df.keys()) if (seen.has(t)) df.set(t, df.get(t)! + 1);
-  }
-  for (const d of docs) {
-    let s = 0;
-    for (const t of new Set(terms)) {
-      const n = df.get(t)!;
-      if (!n) continue;
-      let tf = 0;
-      for (const x of d.tokens) if (x === t) tf++;
-      if (!tf) continue;
-      const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
-      // Concept tokens (~death…) are broad: count them at half weight.
-      const w = t.startsWith('~') ? 0.5 : 1;
-      s += w * idf * ((tf * (K1 + 1)) / (tf + K1 * (1 - B + B * (d.tokens.length / avg))));
+  const acc = new Map<number, number>();
+  for (const t of new Set(terms)) {
+    const n = P.df.get(t);
+    if (!n) continue;
+    const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
+    // Concept tokens (~death…) are broad: count them at half weight.
+    const w = t.startsWith('~') ? 0.5 : 1;
+    for (const i of P.postings.get(t)!) {
+      const f = P.tf[i].get(t)!;
+      acc.set(i, (acc.get(i) ?? 0) + w * idf * ((f * (K1 + 1)) / (f + K1 * (1 - B + B * (P.len[i] / P.avg)))));
     }
-    if (s > 0) out.set(d.id, s);
   }
+  for (const [i, s] of acc) if (s > 0) out.set(docs[i].id, s);
   return out;
 }
 
 function entityScore(doc: SearchDocument, u: Understanding): number {
   if (!u.entityKeys.length) return 0;
   const have = new Set(doc.entities);
-  const hits = u.entityKeys.filter((alts) => alts.some((k) => have.has(k))).length;
+  let hits = 0;
+  for (const alts of u.entityKeys) {
+    if (!alts.some((k) => have.has(k))) continue;
+    // Asked about "the masked man": a scene where that person is unmasked fits only partly.
+    const mask = alts.find((k) => k.startsWith('mask:'));
+    // Not when the question also names the person outright ("the masked man is revealed to be Obito").
+    const person = mask ? `character:${mask.slice('mask:'.length)}` : '';
+    const named = !!mask && u.entityKeys.some((g) => g !== alts && g.includes(person));
+    let credit = mask && !named && !have.has(mask) && !(mask.slice('mask:'.length) in doc.masks) ? 0.6 : 1;
+    // Only mentioned in that chapter, not on the page: the scene is about them, not with them.
+    const ch = alts.find((k) => k.startsWith('character:'));
+    if (ch && doc.present && !alts.some((k) => doc.present!.includes(k))) credit = Math.min(credit, 0.5);
+    hits += credit;
+  }
   return hits / u.entityKeys.length;
 }
 
@@ -138,8 +190,8 @@ function typeScore(doc: SearchDocument, u: Understanding): number {
 export async function findChapters(query: string, progress: ReaderProgress, ctx: FinderContext, opts: { limit?: number; signal?: AbortSignal } = {}): Promise<FinderResult> {
   const t0 = Date.now();
   // 1. Spoiler pre-filter — before anything else looks at content.
-  const docs = documentsFor(allDocuments(ctx.evidence), progress);
-  const u = understand(query, ctx.lexicon, progress, vocabularyOf(docs));
+  const docs = readerDocuments(allDocuments(ctx.evidence), progress);
+  const u = understand(query, ctx.lexicon, progress, prepare(docs).vocab);
   const notices: string[] = [];
   const base = { query, understood: u, groups: [], candidates: [], notices } as const;
 
@@ -158,7 +210,13 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
   if (!docs.length) return { ...base, mode: 'lexical', confidence: null, best: null, groups: [], candidates: [], notices: ['Nothing is unlocked yet at your spoiler setting.'], ms: Date.now() - t0 };
 
   // 2–3. Lexical.
-  const lexical = bm25(docs, u.terms.concat(u.entities.flatMap((e) => e.matched.split(' '))));
+  // Names the reader typed count as words too ("Itachi" in a title); nicknames ("Yellow Flash") do not, or a
+  // scene that happens to use the nickname would outrank the moment itself.
+  const typedNames = u.entities.flatMap((e) => {
+    const said = e.corrected ?? e.matched; // a misspelt name counts as the name the reader meant
+    return normalize(e.label).includes(said) ? said.split(' ') : [];
+  });
+  const lexical = bm25(docs, u.terms.concat(typedNames));
   const maxLex = Math.max(0, ...lexical.values());
 
   // 4. Semantic (optional; failures fall back silently to lexical, with a notice).
@@ -202,7 +260,20 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
   // surface the masked scenes at all — not even on other grounds — or the
   // result itself would pair the name with the mask.
   const namedButMasked = new Set(u.entityKeys.flat().filter((k) => k.startsWith('character:')).map((k) => `mask:${k.slice('character:'.length)}`));
-  for (const d of docs) {
+  // Words of the question that a heading would have to carry: content terms and the names used.
+  // The heading must carry every content word and at least one of the names ("Kaguya sealed").
+  const headingTerms = [...new Set(u.terms.filter((t) => !t.startsWith('~') && !['first', 'time', 'use', 'uses', 'get', 'gets'].includes(t)))];
+  const headingNames = [...new Set(u.entities.flatMap((e) => tokens(e.label).filter((t) => !t.startsWith('~'))))];
+  // Only documents with some signal can score: lexical or semantic hits, a named
+  // entity, or a chapter title (exact-title matching). Gathered from the index.
+  const P = prepare(docs);
+  const cand = new Set<number>();
+  for (const id of lexical.keys()) cand.add(P.byId.get(id)!);
+  for (const id of semantic.keys()) cand.add(P.byId.get(id)!);
+  for (const k of u.entityKeys.flat()) for (const i of P.entityPostings.get(k) ?? []) cand.add(i);
+  docs.forEach((d, i) => { if (d.kind === 'title') cand.add(i); });
+  for (const i of [...cand].sort((a, b) => a - b)) {
+    const d = docs[i];
     if (namedButMasked.size && d.entities.some((k) => namedButMasked.has(k))) continue;
     let lex = maxLex ? (lexical.get(d.id) ?? 0) / maxLex : 0;
     // An exact chapter title in the query is a precise signal on its own.
@@ -221,6 +292,8 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
     let s = 0.42 * Math.min(lex, 1) + (lex > 1 ? 0.5 * (lex - 1) : 0) + 0.25 * sem + 0.48 * ent + 0.22 * typ;
     if (u.entityKeys.length >= 2 && ent < 1) s *= 0.75; // "X and Y" wants both
     s *= (lex >= 3 ? 1 : UNIT_WEIGHT[d.kind]) * ROLE_WEIGHT[d.role ?? 'occurs'];
+    // The event's own heading says it all ("Kaguya sealed" for "Kaguya is sealed").
+    if (d.kind === 'event' && headingTerms.length && headingTerms.every((w) => headingTokens(d).has(w)) && (!headingNames.length || headingNames.some((w) => headingTokens(d).has(w)))) s *= 1.15;
     if (d.importance === 'critical') s *= 1.08;
     else if (d.importance === 'minor') s *= 0.92;
     if (ROLE_IN_QUERY && d.role === 'referenced') s *= 0.7;
@@ -359,19 +432,22 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
   return {
     query, understood: u, mode, confidence, best: toItem(best), groups,
     candidates: u.wantsAll || confidence === 'ambiguous' ? candidates : [],
+    ranked: chapters.slice(0, 20).map((c) => ({ chapter: c.chapter, eventId: c.top.doc.eventId, heading: c.top.doc.heading, score: Number(c.score.toFixed(3)) })),
     clarification, notices, ms: Date.now() - t0,
   };
 }
 
 const round = (x: number) => Number(x.toFixed(2));
 
-const SUBJECT_INTENTS = new Set(['death', 'revival']);
-
-function vocabularyOf(docs: SearchDocument[]): Set<string> {
-  const v = new Set<string>();
-  for (const d of docs) for (const t of d.tokens) v.add(t);
-  return v;
+const headingCache = new WeakMap<SearchDocument, Set<string>>();
+/** Stems of an event heading, with the names its characters go by expanded to their words. */
+function headingTokens(d: SearchDocument): Set<string> {
+  let t = headingCache.get(d);
+  if (!t) { t = new Set(tokens(d.heading).filter((x) => !x.startsWith('~'))); headingCache.set(d, t); }
+  return t;
 }
+
+const SUBJECT_INTENTS = new Set(['death', 'revival']);
 
 /**
  * Confidence from retrieval signals, not a magic threshold:
@@ -435,3 +511,28 @@ function labelFor(key: string, lex: Lexicon): string {
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const article = (t: string) => (/^[aeiou]/.test(typeLabel(t)) ? 'an' : 'a');
 const typeLabel = (t: string) => ({ 'first-meeting': 'first meeting', political: 'political turning point' } as Record<string, string>)[t] ?? t.replace('-', ' ');
+
+/* ------------------------------------------------------------------ */
+/* Result memo                                                         */
+/* ------------------------------------------------------------------ */
+
+const memo = new WeakMap<FinderContext, Map<string, FinderResult>>();
+
+/**
+ * `findChapters` with a small per-context memo of recent results, so one
+ * question that consults the Finder several times (the archive engine, then
+ * Find Any Moment) ranks each text once. Only used offline: semantic results
+ * depend on the network and are never cached here.
+ */
+export async function findChaptersMemo(query: string, progress: ReaderProgress, ctx: FinderContext, opts: { limit?: number; signal?: AbortSignal } = {}): Promise<FinderResult> {
+  if (ctx.semantic || opts.limit !== undefined) return findChapters(query, progress, ctx, opts);
+  let m = memo.get(ctx);
+  if (!m) { m = new Map(); memo.set(ctx, m); }
+  const key = `${JSON.stringify(progress)}|${allDocuments(ctx.evidence).length}|${query}`;
+  const hit = m.get(key);
+  if (hit) return hit;
+  const r = await findChapters(query, progress, ctx, opts);
+  if (m.size >= 64) m.delete(m.keys().next().value!);
+  m.set(key, r);
+  return r;
+}

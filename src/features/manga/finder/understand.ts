@@ -36,9 +36,9 @@ export const MASK_REVEALS: Record<string, number> = { 'obito-uchiha': 599 };
 
 const INTENTS: { re: RegExp; type: EventType }[] = [
   { re: /\b(first meet|meets?|met|meeting|encounter|first time .* (see|sees|saw))\b/, type: 'first-meeting' },
-  { re: /\b(die|dies|died|death|dead|dying|killed|kills?)\b/, type: 'death' },
+  { re: /\b(die|dies|died|death|dead|dying|killed|kills?|turns? to ash|turned to ash|crumbles|crumbling)\b/, type: 'death' },
   { re: /\b(fight|fights|fought|battle|vs|versus|against|clash|duel)\b/, type: 'battle' },
-  { re: /\b(truth|reveal|reveals|revealed|secret|learns?|discovers?|finds out|identity|unmask)/, type: 'revelation' },
+  { re: /\b(truth|reveal|reveals|revealed|secret|learns?|discovers?|finds out|identity|unmask|turns? out|true face|is really|was really)/, type: 'revelation' },
   { re: /\b(talk|talks|talking|conversation|speak|speaks|tells|speech|says|farewell|goodbye)\b/, type: 'conversation' },
   { re: /\b(master|masters|mastered|training|trains|learn to|first use|uses .* first)\b/, type: 'training' },
   { re: /\b(revive|revives|revived|resurrect|brought back|back to life)\b/, type: 'revival' },
@@ -71,18 +71,22 @@ export function understand(raw: string, lex: Lexicon, progress: ReaderProgress, 
   const jump = q.match(/^\s*(?:#|ch(?:apter)?\.?\s*)(\d{1,3})\s*$/i) ?? q.match(/^\s*(\d{1,3})\s*$/);
   const chapterNumber = jump ? Number(jump[1]) : undefined;
 
-  const { matches, rest: restRaw } = detectEntities(q, lex, progress);
+  const { matches, rest: restRaw } = detectEntities(q, lex, progress, vocab);
   const rest = restRaw.map((w) => correct(w, vocab));
   const n = normalize([q, ...rest.filter((w, i) => w !== restRaw[i])].join(' '));
   const entityKeys = matches.map((m) => {
+    // A shared family name ("Sarutobi") counts for any of its bearers.
+    if (m.alternatives?.length) return [m.key, ...m.alternatives.map((a) => a.key)];
     if (!m.key.startsWith('mask:')) return [m.key];
     const id = m.key.slice('mask:'.length);
     const revealed = isPointRevealed(MASK_REVEALS[id] ?? 701, progress);
     return revealed ? [m.key, `character:${id}`] : [m.key];
   });
+  const plain = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ');
   const intents: Intent[] = [];
   for (const { re, type } of INTENTS) {
-    const m = n.match(re);
+    // Also against the plain lower-cased question: normalize() folds "ou" to "o" ("turn out" → "turn ot").
+    const m = n.match(re) ?? plain.match(re);
     if (m && !intents.some((i) => i.type === type)) intents.push({ type, cue: m[0] });
   }
   // "First", "discover", "find out" and "learn about" all ask for the moment something becomes known.

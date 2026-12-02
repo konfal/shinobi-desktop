@@ -39,7 +39,7 @@ const trimDouble = (w: string) => (/([bdgmnprt])\1$/.test(w) ? w.slice(0, -1) : 
  * query and the documents. Explicit, reviewable, and easy to extend.
  */
 const CONCEPTS: Record<string, string[]> = {
-  '~death': ['die', 'dies', 'died', 'death', 'dead', 'dying', 'killed', 'kill', 'kills', 'perish', 'falls', 'fall', 'last breath', 'collapse'],
+  '~death': ['die', 'dies', 'died', 'death', 'dead', 'dying', 'killed', 'kill', 'kills', 'perish', 'falls', 'fall', 'last breath', 'collapse', 'turns to ash', 'turn to ash', 'turning to ash', 'crumbling', 'crumbles', 'disintegrates'],
   '~meet': ['meet', 'meets', 'met', 'meeting', 'encounter', 'encounters', 'first time', 'introduced', 'face to face'],
   '~fight': ['fight', 'fights', 'fought', 'battle', 'battles', 'vs', 'versus', 'against', 'clash', 'duel', 'combat', 'attack'],
   '~reveal': ['reveal', 'reveals', 'revealed', 'revelation', 'truth', 'secret', 'learn', 'learns', 'learned', 'discover', 'discovers', 'find out', 'finds out', 'realise', 'realize', 'identity', 'unmasked'],
@@ -60,6 +60,19 @@ const CONCEPTS: Record<string, string[]> = {
   '~brother': ['brother', 'brothers', 'sibling'],
   '~clan': ['clan', 'massacre', 'family'],
   '~interact': ['interact', 'interacts', 'interacting', 'interaction', 'interactions', 'together', 'face each other', 'scenes with', 'share a scene'],
+  '~return': ['return', 'returns', 'returned', 'returning', 'come back', 'comes back', 'came back', 'homecoming', 'home', 'back home', 'back to the village'],
+  '~leave': ['leave', 'leaves', 'left', 'leaving', 'defect', 'defects', 'defected', 'desert', 'deserts', 'abandon', 'abandons', 'runs away', 'run away'],
+  '~protect': ['protect', 'protects', 'protected', 'protecting', 'shield', 'shields', 'shielded', 'shielding', 'guard', 'guards', 'takes the blow', 'jumps in front', 'covers for'],
+  '~capture': ['capture', 'captures', 'captured', 'kidnap', 'kidnaps', 'kidnapped', 'kidnaped', 'abduct', 'abducts', 'abducted', 'taken', 'is taken', 'taken away', 'carried off', 'snatched'],
+  '~extract': ['extract', 'extracts', 'extracted', 'extraction', 'pulled out', 'ripped out', 'torn out', 'drawn out', 'removed from him'],
+  '~unmask': ['unmask', 'unmasks', 'unmasked', 'mask cracks', 'mask breaks', 'mask shatters', 'his face', 'true face', 'behind the mask'],
+  '~reanimate': ['reanimate', 'reanimates', 'reanimated', 'reanimation', 'impure world', 'edo tensei', 'summoned from the dead'],
+  '~friend': ['friend', 'friends', 'befriend', 'befriends', 'friendship', 'bond', 'bonds', 'make up', 'makes up', 'reconcile', 'reconciles', 'reconciliation'],
+  '~marry': ['marry', 'marries', 'married', 'marriage', 'wedding', 'wife', 'husband'],
+  '~defeat': ['defeat', 'defeats', 'defeated', 'beat', 'beats', 'beaten', 'overpower', 'overpowers', 'bury', 'buries', 'buried', 'finishes off', 'wins against', 'victory over'],
+  '~give': ['give', 'gives', 'gave', 'given', 'get', 'gets', 'got', 'receive', 'receives', 'received', 'gift', 'gifts', 'transplant', 'transplanted', 'implant', 'implanted', 'inherit', 'inherits'],
+  '~sever': ['lose an arm', 'loses an arm', 'lost an arm', 'loses his arm', 'lose his arm', 'cut off', 'cuts off', 'severed', 'sever', 'severs', 'amputate', 'amputated', 'chopped off', 'slices off'],
+  '~absorb': ['absorb', 'absorbs', 'absorbed', 'absorption', 'swallow', 'swallows', 'consume', 'consumes'],
   '~punch': ['punch', 'punches', 'punched', 'smash', 'smashes', 'smashed', 'shatter', 'shatters', 'shattered', 'break', 'breaks', 'broke', 'destroy', 'destroys', 'destroyed'],
 };
 

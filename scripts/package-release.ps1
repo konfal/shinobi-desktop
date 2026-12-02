@@ -22,7 +22,15 @@
   Writes only inside this repository.
 #>
 [CmdletBinding()]
-param([switch]$SkipBuild, [switch]$Updater)
+param(
+  [switch]$SkipBuild,
+  [switch]$Updater,
+  # The SHINOBI mobile project this repository copies its shared code and images from.
+  # Default: $env:SHINOBI_SOURCE, else a sibling folder named "shinobi".
+  [string]$Source,
+  # Build even if the shared copy is out of date (not for releases).
+  [switch]$AllowStaleShared
+)
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
@@ -35,6 +43,27 @@ $Script = Join-Path $Desktop 'scripts\updater-release.ts'
 function Invoke-Checked([string]$what, [scriptblock]$block) {
   & $block
   if ($LASTEXITCODE -ne 0) { throw "$what failed with exit code $LASTEXITCODE" }
+}
+
+# The shared code and images here are a copy of the mobile project's. Building
+# from a stale copy ships old content: Desktop 0.2.3 shipped the previous Boruto
+# portrait because the new approved one had not been synced. Refuse that.
+if (-not $SkipBuild) {
+  if (-not $Source) { $Source = if ($env:SHINOBI_SOURCE) { $env:SHINOBI_SOURCE } else { Join-Path (Split-Path $Root -Parent) 'shinobi' } }
+  if (Test-Path (Join-Path $Source 'src\database')) {
+    & node (Join-Path $PSScriptRoot 'sync-shared.mjs') $Source --check --strict
+    if ($LASTEXITCODE -ne 0) {
+      if ($AllowStaleShared) { Write-Warning 'Shared code or images are out of date; building anyway (-AllowStaleShared).' }
+      else { throw "Shared code or images differ from $Source. Run: node scripts/sync-shared.mjs `"$Source`" (then commit), or pass -AllowStaleShared for a non-release build." }
+    }
+  } elseif ($env:GITHUB_ACTIONS) {
+    # CI builds the committed copy; the check runs where the copy is made (before the commit and tag).
+    Write-Host 'CI: building the committed shared copy (checked locally before tagging).'
+  } elseif ($Updater) {
+    throw "Cannot confirm the shared code and images are current: no SHINOBI project at '$Source'. Pass -Source <path> (or set SHINOBI_SOURCE)."
+  } else {
+    Write-Warning "No SHINOBI project at '$Source': not checking that the shared copy is current."
+  }
 }
 
 if ($Updater) {
