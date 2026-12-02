@@ -14,6 +14,7 @@ src/database/content/enrichment.batch14.ts
 src/database/content/enrichment.batch15.ts
 src/database/content/enrichment.batch16.ts
 src/database/content/enrichment.batch17.ts
+src/database/content/enrichment.batch18.ts
 src/database/content/enrichment.batch2.ts
 src/database/content/enrichment.batch3.ts
 src/database/content/enrichment.batch4.ts
@@ -136,6 +137,11 @@ src/features/manga/finder/semantic.ts
 src/features/manga/finder/text.ts
 src/features/manga/finder/understand.ts
 src/features/manga/finder/vocabulary.ts
+src/features/manga/qa/engine.ts
+src/features/manga/qa/knowledge.ts
+src/features/manga/qa/moments.ts
+src/features/manga/qa/present.ts
+src/features/manga/qa/scope.ts
 src/features/manga/progress.ts
 src/features/manga/store.ts
 src/features/mysteries/mysteries.ts
