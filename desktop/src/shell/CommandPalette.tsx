@@ -12,6 +12,7 @@ import { paletteResults, selectable, type PaletteItem } from '../lib/palette';
 import { navigate } from '../router/router';
 import { recordRoute } from '../router/routes';
 import { openRelated } from '../screens/recordExtras';
+import { Art } from '../ui/Art';
 import { Icon } from '../ui/Icon';
 import { EntityRow } from '../ui/EntityCard';
 
@@ -173,7 +174,11 @@ function Row({ item, active, onActivate, onHover }: { item: PaletteItem; active:
   let meta: string | undefined;
   if (item.type === 'record') {
     const e = getVisibleEntity(item.ref, progress);
-    lead = <span className="palette__kanji" style={{ color: e ? elements[e.element].secondary : undefined }}>{e ? markOf(e).slice(0, 2) : ''}</span>;
+    // The record's picture through the shared `Art` (spoiler-gated; kanji fallback while loading or when there is none),
+    // as mobile search shows `EntityThumb`.
+    lead = e
+      ? <Art entity={item.ref} placement="thumbnail" element={e.element} mark={markOf(e).slice(0, 2)} className="palette__art" />
+      : <span className="palette__kanji" />;
     meta = item.matched ? `Matched “${item.matched}”` : KIND_SINGULAR[item.ref.kind];
   } else if (item.type === 'feature') {
     lead = <span className="palette__kanji" style={{ color: elements[item.feature.element].secondary }}>{item.feature.kanji.slice(0, 2)}</span>;

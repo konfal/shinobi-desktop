@@ -320,6 +320,9 @@ a.spoiler-chip:hover { color: var(--c-text); border-color: var(--c-border); }
 .palette__row[data-active='true'] { background: rgba(66, 143, 229, 0.13); }
 .palette__row[aria-disabled='true'] { cursor: default; opacity: 0.62; }
 .palette__kanji { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--c-hairline); border-radius: var(--r-sm); font-family: var(--f-jp); font-size: 14px; color: var(--c-text-secondary); background: var(--c-bg); }
+.palette__art { width: 36px; height: 36px; border: 1px solid var(--c-hairline); border-radius: var(--r-sm); }
+.palette__art .art__mark { font-size: 14px; opacity: 0.5; writing-mode: horizontal-tb; }
+.palette__art .art__edge { height: 1px; }
 .palette__text { display: flex; flex-direction: column; min-width: 0; }
 .palette__title { font-family: var(--f-body-semibold); font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .palette__sub { font-size: 12.5px; color: var(--c-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
