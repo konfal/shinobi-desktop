@@ -98,7 +98,7 @@ export function AppearancesScreen() {
                 const c = visible(row.id);
                 if (!c) return null;
                 const open = expanded === row.id;
-                const gap = row.rank === null ? 'No appearances recorded in the chapter breakdowns'
+                const gap = row.rank === null ? 'No appearance recorded in the chapter breakdowns or as a debut'
                   : row.behindLeader === 0 ? (row.tied ? 'Joint most chapters' : 'Most chapters')
                     : `${row.behindLeader} fewer than ${leader ? visible(leader.id)?.name : 'the leader'}${row.pctOfLeaderBehind !== null ? ` · ${formatPct(row.pctOfLeaderBehind)} fewer` : ''}`;
                 return (
@@ -197,7 +197,7 @@ function Details({ row, rows, scope, name, colorOf }: { row: ComparisonRow; rows
           <div><dt className="caption muted">Longest absence</dt><dd className="small">{plural(row.longestAbsence, 'chapter')}</dd></div>
         </dl>
       ) : (
-        <p className="small secondary">SHINOBI&apos;s chapter breakdowns don&apos;t list {name(row.id)} as appearing in any chapter you can see. That is a gap in the records, not proof of absence.</p>
+        <p className="small secondary">Neither SHINOBI&apos;s chapter breakdowns nor {name(row.id)}&apos;s recorded debut place them in any chapter you can see. That is a gap in the records, not proof of absence.</p>
       )}
       {row.count && others.length ? (
         <ul className="appear-vs">

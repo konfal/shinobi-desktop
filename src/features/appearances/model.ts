@@ -11,8 +11,13 @@
  *
  * A count is the number of DISTINCT chapters: a character listed once per
  * chapter at most, and a chapter is counted once however often they appear in
- * it. Nothing here is estimated or filled in — a character the breakdowns do
- * not list has no recorded appearances, which the screen says in words rather
+ * it. The character database's debut chapter (`debut.manga`, the chapter they
+ * first physically appear in) is a recorded appearance too: breakdowns list
+ * the characters each chapter centres on, so many minor characters appear in
+ * no breakdown at all but do have a recorded debut. Without it, someone seen
+ * in exactly one chapter read as "not recorded" instead of 1. Nothing is
+ * estimated or filled in beyond that — a character with neither a listing nor
+ * a debut has no recorded appearances, which the screen says in words rather
  * than as a confident zero.
  *
  * Spoiler rules (the archive's own, see database/manga/visibility.ts):
@@ -37,6 +42,16 @@ export interface AppearanceRecord {
   maskRevealedAt?: number;
   /** Latest reveal point among the events that place them in the chapter (none = the chapter itself). */
   eventRevealAt?: number;
+  /** Recorded by the character's debut chapter, not by a chapter breakdown. */
+  fromDebut?: true;
+}
+
+/** A character's debut chapter, from the character database. */
+export interface DebutRecord {
+  id: string;
+  chapter: number;
+  /** The character's own spoiler gate, when it is later than the debut (identity revealed later). */
+  revealAt?: number;
 }
 
 export interface AppearanceIndex {
@@ -48,8 +63,13 @@ export interface AppearanceIndex {
   status: Map<number, ContentStatus>;
 }
 
-/** Builds the index once from the editorial chapters. */
-export function buildAppearanceIndex(chapters: readonly ChapterContent[]): AppearanceIndex {
+/** Every character's debut chapter: a recorded appearance even when no breakdown lists them. */
+export function debutRecords(characters: readonly { id: string; debut: { manga: number }; gate?: { manga: number } }[]): DebutRecord[] {
+  return characters.map((c) => ({ id: c.id, chapter: c.debut.manga, revealAt: c.gate?.manga }));
+}
+
+/** Builds the index once from the editorial chapters and the characters' debut chapters. */
+export function buildAppearanceIndex(chapters: readonly ChapterContent[], debuts: readonly DebutRecord[] = []): AppearanceIndex {
   const byCharacter = new Map<string, AppearanceRecord[]>();
   const covered = new Set<number>();
   const status = new Map<number, ContentStatus>();
@@ -71,6 +91,18 @@ export function buildAppearanceIndex(chapters: readonly ChapterContent[]): Appea
       list.push(rec);
       byCharacter.set(ch.characterId, list);
     }
+  }
+  for (const d of debuts) {
+    if (!Number.isInteger(d.chapter) || d.chapter < 1) continue;
+    const list = byCharacter.get(d.id) ?? [];
+    // Already listed in their debut chapter (possibly under a mask): the breakdown's record wins.
+    if (list.some((a) => a.chapter === d.chapter)) continue;
+    const rec: AppearanceRecord = { chapter: d.chapter, fromDebut: true };
+    // A character whose identity is revealed after their debut is not counted before that point.
+    if (d.revealAt !== undefined && d.revealAt > d.chapter) rec.maskRevealedAt = d.revealAt;
+    list.push(rec);
+    list.sort((a, b) => a.chapter - b.chapter);
+    byCharacter.set(d.id, list);
   }
   return { byCharacter, covered, status };
 }

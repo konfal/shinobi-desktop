@@ -19,7 +19,8 @@
  * `npm run typecheck` fails with "Cannot find module '@/…'": add its path to
  * scripts/shared-files.txt and run this script again.
  *
- * It only writes inside src/ and assets/ of this repository, and never deletes.
+ * It only writes the listed files (src/, assets/, and the app icons under
+ * desktop/src-tauri/icons and desktop/public), and never deletes.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

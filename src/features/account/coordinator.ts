@@ -181,6 +181,12 @@ export class SyncCoordinator {
         this.st = emptyState();
       }
       if (this.st.transition) await this.replay(this.st.transition);
+      // The Journal module starts every launch on the guest file, but the
+      // stores (and so the Journal) belong to whoever owned them when the app
+      // closed. Without this, the owner's Journal stayed hidden after a
+      // relaunch and turning sync on failed with "The guest Journal is never
+      // synced". Only opens a file: nothing is copied, merged or removed.
+      this.o.journal.switchTo(this.st.owner);
       this.offRecords = this.o.records.onChange(() => this.publish());
       this.offJournal = this.o.journal.onChange(() => this.journalChanged());
     })();
@@ -457,6 +463,8 @@ export class SyncCoordinator {
   private async startSync(userId: string) {
     if (this.running === userId) return;
     if (this.running) await this.stopSync();
+    // Sync only ever runs for the owner of this device's data: make sure their Journal is the one shown.
+    this.o.journal.switchTo(userId);
     this.o.journal.connect(userId);
     await this.o.records.setIdentity(userId); // queues local data and starts its first round
     this.running = userId;

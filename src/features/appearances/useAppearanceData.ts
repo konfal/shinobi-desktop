@@ -1,24 +1,26 @@
 import { useMemo } from 'react';
 
-import { useContentVersion } from '@/database/contentStore';
+import { content, useContentVersion } from '@/database/contentStore';
 import { editorialChapters } from '@/database/manga/archive';
 import { getVisibleEntity } from '@/database/repository';
 import type { Character, ReaderProgress } from '@/database/types';
 import { useUser } from '@/store/user';
 
-import { buildAppearanceIndex, compareAppearances, scopeFor, type AppearanceIndex } from './model';
+import { buildAppearanceIndex, compareAppearances, debutRecords, scopeFor, type AppearanceIndex } from './model';
 import { DEFAULT_SELECTION, useAppearances } from './store';
 
 /**
- * The index is built once per editorial layer (700 chapters, ~4,400 listings):
- * every screen and re-render reads the same one instead of re-scanning the
- * dataset. The editorial layer only changes in tests and the admin preview.
+ * The index is built once per editorial layer (700 chapters, ~4,400 listings)
+ * and character snapshot: every screen and re-render reads the same one
+ * instead of re-scanning the dataset. Both only change in tests, the admin
+ * preview and a content update.
  */
-let cached: { first: unknown; size: number; index: AppearanceIndex } | null = null;
+let cached: { first: unknown; size: number; characters: unknown; index: AppearanceIndex } | null = null;
 export function appearanceIndex(): AppearanceIndex {
   const chapters = editorialChapters();
-  if (!cached || cached.first !== chapters[0] || cached.size !== chapters.length) {
-    cached = { first: chapters[0], size: chapters.length, index: buildAppearanceIndex(chapters) };
+  const characters = content().snapshot.characters;
+  if (!cached || cached.first !== chapters[0] || cached.size !== chapters.length || cached.characters !== characters) {
+    cached = { first: chapters[0], size: chapters.length, characters, index: buildAppearanceIndex(chapters, debutRecords(characters)) };
   }
   return cached.index;
 }
