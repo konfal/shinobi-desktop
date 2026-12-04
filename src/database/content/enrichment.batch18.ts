@@ -34,7 +34,14 @@ export const batch18: Enrichment = {
     neji: { milestones: [at(614, death('Killed shielding Naruto and Hinata from the Ten-Tails\' attack'), wiki(614, 'Neji_Hyūga', 'Neji\'s death.'))] },
     minato: { milestones: [at(504, death('Dies sealing the Nine-Tails into the newborn Naruto'), wiki(504, 'Minato_Namikaze', 'Minato\'s death in the Nine-Tails attack.'))] },
     'obito-uchiha': { milestones: [at(687, death('Dies after shielding Kakashi from Kaguya\'s attack'), wiki(687, 'Obito_Uchiha', 'Obito\'s death.'))] },
-    'madara-uchiha': { milestones: [at(691, death('Dies beside Hashirama after Black Zetsu\'s betrayal'), wiki(691, 'Madara_Uchiha', 'Madara\'s death.'))] },
+    'madara-uchiha': {
+      milestones: [
+        // Added 4 Dec 2026: the existing ch. 560 milestone is his reanimation; this is the real revival.
+        // Ch. 656's own breakdown: Black Zetsu "forces Obito to use the technique to bring Madara back to life".
+        at(656, revival('Brought back to life when Black Zetsu forces Obito to use the Outer Path: Samsara of Heavenly Life Technique'), wiki(656, 'Madara_Uchiha', 'Madara\'s true revival.')),
+        at(691, death('Dies beside Hashirama after Black Zetsu\'s betrayal'), wiki(691, 'Madara_Uchiha', 'Madara\'s death.')),
+      ],
+    },
     kisame: { milestones: [at(508, death('Takes his own life after being captured by Konoha'), wiki(508, 'Kisame_Hoshigaki', 'Kisame\'s death.'))] },
     gaara: {
       milestones: [

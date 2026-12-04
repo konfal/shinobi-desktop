@@ -32,7 +32,7 @@ import { findChaptersMemo, prepare, type FinderResult } from '../finder/finder.t
 import { understand } from '../finder/understand.ts';
 import { detectEntities, type EntityMatch } from '../finder/vocabulary.ts';
 import {
-  deathOf, eventText, fightThread, firstAppearance, firstMeeting, lastBattle, mentions, milestoneMatch, readerIndex, relatives, RELATION_WORDS,
+  deathOf, eventCredits, eventText, eventUsesJutsu, fightThread, firstAppearance, firstMeeting, lastBattle, mentions, milestoneMatch, readerIndex, relatives, RELATION_WORDS,
   type EventRec, type QaContext, type RecordFact, type Relation,
 } from './knowledge.ts';
 import { outOfCanon, unanswerableKind } from './scope.ts';
@@ -444,7 +444,8 @@ async function answerQuestion(q: string, s: Session): Promise<Partial> {
   const people = u.entities.filter((e) => e.key.startsWith('character:') || e.key.startsWith('mask:'));
   const isWhen = /^(when|which chapter|what chapter|in which chapter|in what chapter|at what point|where in the manga)\b/.test(nn) || /\bwhich chapter\b/.test(nn);
   const deathQ = /\b(die|dies|died|death|dying|killed|perish|perishes)\b/.test(nn) && !/\b(kill|kills)\b/.test(nn);
-  const reviveQ = /\b(revive[sd]?|revival|brought back|comes? back|back to life|resurrect\w*|saved|rescued)\b/.test(nn) && !/\breanimat/.test(nn);
+  // A reanimation is its own question, unless it is ruled out ("back to life for real, not as a reanimation").
+  const reviveQ = /\b(revive[sd]?|revival|brought back|comes? back|back to life|resurrect\w*|saved|rescued)\b/.test(nn) && !/\breanimat/.test(nn.replace(/\b(?:not|rather than|instead of)(?: as)?(?: a| an)? reanimat\w*/g, ''));
   // "When do Minato and Kushina die?" — each death, side by side.
   if (people.length >= 2 && deathQ && !/\b(after|before|first|later|or)\b/.test(nn)) {
     const parts = people.map((p) => lifeEvent(p.key, 'death', s)).filter((x): x is Partial => !!x);
@@ -544,7 +545,13 @@ async function answerQuestion(q: string, s: Session): Promise<Partial> {
   // Unknown names ("Menma") or nothing answerable.
   if (u.unknownNames.length) {
     s.via = 'scope';
-    return { kind: 'refuse', resolved: qq, headline: `SHINOBI has no record of “${u.unknownNames.join('”, “')}” in the manga.`, statements: [{ text: 'If that is an anime-only or film character, the manga archive has no chapter for it.', basis: 'note', cites: [] }] };
+    const names = `“${u.unknownNames.join('”, “')}”`;
+    // Behind a spoiler setting a real name is hidden too, so the message must not call it anime-only.
+    // It reads the same whether or not the name exists later, so it reveals nothing.
+    if (s.progress.mode !== 'full') {
+      return { kind: 'refuse', resolved: qq, headline: `SHINOBI has no record of ${names} up to your spoiler setting.`, statements: [{ text: 'It may come later in the manga than you have read, or be anime-only or film material.', basis: 'note', cites: [] }] };
+    }
+    return { kind: 'refuse', resolved: qq, headline: `SHINOBI has no record of ${names} in the manga.`, statements: [{ text: 'If that is an anime-only or film character, the manga archive has no chapter for it.', basis: 'note', cites: [] }] };
   }
 
   // Everything else: the Finder, with a support check.
@@ -571,8 +578,12 @@ async function resolveRelations(q: string, s: Session): Promise<{ q: string; ans
   }
   // "X's father", "his mother" (X from the same clause)
   const rx = /\b([A-Z][\w-]*(?: [A-Z][\w-]*)?|his|her)['’]?s? (father|dad|mother|mom|mum|brother|sister|son|daughter|wife|husband|cousin|uncle|aunt|grandfather|grandmother|godfather|teacher|sensei|mentor|master|student|pupil|partner|rival)\b/;
+  // "He is his son", "she was her teacher": the relation is what someone is said to be, not a
+  // reference to a third person — "tells Naruto he is his son" is not about Naruto's son.
+  const PREDICATE = /\b(he|she|they|i|you|we|it) (is|was|are|am|were|'s|’s)\s*$/i;
+  const nextRelation = (t: string) => [...t.matchAll(new RegExp(rx.source, 'g'))].find((x) => !PREDICATE.test(t.slice(0, x.index)));
   for (let guard = 0; guard < 3; guard++) {
-    const m = text.match(rx);
+    const m = nextRelation(text);
     if (!m) break;
     let ownerKey: string | undefined;
     if (/^(his|her)$/i.test(m[1])) {
@@ -616,7 +627,8 @@ async function disambiguate(q: string, s: Session): Promise<{ q: string; answer?
   const n = simp(q);
   let options: string[] | null = null;
   let phrase = '';
-  const title = TITLES.find((t) => new RegExp(`\\bthe ${t}\\b`).test(n) && !new RegExp(`\\b(${ORDINALS.join('|')}) ${t}\\b`).test(n));
+  // "The Hokage faces", "the Hokage's office": a thing named after the title, not a person to pick.
+  const title = TITLES.find((t) => new RegExp(`\\bthe ${t}\\b(?! (?:s )?(?:faces?|monument|rock|mountain|heads?|carvings?|office|tower|residence|building|robes?|hat|cloak|seat|chair)\\b)`).test(n) && !new RegExp(`\\b(${ORDINALS.join('|')}) ${t}\\b`).test(n));
   if (title) {
     options = TITLE_HOLDERS[title].map((id) => `character:${id}`).filter((k) => s.ctx.lexicon.labels.has(k));
     phrase = `the ${title}`;
@@ -1062,20 +1074,41 @@ async function checkPremises(qq: string, nn: string, s: Session): Promise<Partia
   const idx = readerIndex(s.ctx, s.progress);
 
   // "Rock Lee uses Rasengan", "When does Naruto learn Chidori?"
-  if (people.length === 1 && jutsu.length === 1 && /\b(use|uses|used|using|learn|learns|learned|learnt|master|masters|mastered|perform|performs|performed|cast|casts)\b/.test(nn)) {
+  if (people.length === 1 && jutsu.length === 1 && /\b(use|uses|used|using|learn|learns|learned|learnt|master|masters|mastered|perform|performs|performed|cast|casts|awaken|awakens|awakened|awakening|activate|activates|activated|unlock|unlocks|unlocked|gain|gains|gained|obtain|obtains|obtained)\b/.test(nn)) {
     const c = characterOf(people[0].key);
     const jid = jutsu[0].key.slice('jutsu:'.length);
     const known = c?.techniques.some((t) => t.value === jid && isRevealed(t, s));
-    const learning = /\b(learn|learns|learned|learnt|master|masters|mastered)\b/.test(nn);
-    // Being in a scene with a technique is not using it: the character must lead an event that lists it,
-    // and learning it needs their technique record.
-    const shown = learning && !known ? [] : idx.events.filter((e) => e.event.characterIds[0] === people[0].key.slice('character:'.length) && e.event.jutsuIds.includes(jid));
+    // Gaining a technique ("awakens the Sharingan") is like learning it: their technique record must list it.
+    const learning = /\b(learn|learns|learned|learnt|master|masters|mastered|awaken|awakens|awakened|awakening|unlock|unlocks|unlocked|gain|gains|gained|obtain|obtains|obtained)\b/.test(nn);
+    // Being in a scene with a technique is not using it: the event's own text must have the character
+    // use it (eventUsesJutsu), and learning it needs their technique record.
+    const pid = people[0].key.slice('character:'.length);
+    const shown = learning && !known ? [] : idx.events.filter((e) => eventUsesJutsu(s.ctx.lexicon, e.event, pid, jid));
     if (c && !known && !shown.length) {
       return { kind: 'premise', headline: `The records never show ${s.label(people[0].key)} using ${s.label(jutsu[0].key)}.`, statements: [{ text: `${s.label(people[0].key)}'s technique record does not list it, and no chapter record has them use it.`, basis: 'note', cites: [] }] };
     }
     if (shown.length) {
       const first = shown[0];
-      return { kind: 'answer', headline: `${s.label(people[0].key)} and ${s.label(jutsu[0].key)}: first together in ${chLabel(first.chapter)}.`, statements: [{ text: first.event.description, basis: 'canon', cites: [citeEvent(first)] }] };
+      return { kind: 'answer', headline: `${s.label(people[0].key)} first uses ${s.label(jutsu[0].key)} in ${chLabel(first.chapter)}.`, statements: [{ text: first.event.description, basis: 'canon', cites: [citeEvent(first)] }] };
+    }
+  }
+  // "Tsunade summons Gamabunta": refuted only when the records do show the summoning, by someone else.
+  // The summoned one is named right after the verb ("summons Gamabunta", "summon the toad Gamabunta");
+  // "Tsunade fights Orochimaru with the summons" is not about summoning Orochimaru.
+  const summonedAfterVerb = people.length === 2 && new RegExp(`\\bsummon(?:s|ed|ing)? (?:\\w+ ){0,2}${people[1].matched.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(nn);
+  if (summonedAfterVerb) {
+    const [who, summoned] = people;
+    const SUMMON = /\bsummon/;
+    const scenes = idx.events.filter((e) => e.event.characterIds.includes(summoned.key.slice('character:'.length)) && SUMMON.test(eventText(e.event).toLowerCase()));
+    const by = (id: string) => scenes.filter((e) => eventCredits(s.ctx.lexicon, e.event, id, summoned.key, SUMMON));
+    const mine = by(who.key.slice('character:'.length));
+    if (mine.length) {
+      return { kind: 'answer', headline: `${s.label(who.key)} summons ${s.label(summoned.key)} in ${chLabel(mine[0].chapter)}.`, statements: [{ text: mine[0].event.description, basis: 'canon', cites: [citeEvent(mine[0])] }] };
+    }
+    const others = uniq(scenes.flatMap((e) => e.event.characterIds.filter((id) => id !== who.key.slice('character:'.length) && by(id).some((x) => x === e)).map((id) => `character:${id}`)));
+    if (others.length) {
+      const ev = scenes.find((e) => others.some((o) => by(o.slice('character:'.length)).includes(e)))!;
+      return { kind: 'premise', headline: `The records never show ${s.label(who.key)} summoning ${s.label(summoned.key)}; ${list(others.slice(0, 3).map((o) => s.label(o)))} ${others.length > 1 ? 'do' : 'does'}.`, statements: [{ text: ev.event.description, basis: 'canon', cites: [citeEvent(ev)] }] };
     }
   }
   // "Naruto marries Sakura"
@@ -1086,10 +1119,17 @@ async function checkPremises(qq: string, nn: string, s: Session): Promise<Partia
       return { kind: 'premise', headline: `That premise is mistaken: in the records ${s.label(people[0].key)}'s spouse is ${s.label(sp.key)}, not ${s.short(people[1].key)}.`, statements: [{ text: `SHINOBI's character record: “${sp.fact.quote}”.`, basis: 'derived', cites: [citeRecord(sp.fact, s.label(sp.key))] }] };
     }
   }
-  // "Sasuke becomes Hokage"
-  const hk = nn.match(/\b(?:become|becomes|became|named|made) (?:the )?hokage\b/);
-  if (hk && people.length === 1 && !/\b(first|second|third|fourth|fifth|sixth|seventh)\b/.test(nn) && !TITLE_HOLDERS.hokage.includes(people[0].key.slice('character:'.length))) {
-    return { kind: 'premise', headline: `That premise is mistaken: ${s.label(people[0].key)} never becomes Hokage in the manga. The Hokage are ${list(TITLE_HOLDERS.hokage.map((id) => s.label(`character:${id}`)))}.`, statements: [] };
+  // "Sasuke becomes Hokage", "Shikamaru becomes Kazekage"
+  // Not the Raikage, Mizukage or Tsuchikage: TITLE_HOLDERS lacks their epilogue successors (ch. 700), so a "never" would be wrong.
+  const hk = nn.match(/\b(?:become|becomes|became|named|made) (?:the )?(hokage|kazekage)\b/);
+  // The title word itself may resolve to its holder ("Kazekage" → Gaara): that is not a person being asked about.
+  const claimants = hk ? people.filter((p) => simp(p.matched) !== hk[1]) : [];
+  if (hk && claimants.length === 1 && !/\b(first|second|third|fourth|fifth|sixth|seventh)\b/.test(nn) && !TITLE_HOLDERS[hk[1]].includes(claimants[0].key.slice('character:'.length))) {
+    const title = cap(hk[1]);
+    // Only the Hokage list is complete in TITLE_HOLDERS (the others hold just the Kage the story features), and it
+    // includes the story's ending (the Sixth and Seventh Hokage): listed only for a reader who has finished.
+    const holders = s.progress.mode === 'full' && hk[1] === 'hokage' ? TITLE_HOLDERS[hk[1]].map((id) => `character:${id}`).filter((k) => s.ctx.lexicon.labels.has(k)) : [];
+    return { kind: 'premise', headline: `That premise is mistaken: ${s.label(claimants[0].key)} never becomes ${title} in the manga.${holders.length ? ` The ${title} ${holders.length > 1 ? 'are' : 'is'} ${list(holders.map((k) => s.label(k)))}.` : ''}`, statements: [] };
   }
   // "Gaara joins the Akatsuki"
   const join = nn.match(/\b(?:join|joins|joined|becomes a member of)\b(?: the)? (.+)$/);

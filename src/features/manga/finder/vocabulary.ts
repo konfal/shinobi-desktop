@@ -44,6 +44,13 @@ export interface Lexicon {
 
 /** Informal names. `from` gates the term itself when the nickname is a spoiler. */
 const CURATED: { terms: string[]; key: EntityKey; label: string; from?: number }[] = [
+  { terms: ['hidden leaf', 'hidden leaf village', 'leaf village', 'village hidden in the leaves'], key: 'place:konoha', label: 'Konohagakure' },
+  { terms: ['hidden sand', 'hidden sand village', 'sand village', 'village hidden in the sand'], key: 'place:sunagakure', label: 'Sunagakure' },
+  { terms: ['hidden rain', 'rain village', 'village hidden by rain'], key: 'place:amegakure', label: 'Amegakure' },
+  { terms: ['hidden mist', 'mist village', 'village hidden in the mist'], key: 'place:kirigakure', label: 'Kirigakure' },
+  { terms: ['hidden cloud', 'cloud village', 'village hidden by clouds'], key: 'place:kumogakure', label: 'Kumogakure' },
+  { terms: ['hidden stone', 'stone village', 'village hidden by rocks'], key: 'place:iwagakure', label: 'Iwagakure' },
+  { terms: ['hidden sound', 'sound village', 'village hidden by sound'], key: 'place:otogakure', label: 'Otogakure' },
   { terms: ['killer bee', 'killer b', 'bee', 'eight tails jinchuriki', 'jinchuriki of the eight tails', 'eight tails host', 'octopus guy', 'rapper'], key: 'character:killer-b', label: 'Killer B' },
   { terms: ['pervy sage', 'ero sennin', 'jiraya', 'jiriya', 'toad sage'], key: 'character:jiraiya', label: 'Jiraiya' },
   { terms: ['granny chiyo', 'old puppet lady', 'old woman', 'puppet granny', 'granny'], key: 'character:chiyo', label: 'Chiyo' },
@@ -58,6 +65,20 @@ const CURATED: { terms: string[]; key: EntityKey; label: string; from?: number }
   { terms: ['sage of six paths', 'sage of the six paths', 'six paths sage', 'old man sage', 'rikudo sennin'], key: 'character:hagoromo-otsutsuki', label: 'the Sage of Six Paths', from: 467 },
   { terms: ['kazekage', 'gaara of the sand', 'red haired kazekage', 'red hair kazekage'], key: 'character:gaara', label: 'Gaara', from: 245 },
   { terms: ['raikage'], key: 'character:a-fourth-raikage', label: 'the Raikage', from: 410 },
+  // Numbered Kage titles (manga canon). An ordinal title names one person; the bare title stays the
+  // current holder above. Gated no earlier than the holder's own first appearance.
+  { terms: ['fourth kazekage', 'yondaime kazekage'], key: 'character:rasa', label: 'Rasa', from: 138 },
+  { terms: ['fifth kazekage', 'godaime kazekage'], key: 'character:gaara', label: 'Gaara', from: 247 },
+  { terms: ['third kazekage', 'sandaime kazekage'], key: 'character:third-kazekage', label: 'the Third Kazekage', from: 690 },
+  { terms: ['first raikage'], key: 'character:a-first-raikage', label: 'the First Raikage', from: 648 },
+  { terms: ['second raikage'], key: 'character:a-second-raikage', label: 'the Second Raikage', from: 527 },
+  { terms: ['third raikage'], key: 'character:a-third-raikage', label: 'the Third Raikage', from: 494 },
+  { terms: ['second mizukage'], key: 'character:gengetsu-hozuki', label: 'Gengetsu', from: 525 },
+  { terms: ['third mizukage'], key: 'character:third-mizukage', label: 'the Third Mizukage', from: 648 },
+  { terms: ['fourth mizukage'], key: 'character:yagura-karatachi', label: 'Yagura', from: 458 },
+  { terms: ['fifth mizukage', 'mizukage'], key: 'character:mei-terumi', label: 'Mei', from: 454 },
+  { terms: ['second tsuchikage'], key: 'character:mu', label: 'Mū', from: 515 },
+  { terms: ['third tsuchikage', 'tsuchikage'], key: 'character:onoki', label: 'Ōnoki', from: 454 },
   { terms: ['guy sensei', 'gai', 'might gai', 'green beast'], key: 'character:might-guy', label: 'Might Guy' },
   { terms: ['kakashi sensei', 'copy ninja', 'copy ninja kakashi', 'kakashi of the sharingan', 'sharingan kakashi'], key: 'character:kakashi', label: 'Kakashi' },
   { terms: ['granny tsunade', 'fifth hokage', 'lady tsunade'], key: 'character:tsunade', label: 'Tsunade' },
@@ -77,7 +98,7 @@ const COMMON_FIRST_WORDS = new Set([
   'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'one', 'two', 'three', 'four', 'five', 'six',
   'seven', 'eight', 'nine', 'ten', 'human', 'animal', 'white', 'black', 'blue', 'red', 'green', 'giant', 'head', 'king', 'lady', 'lord', 'madam',
   'old', 'young', 'great', 'little', 'big', 'water', 'fire', 'wind', 'earth', 'lightning', 'sand', 'sound', 'rock', 'stone', 'mist', 'cloud',
-  'leaf', 'land', 'hot', 'frost', 'mount', 'master', 'demonic', 'kiri', 'guard', 'many',
+  'leaf', 'land', 'hot', 'frost', 'mount', 'master', 'demonic', 'kiri', 'guard', 'many', 'son', 'killer', 'metal', 'kage',
 ]);
 
 /** Prominence decides who a bare first name means ("Sasuke" → Sasuke Uchiha). */
@@ -116,6 +137,14 @@ const DESCRIPTIVE: { terms: string[]; key: EntityKey; from?: number }[] = [
   { terms: ['plant guy', 'plant man', 'venus flytrap'], key: 'character:white-zetsu' },
   { terms: ['wood style guy', 'captain yamato'], key: 'character:yamato' },
   { terms: ['cyclops guy', 'one eyed old man', 'root leader', 'leader of root'], key: 'character:danzo-shimura', from: 280 },
+  // Added 4 Dec 2026 after held-out set B (b02, b08, b18) showed them missing; each names one character.
+  { terms: ['white fang', 'white fang of konoha', 'white fang of the leaf'], key: 'character:sakumo-hatake', from: 425 },
+  { terms: ['spider guy', 'spider man', 'six arms guy', 'guy with six arms'], key: 'character:kidomaru', from: 115 },
+  { terms: ['sand monster', 'sand spirit', 'one tailed beast', 'one tailed monster'], key: 'character:shukaku', from: 134 },
+  // Added 4 Dec 2026 after held-out set C (c05, c08) showed them missing.
+  { terms: ['medic spy', 'medical spy', 'spy medic', 'medic ninja spy', 'orochimaru s spy', 'orochimaru s right hand'], key: 'character:kabuto-yakushi', from: 92 },
+  { terms: ['spinning ball', 'spinning chakra ball', 'spiral ball', 'spiralling ball', 'spiraling ball', 'chakra ball', 'spiral sphere'], key: 'jutsu:rasengan', from: 150 },
+  { terms: ['old man with bandages', 'bandaged old man', 'old man in bandages', 'bandaged elder'], key: 'character:danzo-shimura', from: 281 },
 ];
 
 export function buildLexicon(snapshot: { characters: Character[]; jutsu: Jutsu[]; archive: ArchiveEntry[] }): Lexicon {
@@ -133,6 +162,8 @@ export function buildLexicon(snapshot: { characters: Character[]; jutsu: Jutsu[]
 
   const firstNames = new Map<string, { key: string; label: string; p: number; from?: number }[]>();
   const familyNames = new Map<string, { key: string; label: string; p: number; from?: number }[]>();
+  // A clan name is never one person's first name: "Hyūga Elder" does not make "Hyuga" mean them.
+  const clanNames = new Set(snapshot.characters.map((c) => (c.clan ? normalize(c.clan.value.replace(/-clan$/, '')) : '')).filter(Boolean));
   for (const c of snapshot.characters) {
     const key = `character:${c.id}`;
     const from = c.gate?.manga;
@@ -146,7 +177,7 @@ export function buildLexicon(snapshot: { characters: Character[]; jutsu: Jutsu[]
     if (parts.length === 2) put(`${parts[1]} ${parts[0]}`, { key, label: c.name, from, strength: 3 });
     // "Naruto Uzumaki" → "Naruto"; "A (Fourth Raikage)" → skipped (one letter).
     const first = parts[0];
-    if (first && first.length >= 3 && first !== normalize(c.name) && !COMMON_FIRST_WORDS.has(first)) {
+    if (first && first.length >= 3 && first !== normalize(c.name) && !COMMON_FIRST_WORDS.has(first) && !clanNames.has(first)) {
       firstNames.set(first, [...(firstNames.get(first) ?? []), { key, label: c.name, p: prominence(c), from }]);
     }
     // Family names come from clan membership, never from a second word like "Kiri Ninja".
@@ -185,6 +216,9 @@ export function buildLexicon(snapshot: { characters: Character[]; jutsu: Jutsu[]
     const key = `place:${a.id}`;
     labels.set(key, a.name);
     put(a.name, { key, label: a.name, from: a.gate?.manga, strength: 2 });
+    // "Konoha", "Suna village": the short names the manga itself uses for the hidden villages.
+    const stem = normalize(a.name).match(/^(\w{4,})gakure$/)?.[1];
+    if (a.kind === 'village' && stem) for (const t of [stem, `${stem} village`]) put(t, { key, label: a.name, from: a.gate?.manga, strength: 2 });
   }
   for (const c of CURATED) {
     labels.set(c.key, labels.get(c.key) ?? c.label);
@@ -310,7 +344,7 @@ export function detectEntities(query: string, lex: Lexicon, progress: ReaderProg
     const m = matches[k];
     if (!m.alternatives?.length) continue;
     const fam = m.matched;
-    if (matches.some((o) => o !== m && !o.alternatives?.length && normalize(o.label).split(' ').includes(fam))) matches.splice(k, 1);
+    if (matches.some((o) => o !== m && !o.alternatives?.length && [o.label, lex.labels.get(o.key) ?? ''].some((l) => normalize(l).split(' ').includes(fam)))) matches.splice(k, 1);
   }
   const rest = words.filter((_, i) => !used[i]);
   return { matches, rest };

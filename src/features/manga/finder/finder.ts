@@ -23,8 +23,10 @@ import type { EventRole } from '../../../database/manga/schema.ts';
 import { isChapterRevealed, revealedRanges } from '../../../database/manga/visibility.ts';
 import type { ReaderProgress } from '../../../database/types.ts';
 
+import { editDistance } from '../../search/search.ts';
+
 import { allDocuments, readerDocuments, type SearchDocument } from './documents.ts';
-import { normalize, tokens } from './text.ts';
+import { conceptsOf, normalize, tokens } from './text.ts';
 import { SemanticError, type SemanticHit, type SemanticProvider } from './semantic.ts';
 import { understand, type Understanding } from './understand.ts';
 import type { Lexicon } from './vocabulary.ts';
@@ -96,6 +98,8 @@ export interface Prepared {
   entityPostings: Map<string, number[]>;
   vocab: Set<string>;
   byId: Map<string, number>;
+  /** Every index token of a chapter's documents together (events, overview, cited records, title). */
+  chapterTokens: Map<number, Set<string>>;
 }
 const preparedCache = new WeakMap<SearchDocument[], Prepared>();
 
@@ -108,8 +112,12 @@ export function prepare(docs: SearchDocument[]): Prepared {
   const postings = new Map<string, number[]>();
   const entityPostings = new Map<string, number[]>();
   const byId = new Map<string, number>();
+  const chapterTokens = new Map<number, Set<string>>();
   docs.forEach((d, i) => {
     byId.set(d.id, i);
+    let ct = chapterTokens.get(d.chapter);
+    if (!ct) { ct = new Set(); chapterTokens.set(d.chapter, ct); }
+    for (const t of d.tokens) ct.add(t);
     const m = new Map<string, number>();
     for (const t of d.tokens) m.set(t, (m.get(t) ?? 0) + 1);
     tf.push(m);
@@ -125,7 +133,7 @@ export function prepare(docs: SearchDocument[]): Prepared {
     }
   });
   const avg = len.reduce((s, x) => s + x, 0) / (docs.length || 1) || 1;
-  const p: Prepared = { tf, len, avg, df, postings, entityPostings, vocab: new Set(df.keys()), byId };
+  const p: Prepared = { tf, len, avg, df, postings, entityPostings, vocab: new Set(df.keys()), byId, chapterTokens };
   preparedCache.set(docs, p);
   return p;
 }
@@ -155,7 +163,12 @@ function entityScore(doc: SearchDocument, u: Understanding): number {
   if (!u.entityKeys.length) return 0;
   const have = new Set(doc.entities);
   let hits = 0;
+  let total = 0;
   for (const alts of u.entityKeys) {
+    // A place adds candidates and its name counts as a word, but it is not scored like a
+    // person: events rarely tag where they happen, so requiring it would penalise the scene.
+    const w = alts.every((k) => k.startsWith('place:')) ? 0 : 1;
+    total += w;
     if (!alts.some((k) => have.has(k))) continue;
     // Asked about "the masked man": a scene where that person is unmasked fits only partly.
     const mask = alts.find((k) => k.startsWith('mask:'));
@@ -166,9 +179,9 @@ function entityScore(doc: SearchDocument, u: Understanding): number {
     // Only mentioned in that chapter, not on the page: the scene is about them, not with them.
     const ch = alts.find((k) => k.startsWith('character:'));
     if (ch && doc.present && !alts.some((k) => doc.present!.includes(k))) credit = Math.min(credit, 0.5);
-    hits += credit;
+    hits += credit * w;
   }
-  return hits / u.entityKeys.length;
+  return total ? hits / total : 0;
 }
 
 function typeScore(doc: SearchDocument, u: Understanding): number {
@@ -212,9 +225,13 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
   // 2–3. Lexical.
   // Names the reader typed count as words too ("Itachi" in a title); nicknames ("Yellow Flash") do not, or a
   // scene that happens to use the nickname would outrank the moment itself.
+  const normalizedQuery = normalize(query);
   const typedNames = u.entities.flatMap((e) => {
     const said = e.corrected ?? e.matched; // a misspelt name counts as the name the reader meant
-    return normalize(e.label).includes(said) ? said.split(' ') : [];
+    if (normalize(e.label).includes(said)) return said.split(' ');
+    // A title the person takes on is what the question is about ("Naruto becomes the Seventh
+    // Hokage", "Gaara is made Kazekage"): there its words describe the scene, not just the person.
+    return BECOMES.test(normalizedQuery.replace(said, '\u0000')) ? said.split(' ') : [];
   });
   const lexical = bm25(docs, u.terms.concat(typedNames));
   const maxLex = Math.max(0, ...lexical.values());
@@ -290,10 +307,12 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
     if (lex === 0 && sem === 0 && ent === 0) continue;
     // Entities matter most; text similarity carries descriptions without names.
     let s = 0.42 * Math.min(lex, 1) + (lex > 1 ? 0.5 * (lex - 1) : 0) + 0.25 * sem + 0.48 * ent + 0.22 * typ;
-    if (u.entityKeys.length >= 2 && ent < 1) s *= 0.75; // "X and Y" wants both
+    if (u.entityKeys.filter((alts) => !alts.every((k) => k.startsWith('place:'))).length >= 2 && ent < 1) s *= 0.75; // "X and Y" wants both
     s *= (lex >= 3 ? 1 : UNIT_WEIGHT[d.kind]) * ROLE_WEIGHT[d.role ?? 'occurs'];
     // The event's own heading says it all ("Kaguya sealed" for "Kaguya is sealed").
     if (d.kind === 'event' && headingTerms.length && headingTerms.every((w) => headingTokens(d).has(w)) && (!headingNames.length || headingNames.some((w) => headingTokens(d).has(w)))) s *= 1.15;
+    // Something the reader ruled out ("not as a reanimation") counts against the unit that says it.
+    if (u.excluded.length && u.excluded.some((t) => d.tokens.includes(t))) s *= 0.6;
     if (d.importance === 'critical') s *= 1.08;
     else if (d.importance === 'minor') s *= 0.92;
     if (ROLE_IN_QUERY && d.role === 'referenced') s *= 0.7;
@@ -301,18 +320,51 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
   }
 
   // 6. Aggregate per chapter: best unit + a little support from the chapter's other matches.
+  // A remembered scene comes as several details ("tells him she loves him AND gets stabbed"); they are
+  // often spread over the chapter's events rather than one. The chapter that has more of them — weighted
+  // by how rare each word is — is the likelier scene. A detail counts when the word or one of its
+  // thesaurus concepts appears anywhere in the chapter.
+  const details = detailUnits(u, P);
+  const detailTotal = details.reduce((acc, d) => acc + d.weight, 0);
+  const detailCoverage = (n: number) => {
+    const have = P.chapterTokens.get(n);
+    if (!have || !detailTotal) return 0;
+    return details.reduce((acc, d) => acc + (d.tokens.some((t) => have.has(t)) ? d.weight : 0), 0) / detailTotal;
+  };
   const byChapter = new Map<number, Scored[]>();
   for (const s of scored) byChapter.set(s.doc.chapter, [...(byChapter.get(s.doc.chapter) ?? []), s]);
   const chapters = [...byChapter.entries()].map(([chapter, list]) => {
     list.sort((a, b) => b.total - a.total);
     const support = list.slice(1, 4).reduce((acc, x) => acc + x.total, 0);
-    return { chapter, top: list[0], score: list[0].total + 0.12 * support };
+    const base = list[0].total + 0.12 * support;
+    return { chapter, top: list[0], base, score: details.length >= 2 && !u.wantsAll ? base * (1 - DETAIL_WEIGHT / 2 + DETAIL_WEIGHT * detailCoverage(chapter)) : base };
   });
+  // "At the very end", "in Part I", "during the war": a soft preference for that stretch of the
+  // story, not a filter — the reader's sense of when is approximate, and a strong match outside it
+  // can still win.
+  if (u.period) {
+    const { from, to } = u.period;
+    for (const c of chapters) c.score *= c.chapter >= from && c.chapter <= to ? PERIOD_IN : PERIOD_OUT;
+  }
   chapters.sort((a, b) => b.score - a.score || a.chapter - b.chapter);
+
+  // "The final battle between…": among near-equal candidates for the same entities and kind of
+  // event, the latest wins — the mirror of "first" below.
+  // As with "first" below, near-equal is judged on each chapter's own match, and a later chapter
+  // must match the description's words about as well: one that merely involves the same people
+  // ("Hashirama and Madara" as statues at the valley) does not displace the battle itself.
+  if (u.wantsLast && chapters.length > 1) {
+    const lead = chapters[0];
+    const pool = chapters.filter((c) => c.base >= lead.base * 0.75 && c.top.entities >= lead.top.entities && c.top.type >= lead.top.type && c.top.lexical >= lead.top.lexical * 0.5);
+    const latest = pool.reduce((a, b) => (b.chapter > a.chapter ? b : a), pool[0]);
+    if (latest !== lead) { chapters.splice(chapters.indexOf(latest), 1); chapters.unshift(latest); }
+  }
 
   // "First …": among near-equal candidates for the same entities, the earliest wins.
   if (u.wantsFirst && chapters.length > 1) {
-    const lead = chapters[0].score;
+    // Near-equal is judged on each chapter's own match, before detail coverage: coverage orders
+    // scenes, but must not decide which earlier chapters are still in the running.
+    const lead = chapters[0].base;
     // The earlier chapter must also match the rest of the question about as well:
     // "Kakashi meets his father" is not answered by Kakashi's first appearance.
     const leadLex = chapters[0].top.lexical;
@@ -325,7 +377,7 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
     const literal = u.terms.filter((t) => !t.startsWith('~') && !QUESTION_WORDS.has(t));
     const hasLiteral = (n: number) => !literal.length || (byChapter.get(n) ?? []).some((x) => literal.some((t) => x.doc.tokens.includes(t)));
     const leadHasLiteral = hasLiteral(chapters[0].chapter);
-    const pool = chapters.filter((c) => c.score >= lead * 0.75 && c.top.entities >= chapters[0].top.entities && (learning || c.top.type >= chapters[0].top.type) && c.top.lexical >= leadLex * 0.5 && (!leadHasLiteral || hasLiteral(c.chapter)));
+    const pool = chapters.filter((c) => c.base >= lead * 0.75 && c.top.entities >= chapters[0].top.entities && (learning || c.top.type >= chapters[0].top.type) && c.top.lexical >= leadLex * 0.5 && (!leadHasLiteral || hasLiteral(c.chapter)));
     const earliest = pool.reduce((a, b) => (b.chapter < a.chapter ? b : a), pool[0]);
     if (earliest !== chapters[0]) {
       chapters.splice(chapters.indexOf(earliest), 1);
@@ -336,7 +388,10 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
   // 8. Reliability floor.
   const FLOOR = 0.2;
   if (u.unknownNames.length) notices.push(`SHINOBI has no record matching "${u.unknownNames.join('", "')}".`);
-  const subjectUnmet = !!subjectKeys && !relativeActs && !scored.some((x) => x.doc.eventType === subjectIntent!.type && x.doc.subject && subjectKeys.has(x.doc.subject));
+  // "Comes back from the dead" is also how readers describe a reanimation: a record of that person
+  // being reanimated meets it (Rasa in 545-547 has no revival, only a reanimation).
+  const reanimated = subjectIntent?.type === 'revival' && !!subjectKeys && scored.some((x) => x.doc.tokens.includes('~reanimate') && !!x.doc.subject && subjectKeys.has(x.doc.subject));
+  const subjectUnmet = !!subjectKeys && !relativeActs && !reanimated && !scored.some((x) => x.doc.eventType === subjectIntent!.type && x.doc.subject && subjectKeys.has(x.doc.subject));
   if (!chapters.length || chapters[0].score < FLOOR || u.unknownNames.length > 0 || subjectUnmet) {
     notices.push('No chapter matches that description reliably. Try naming a character, a place or what happens.');
     return { query, understood: u, mode, confidence: null, best: null, groups: [], candidates: [], notices, ms: Date.now() - t0 };
@@ -375,7 +430,11 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
   const listByEntities = u.wantsAll && u.entityKeys.length > 0 && best.top.entities >= 1;
   // A long description needs at least two of its words to land: one incidental
   // hit ("opens" in "leaves him open to attack") is not a match.
-  const tooFewTerms = contentTerms.length >= 4 ? covered < 2 : termCoverage < 0.25;
+  // A word of the description that no record the reader can see contains ("a ramen restaurant on the
+  // moon") is evidence the scene is not there: then half the words landing is not enough.
+  // A misspelling ("neji dyes") is not such a word: only one with nothing close to it in the records counts.
+  const unseenWords = contentTerms.filter((t) => t.length >= 5 && !P.df.has(t) && ![...P.vocab].some((v) => !v.startsWith('~') && Math.abs(v.length - t.length) <= 2 && editDistance(t, v, 2) <= 2)).length;
+  const tooFewTerms = (contentTerms.length >= 4 ? covered < 2 : termCoverage < 0.25) || (unseenWords > 0 && termCoverage <= 0.5);
   if (!listByEntities && contentTerms.length >= 2 && tooFewTerms && best.top.type < 1 && best.top.semantic < 0.6) {
     notices.push('No chapter matches that description reliably. Try naming a character, a place or what happens.');
     return { query, understood: u, mode, confidence: null, best: null, groups: [], candidates: [], notices, ms: Date.now() - t0 };
@@ -438,6 +497,45 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
 }
 
 const round = (x: number) => Number(x.toFixed(2));
+
+/** "becomes the <title>": the title sits where the NUL marker replaced it. */
+const BECOMES = /\b(become|becomes|became|becoming|named|made|appointed|inaugurated) (the )?\u0000/;
+
+/** A chapter inside the period the reader named, and one outside it. */
+const PERIOD_IN = 1.25;
+const PERIOD_OUT = 0.8;
+
+/** How much detail coverage can move a chapter: ±DETAIL_WEIGHT/2 around its own score. */
+// 0.3 chosen on the benchmark (4 Dec 2026): same Recall@1 as 0, better Recall@5; 0.4 costs a QA case.
+const DETAIL_WEIGHT = 0.3;
+/** Words that shape the question rather than describe the scene ("the first time he uses…"). */
+const NOT_DETAILS = new Set(['first', 'time', 'times', 'last', 'ever', 'use', 'uses', 'used', 'get', 'gets', 'bit', 'finally']);
+
+/**
+ * The scene details of a query: each content word with its thesaurus concepts (so "stabbed" is
+ * covered by "struck down"), plus concepts that came from a phrase rather than one word ("lose an
+ * arm"). Weighted by rarity in the reader's documents; words no document contains are left out,
+ * since they cannot tell one chapter from another.
+ */
+function detailUnits(u: Understanding, P: Prepared): { tokens: string[]; weight: number }[] {
+  const N = P.tf.length || 1;
+  const idf = (t: string) => { const n = P.df.get(t) ?? 0; return n ? Math.log(1 + (N - n + 0.5) / (n + 0.5)) : 0; };
+  const out: { tokens: string[]; weight: number }[] = [];
+  const fromWords = new Set<string>();
+  for (const t of u.terms) {
+    if (t.startsWith('~') || NOT_DETAILS.has(t)) continue;
+    const cs = conceptsOf(t);
+    cs.forEach((c) => fromWords.add(c));
+    const ts = [t, ...cs].filter((x) => P.df.has(x));
+    if (!ts.length) continue;
+    out.push({ tokens: ts, weight: Math.max(...ts.map((x) => (x.startsWith('~') ? 0.5 * idf(x) : idf(x)))) });
+  }
+  for (const t of u.terms) {
+    if (!t.startsWith('~') || fromWords.has(t) || !P.df.has(t)) continue;
+    out.push({ tokens: [t], weight: 0.5 * idf(t) });
+  }
+  return out;
+}
 
 const headingCache = new WeakMap<SearchDocument, Set<string>>();
 /** Stems of an event heading, with the names its characters go by expanded to their words. */

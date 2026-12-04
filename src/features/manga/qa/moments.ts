@@ -17,6 +17,7 @@ import type { ReaderProgress } from '../../../database/types.ts';
 
 import { findChaptersMemo, type FinderResult, type MatchItem } from '../finder/finder.ts';
 import { askArchive, type ArchiveAnswer, type QaContext } from './engine.ts';
+import { outOfCanon } from './scope.ts';
 
 export interface MomentResult extends FinderResult {
   /** The archive's structured reading of the query, when it had one. */
@@ -35,12 +36,18 @@ export async function findMoment(query: string, progress: ReaderProgress, ctx: Q
   const resolved = a.understood.resolved;
   const r = resolved && resolved !== asked ? { ...(await findChaptersMemo(resolved, progress, ctx, { signal: opts.signal })), query } : first;
 
-  // Refuted by the records, or not in the manga at all: nothing to find.
-  if (a.kind === 'premise' || (a.kind === 'refuse' && a.via === 'scope')) {
+  // Refuted by the records, or not in the manga at all: nothing to find. The archive's other scope
+  // refusals ("the records do not cover what someone eats") are about questions; a described scene
+  // that merely mentions eating ("eats the red pill") is still searched.
+  if (a.kind === 'premise' || (a.kind === 'refuse' && a.via === 'scope' && (outOfCanon(query) || QUESTION.test(query.trim())))) {
     return { ...r, archive: a, confidence: null, best: null, groups: [], candidates: [], clarification: undefined, notices: [a.headline, ...a.statements.filter((s) => s.basis === 'note').map((s) => s.text)] };
   }
   // A described moment is re-ordered only by structured records; a question by whatever answered it.
-  if (a.kind !== 'answer' || (a.via !== 'records' && !QUESTION.test(query.trim()))) return { ...r, archive: a };
+  // When the Finder found nothing for the whole description but the archive, reading it in parts
+  // ("Gaara apologises …" / "after losing to Naruto"), found a cited chapter, that chapter is offered,
+  // as a possible match only.
+  const partial = a.kind === 'answer' && a.via !== 'records' && !QUESTION.test(query.trim()) && !r.best && !r.candidates.length;
+  if (a.kind !== 'answer' || (a.via !== 'records' && !QUESTION.test(query.trim()) && !partial)) return { ...r, archive: a };
 
   // Dated by the records: their chapter leads; the Finder's matches follow.
   const dated = [...new Set(a.statements.flatMap((s) => s.cites.filter((c) => c.chapter > 0).map((c) => c.chapter)))];
@@ -52,7 +59,7 @@ export async function findMoment(query: string, progress: ReaderProgress, ctx: Q
   const best: MatchItem = {
     chapter: lead, title: s.title, arcTitle: s.arcTitle,
     matchedHeading: cite.heading, matchedText: cite.quote, matchedKind: cite.eventId ? 'event' : 'summary', eventId: cite.eventId,
-    why: `SHINOBI's records date this moment: ${a.headline}`,
+    why: partial ? `Part of the description matches: ${a.headline}` : `SHINOBI's records date this moment: ${a.headline}`,
     score: Math.max(r.best?.score ?? 1, 1), signals: { lexical: r.best?.signals.lexical ?? 0, semantic: 0, entities: 1, type: 1 },
   };
   const rest = [r.best, ...r.groups.flatMap((g) => g.items), ...r.candidates].filter((x): x is MatchItem => !!x && x.chapter !== lead);
@@ -62,7 +69,7 @@ export async function findMoment(query: string, progress: ReaderProgress, ctx: Q
   const groups: FinderResult['groups'] = [];
   if (others.length) groups.push({ kind: 'continuation', label: 'Also shown in', items: others });
   if (related.length) groups.push({ kind: 'related', label: 'Related moments', items: related });
-  return { ...r, archive: a, best, confidence: 'high', groups, candidates: [], clarification: undefined, ranked: [{ chapter: lead, eventId: cite.eventId, heading: cite.heading, score: best.score }, ...(r.ranked ?? []).filter((x) => x.chapter !== lead)] };
+  return { ...r, ...(partial ? { notices: [] } : {}), archive: a, best, confidence: partial ? 'possible' : 'high', groups, candidates: [], clarification: undefined, ranked: [{ chapter: lead, eventId: cite.eventId, heading: cite.heading, score: best.score }, ...(r.ranked ?? []).filter((x) => x.chapter !== lead)] };
 }
 
 function itemFor(n: number, a: ArchiveAnswer): MatchItem | null {

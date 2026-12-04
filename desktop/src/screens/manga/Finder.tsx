@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useContentVersion } from '@/database/contentStore';
-import { findChapters, finderContext, type Confidence, type FinderResult, type MatchItem } from '@/features/manga/finder';
+import { findMoment, finderContext, warmFinder, type ArchiveAnswer, type Confidence, type MatchItem, type MomentResult } from '@/features/manga/finder';
+import { BASIS_COPY, citeLabel, KIND_COPY, lookingFor, nextHistory, showArchiveAnswer, understoodChips } from '@/features/manga/qa/present';
 import { isBookmarked, viewTrail } from '@/features/manga/progress';
 import { selectTrail, useMangaTrail } from '@/features/manga/store';
 import { useUser } from '@/store/user';
@@ -14,6 +15,8 @@ import { chapterRoute, Numeral, SealMark } from './kit';
 
 const EXAMPLES = [
   'When does Naruto meet Killer Bee?',
+  'Who dies first, Jiraiya or Itachi?',
+  'When does Naruto’s father die?',
   'Find the chapter where Sasuke discovers what Itachi did',
   'Which chapter shows Naruto talking to his mother?',
   'Where does Kakashi fight Obito?',
@@ -42,12 +45,16 @@ export function MangaFinderScreen({ initialQuery }: { initialQuery?: string }) {
   const [q, setQ] = useState(initialQuery ?? '');
   const [busy, setBusy] = useState(false);
   const key = `${JSON.stringify(progress)}|${version}`;
-  const [answer, setAnswer] = useState<{ key: string; r: FinderResult } | null>(null);
+  const [answer, setAnswer] = useState<{ key: string; r: MomentResult } | null>(null);
   const result = answer?.key === key ? answer.r : null;
+  // The last few questions, so "who killed him?" knows who "him" is. Cleared by a new search.
+  const [history, setHistory] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
   const input = useRef<HTMLTextAreaElement>(null);
   const searches = viewTrail(trail, progress, () => true).recentSearches;
+  // Build the reader's index in the background so the first question is as fast as the rest.
+  useEffect(() => warmFinder(progress), [progress, version]);
 
   const run = async (text: string) => {
     const v = text.trim();
@@ -55,9 +62,10 @@ export function MangaFinderScreen({ initialQuery }: { initialQuery?: string }) {
     const id = ++seq.current;
     setBusy(true); setError(null);
     try {
-      const r = await findChapters(v, progress, finderContext());
+      const r = await findMoment(v, progress, finderContext(), { history });
       if (id !== seq.current) return;
       setAnswer({ key, r });
+      setHistory((h) => nextHistory(h, v, r.archive));
       store.pushSearch(v, progress);
       navigate({ name: 'manga-finder', q: v }, { replace: true });
     } catch {
@@ -102,7 +110,7 @@ export function MangaFinderScreen({ initialQuery }: { initialQuery?: string }) {
         </div>
       ) : null}
 
-      {result ? <Results r={result} trail={trail} onReset={() => { setAnswer(null); setQ(''); navigate({ name: 'manga-finder' }, { replace: true }); input.current?.focus(); }}
+      {result ? <Results r={result} trail={trail} followUp={history.length > 0} onAsk={pick} onReset={() => { setAnswer(null); setQ(''); setHistory([]); navigate({ name: 'manga-finder' }, { replace: true }); input.current?.focus(); }}
         onToggle={(m) => store.toggleBookmark({ kind: 'result', chapter: m.chapter, query: result.query, savedAt: Date.now() })} /> : null}
     </div>
   );
@@ -112,14 +120,17 @@ function Suggestion({ text, onClick }: { text: string; onClick: () => void }) {
   return <button type="button" className="suggestion" onClick={onClick}><span>{text}</span><Icon name="arrow" size={15} /></button>;
 }
 
-function Results({ r, trail, onToggle, onReset }: { r: FinderResult; trail: ReturnType<typeof selectTrail>; onToggle: (m: MatchItem) => void; onReset: () => void }) {
+function Results({ r, trail, onToggle, onReset, onAsk, followUp }: {
+  r: MomentResult; trail: ReturnType<typeof selectTrail>; onToggle: (m: MatchItem) => void; onReset: () => void; onAsk: (q: string) => void; followUp: boolean;
+}) {
   const u = r.understood;
-  const understood = [...u.entities.map((e) => e.label), ...u.intents.map((i) => i.type.replace('-', ' ')), ...(u.wantsFirst ? ['the first time'] : []), ...(u.wantsAll ? ['every chapter'] : [])];
+  const archive = showArchiveAnswer(r.query, r.archive) ? r.archive : null;
+  const understood = lookingFor(u);
   if (!r.best) {
     return (
       <section className="finder__none" aria-live="polite">
-        <h2 className="heading">No reliable match</h2>
-        {r.notices.map((n) => <p key={n} className="body secondary">{n}</p>)}
+        {archive ? <AnswerPanel a={archive} onAsk={onAsk} /> : <h2 className="heading">No reliable match</h2>}
+        {(archive ? [] : r.notices).map((n) => <p key={n} className="body secondary">{n}</p>)}
         <p className="small muted">SHINOBI only answers with chapters its records support, so it never guesses a chapter number.</p>
         <Button variant="ghost" onClick={onReset}>New search</Button>
       </section>
@@ -130,7 +141,10 @@ function Results({ r, trail, onToggle, onReset }: { r: FinderResult; trail: Retu
   const saved = isBookmarked(trail, { kind: 'result', chapter: best.chapter, query: r.query });
   return (
     <section className="finder__results" aria-live="polite">
-      {understood.length ? <div className="chips"><span className="caption muted">Looking for</span>{understood.map((x) => <span key={x} className="chip">{x}</span>)}</div> : null}
+      {archive ? <AnswerPanel a={archive} onAsk={onAsk} /> : null}
+      {followUp && archive ? <p className="caption muted">Follow-up questions use your previous question for “he”, “she” or “that”. Start a new search to reset.</p> : null}
+      {archive ? <h2 className="subheading">Chapters</h2> : null}
+      {understood.length && !archive ? <div className="chips"><span className="caption muted">Looking for</span>{understood.map((x) => <span key={x} className="chip">{x}</span>)}</div> : null}
       {conf ? <p className="confidence" data-tone={conf.tone}><span className="small">{conf.label}</span><span className="caption muted">{conf.note}</span></p> : null}
       {r.clarification ? (
         <div className="panel">
@@ -177,5 +191,45 @@ function MatchGroup({ title, items }: { title: string; items: MatchItem[] }) {
         </Link>
       ))}
     </section>
+  );
+}
+
+/**
+ * The archive's answer: what was understood, the answer itself, and every
+ * statement with the stored text it rests on. Citations open the chapter.
+ */
+function AnswerPanel({ a, onAsk }: { a: ArchiveAnswer; onAsk: (q: string) => void }) {
+  const kind = KIND_COPY[a.kind];
+  const chips = understoodChips(a);
+  return (
+    <article className="archive-answer" aria-label={kind.label}>
+      {chips.length ? <div className="chips"><span className="caption muted">Understood</span>{chips.map((c) => <span key={c.text} className="chip" data-kind={c.kind}>{c.text}</span>)}</div> : null}
+      <p className="confidence" data-tone={kind.tone}><span className="small">{kind.label}</span></p>
+      <h2 className="heading">{a.headline}</h2>
+      {a.statements.map((st, i) => (
+        <div key={i} className="archive-answer__statement" data-basis={st.basis}>
+          <span className="caption muted">{BASIS_COPY[st.basis]}</span>
+          <p className="body secondary">{st.text}</p>
+          {st.cites.length ? (
+            <div className="archive-answer__cites">
+              {st.cites.map((c, j) => c.record
+                ? <span key={j} className="chip">{citeLabel(c)}</span>
+                : <Link key={j} to={chapterRoute(c.chapter)} className="chip chip--link">{citeLabel(c)}</Link>)}
+            </div>
+          ) : null}
+        </div>
+      ))}
+      {a.clarification?.options.length ? <div>{a.clarification.options.map((o) => <Suggestion key={o.query} text={o.label} onClick={() => onAsk(o.query)} />)}</div> : null}
+      {a.related.characters.length ? (
+        <div className="chips">
+          <span className="caption muted">Characters</span>
+          {a.related.characters.slice(0, 6).map((c) => <Link key={c.key} to={{ name: 'record', ref: { kind: 'character', id: c.key.slice('character:'.length) } }} className="chip chip--link">{c.label}</Link>)}
+        </div>
+      ) : null}
+      {a.kind !== 'answer' && a.alternatives.length ? (
+        <div><span className="caption muted">You could ask instead</span>{a.alternatives.slice(0, 3).map((x) => <Suggestion key={x} text={x} onClick={() => onAsk(x)} />)}</div>
+      ) : null}
+      {a.notices.map((n) => <p key={n} className="caption muted">{n}</p>)}
+    </article>
   );
 }

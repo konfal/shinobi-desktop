@@ -62542,7 +62542,8 @@ export const chapterContentData: ChapterContentFile = {
      "description": "The Deva Path jumps out of the Rasenshuriken's path and lands among a horde of Naruto's shadow clones, which try to attack during the five seconds it cannot repel.",
      "eventType": "battle",
      "characterIds": [
-      "naruto"
+      "naruto",
+      "nagato"
      ],
      "locationIds": [],
      "jutsuIds": [
@@ -62561,7 +62562,8 @@ export const chapterContentData: ChapterContentFile = {
      "description": "The clones are blown away, but enough of them work together to brace Naruto so that he can push through the repulsion.",
      "eventType": "battle",
      "characterIds": [
-      "naruto"
+      "naruto",
+      "nagato"
      ],
      "locationIds": [],
      "jutsuIds": [
@@ -62579,7 +62581,8 @@ export const chapterContentData: ChapterContentFile = {
      "description": "Naruto drives a Rasengan into the Deva Path at the moment it is defenceless, finally landing a clean hit.",
      "eventType": "technique",
      "characterIds": [
-      "naruto"
+      "naruto",
+      "nagato"
      ],
      "locationIds": [],
      "jutsuIds": [
@@ -62594,6 +62597,10 @@ export const chapterContentData: ChapterContentFile = {
     }
    ],
    "characters": [
+    {
+     "characterId": "nagato",
+     "involvement": "appears"
+    },
     {
      "characterId": "naruto",
      "involvement": "appears"
@@ -62652,9 +62659,9 @@ export const chapterContentData: ChapterContentFile = {
     ],
     "authoringMethod": "assisted",
     "lastVerifiedAt": null,
-    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1438834); not yet checked against the printed chapter. Pain is tagged with the character record that carries the \"Pain\" alias, masked as \"Pain\" until 438, where the controller of the Six Paths is revealed; the individual Paths have no records of their own here."
+    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1438834); not yet checked against the printed chapter. Pain is tagged with the character record that carries the \"Pain\" alias, masked as \"Pain\" until 438, where the controller of the Six Paths is revealed; the individual Paths have no records of their own here. 2026-12-03: the Deva Path events were not tagged; tagged with that record, as the note above describes, so the fight is one thread."
    },
-   "updatedAt": "2026-11-24"
+   "updatedAt": "2026-12-03"
   },
   {
    "number": 443,
@@ -65626,7 +65633,7 @@ export const chapterContentData: ChapterContentFile = {
     },
     {
      "characterId": "hagoromo-otsutsuki",
-     "involvement": "appears",
+     "involvement": "historicallyReferenced",
      "mask": {
       "shownAs": "the Sage of the Six Paths",
       "revealedAt": 671
@@ -65677,9 +65684,9 @@ export const chapterContentData: ChapterContentFile = {
     ],
     "authoringMethod": "assisted",
     "lastVerifiedAt": null,
-    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1438962); not yet checked against the printed chapter. Tobi is tagged as his hidden identity and masked as \"Tobi\" until 599; the Madara name is reported as his claim. The Sage of the Six Paths is tagged as his record and masked under that title until 671."
+    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1438962); not yet checked against the printed chapter. Tobi is tagged as his hidden identity and masked as \"Tobi\" until 599; the Madara name is reported as his claim. The Sage of the Six Paths is tagged as his record and masked under that title until 671. 2026-12-03: the Sage of the Six Paths was listed as appearing; the chapter only speaks of him (historicallyReferenced)."
    },
-   "updatedAt": "2026-11-24"
+   "updatedAt": "2026-12-03"
   },
   {
    "number": 463,
@@ -66360,7 +66367,7 @@ export const chapterContentData: ChapterContentFile = {
     },
     {
      "characterId": "hagoromo-otsutsuki",
-     "involvement": "appears",
+     "involvement": "historicallyReferenced",
      "mask": {
       "shownAs": "the Sage of the Six Paths",
       "revealedAt": 671
@@ -66444,9 +66451,9 @@ export const chapterContentData: ChapterContentFile = {
     ],
     "authoringMethod": "assisted",
     "lastVerifiedAt": null,
-    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1312467); not yet checked against the printed chapter. Rewritten from the earlier thin record for this chapter. The masked man is masked as \"the masked man\" until 599, matching the existing record. The Sage of the Six Paths is masked under that title until 671."
+    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1312467); not yet checked against the printed chapter. Rewritten from the earlier thin record for this chapter. The masked man is masked as \"the masked man\" until 599, matching the existing record. The Sage of the Six Paths is masked under that title until 671. 2026-12-03: the Sage of the Six Paths was listed as appearing; the chapter only speaks of him (historicallyReferenced)."
    },
-   "updatedAt": "2026-11-24"
+   "updatedAt": "2026-12-03"
   },
   {
    "number": 468,
@@ -93493,7 +93500,7 @@ export const chapterContentData: ChapterContentFile = {
     },
     {
      "characterId": "hagoromo-otsutsuki",
-     "involvement": "appears",
+     "involvement": "historicallyReferenced",
      "mask": {
       "shownAs": "the Sage of the Six Paths",
       "revealedAt": 671
@@ -93568,9 +93575,9 @@ export const chapterContentData: ChapterContentFile = {
     ],
     "authoringMethod": "assisted",
     "lastVerifiedAt": null,
-    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1440630); not yet checked against the printed chapter. Kaguya (gate 679) is described but not named or tagged; the Sage of the Six Paths is masked until 671."
+    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1440630); not yet checked against the printed chapter. Kaguya (gate 679) is described but not named or tagged; the Sage of the Six Paths is masked until 671. 2026-12-03: the Sage of the Six Paths was listed as appearing; the chapter only speaks of him (historicallyReferenced)."
    },
-   "updatedAt": "2026-11-24"
+   "updatedAt": "2026-12-03"
   },
   {
    "number": 647,
@@ -94373,7 +94380,7 @@ export const chapterContentData: ChapterContentFile = {
     },
     {
      "characterId": "hagoromo-otsutsuki",
-     "involvement": "appears",
+     "involvement": "mentioned",
      "mask": {
       "shownAs": "the Sage of the Six Paths",
       "revealedAt": 671
@@ -94460,9 +94467,9 @@ export const chapterContentData: ChapterContentFile = {
     ],
     "authoringMethod": "assisted",
     "lastVerifiedAt": null,
-    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1440635); not yet checked against the printed chapter. The Sage of the Six Paths is masked under that title until 671. The Rasenshuriken is not involved; Naruto's nine Rasengan are tagged as rasengan."
+    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1440635); not yet checked against the printed chapter. The Sage of the Six Paths is masked under that title until 671. The Rasenshuriken is not involved; Naruto's nine Rasengan are tagged as rasengan. 2026-12-03: the Sage of the Six Paths was listed as appearing; the chapter only speaks of him (mentioned)."
    },
-   "updatedAt": "2026-11-24"
+   "updatedAt": "2026-12-03"
   },
   {
    "number": 652,
@@ -94701,7 +94708,7 @@ export const chapterContentData: ChapterContentFile = {
     },
     {
      "characterId": "hagoromo-otsutsuki",
-     "involvement": "appears",
+     "involvement": "mentioned",
      "mask": {
       "shownAs": "the Sage of the Six Paths",
       "revealedAt": 671
@@ -94768,9 +94775,9 @@ export const chapterContentData: ChapterContentFile = {
     ],
     "authoringMethod": "assisted",
     "lastVerifiedAt": null,
-    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1440637); not yet checked against the printed chapter. The Sage of the Six Paths is masked under that title until 671."
+    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1440637); not yet checked against the printed chapter. The Sage of the Six Paths is masked under that title until 671. 2026-12-03: the Sage of the Six Paths was listed as appearing; the chapter only speaks of him (mentioned)."
    },
-   "updatedAt": "2026-11-24"
+   "updatedAt": "2026-12-03"
   },
   {
    "number": 654,
@@ -96658,7 +96665,7 @@ export const chapterContentData: ChapterContentFile = {
     },
     {
      "characterId": "hagoromo-otsutsuki",
-     "involvement": "appears",
+     "involvement": "mentioned",
      "mask": {
       "shownAs": "the Sage of the Six Paths",
       "revealedAt": 671
@@ -96732,9 +96739,9 @@ export const chapterContentData: ChapterContentFile = {
     ],
     "authoringMethod": "assisted",
     "lastVerifiedAt": null,
-    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1441189); not yet checked against the printed chapter. The Sage of the Six Paths is masked under that title until 671."
+    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1441189); not yet checked against the printed chapter. The Sage of the Six Paths is masked under that title until 671. 2026-12-03: the Sage of the Six Paths was listed as appearing; the chapter only speaks of him (mentioned)."
    },
-   "updatedAt": "2026-11-24"
+   "updatedAt": "2026-12-03"
   },
   {
    "number": 666,
@@ -99264,7 +99271,7 @@ export const chapterContentData: ChapterContentFile = {
     },
     {
      "characterId": "hagoromo-otsutsuki",
-     "involvement": "appears"
+     "involvement": "mentioned"
     }
    ],
    "locationIds": [],
@@ -99314,9 +99321,9 @@ export const chapterContentData: ChapterContentFile = {
     ],
     "authoringMethod": "assisted",
     "lastVerifiedAt": null,
-    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1441596); not yet checked against the printed chapter."
+    "notes": "Written in original words from the Narutopedia summary of this chapter (revision 1441596); not yet checked against the printed chapter. 2026-12-03: the Sage of the Six Paths was listed as appearing; the chapter only speaks of him (mentioned)."
    },
-   "updatedAt": "2026-11-24"
+   "updatedAt": "2026-12-03"
   },
   {
    "number": 682,

@@ -1,6 +1,6 @@
 [package]
 name = "shinobi-desktop"
-version = "0.2.7"
+version = "0.2.8"
 description = "SHINOBI Desktop — the Naruto companion, built for large screens"
 authors = ["SHINOBI"]
 edition = "2021"

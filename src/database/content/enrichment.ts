@@ -112,7 +112,9 @@ const characters: Enrichment['characters'] = {
         at(386, bond('hashirama-senju', 'rival', 'Childhood friend and lifelong rival', 'Childhood friend and lifelong rival'), wiki(386, 'Madara_Uchiha', 'Madara and Hashirama\'s rivalry.')),
         at(386, bond('izuna-uchiha', 'sibling', 'Younger brother', 'Older brother'), wiki(386, 'Madara_Uchiha', 'Madara and his brother Izuna.')),
       ],
-      milestones: [at(560, { kind: 'revival' as const, label: 'Revived during the Fourth Shinobi World War' }, title(560))],
+      // Ch. 560 is Kabuto's reanimation, not a return to life (corrected 4 Dec 2026; it read "Revived
+      // during the Fourth Shinobi World War"). The real revival, in ch. 656, is in batch 18.
+      milestones: [at(560, { kind: 'revival' as const, label: 'Reanimated by Kabuto during the Fourth Shinobi World War' }, title(560))],
     },
 
     'obito-uchiha': {

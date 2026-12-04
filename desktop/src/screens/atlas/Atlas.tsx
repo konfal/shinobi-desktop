@@ -486,7 +486,16 @@ function LocationPanel({ place, details, eraName, onClose, onSelect }: { place: 
             ))}
           </Section>
         ) : null}
-        {details.people.length ? <Section title={`People · ${details.peopleTotal}`}><div className="chips">{details.people.map((c) => <Link key={c.id} to={recordRoute({ kind: 'character', id: c.id })} className="entity-chip">{c.name}</Link>)}</div></Section> : null}
+        {details.people.length ? (
+          <Section title={`People · ${details.peopleTotal}`}>
+            <div className="chips">{details.people.map((c) => <Link key={c.id} to={recordRoute({ kind: 'character', id: c.id })} className="entity-chip">{c.name}</Link>)}</div>
+            {details.peopleArchive ? (
+              <Link to={recordRoute(details.peopleArchive.ref)} className="atlas__all" aria-label={`View all ${details.peopleTotal} people in the ${details.peopleArchive.name} archive`}>
+                {`View all ${details.peopleTotal}`}{details.peopleArchive.ref.id !== place.ref.id ? <span className="muted">{` in ${details.peopleArchive.name}`}</span> : null}<Icon name="arrow" size={14} />
+              </Link>
+            ) : null}
+          </Section>
+        ) : null}
         {details.clans.length ? <Section title="Clans"><div className="chips">{details.clans.map((c) => <Link key={c.id} to={recordRoute({ kind: 'clan', id: c.id })} className="entity-chip">{c.name}</Link>)}</div></Section> : null}
         {details.organizations.length ? <Section title="Organisations"><div className="chips">{details.organizations.map((o) => <Link key={o.id} to={recordRoute({ kind: 'organization', id: o.id })} className="entity-chip">{o.name}</Link>)}</div></Section> : null}
         {details.nearby.length ? <Section title="Elsewhere in the country"><div className="chips">{details.nearby.map((p) => <PlaceChip key={p.spec.id} label={p.name} onClick={() => onSelect(p.spec.id)} />)}</div></Section> : null}

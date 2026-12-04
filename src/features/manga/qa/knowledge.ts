@@ -112,6 +112,70 @@ export function mentions(lex: Lexicon, text: string, key: string): boolean {
 
 export const eventText = (e: ChapterEvent) => `${e.title}. ${e.description}${e.consequence ? ` ${e.consequence}` : ''}`;
 
+/** Where in a normalised clause an entity is first named (Infinity if not). */
+function firstAt(lex: Lexicon, clause: string, key: string): number {
+  const t = ` ${clause} `;
+  return Math.min(...namesOf(lex, key).map((n) => { const i = t.indexOf(` ${n} `); return i < 0 ? Infinity : i; }));
+}
+
+/**
+ * Whether an event's own text has this character use the technique: in the
+ * clause that names the technique, the character is the first person named
+ * ("Sasuke engulfs Kaguya in Amaterasu" is Sasuke's, not Kaguya's, and not
+ * that of Naruto, who is merely in the scene). Being listed first on a crowded
+ * event is not using its technique.
+ *
+ * A clause with only a pronoun ("He uses Kamui", "… as he uses Kamui") is
+ * read the way the records are written: a sentence that opens with the
+ * pronoun continues the previous sentence's subject; a pronoun later in a
+ * sentence points to the person named just before it. Records carry no
+ * gender, so nothing else is guessed; a clause with neither credits no one.
+ */
+export function eventUsesJutsu(lex: Lexicon, e: ChapterEvent, characterId: string, jutsuId: string): boolean {
+  if (!e.jutsuIds.includes(jutsuId)) return false;
+  return eventCredits(lex, e, characterId, `jutsu:${jutsuId}`);
+}
+
+/**
+ * Who does it, by the same reading as eventUsesJutsu, for a target that is itself a character or
+ * a technique: "Jiraiya summons Gamabunta while Tsunade summons Katsuyu" credits Gamabunta's
+ * summoning to Jiraiya only. With \`verb\`, the clause must also contain it.
+ */
+export function eventCredits(lex: Lexicon, e: ChapterEvent, characterId: string, target: string, verb?: RegExp): boolean {
+  if (!e.characterIds.includes(characterId)) return false;
+  if (target.startsWith('character:') && !e.characterIds.includes(target.slice('character:'.length))) return false;
+  const jutsu = target;
+  const targetId = target.startsWith('character:') ? target.slice('character:'.length) : undefined;
+  let credited = false;
+  // A masked identity is named by its mask ("Tobi") until it is revealed; both count as naming the person.
+  const named = (c: string) => e.characterIds.filter((id) => id !== targetId).map((id) => ({ id, i: Math.min(firstAt(lex, c, `character:${id}`), firstAt(lex, c, `mask:${id}`)) })).filter((x) => x.i !== Infinity).sort((a, b) => a.i - b.i);
+  let previousSubject: string | undefined;
+  for (const sentence of `${e.title}. ${e.description}`.split(/(?<=[.!?])\s+/)) {
+    const clauses = sentence.split(/[;:,—–]+|\b(?:as|while|but|until|when|whereas|which|who)\b/i).map((c) => normalize(c)).filter(Boolean);
+    let lastNamed: string | undefined;
+    let subject: string | undefined;
+    clauses.forEach((c, k) => {
+      const people = named(c);
+      const usedHere = firstAt(lex, c, jutsu) !== Infinity && (!verb || verb.test(c));
+      if (usedHere && !credited) {
+        // "Naruto's clones and Kakashi's Kamui": a possessive right before the technique names its owner.
+        const at = firstAt(lex, c, jutsu);
+        const owner = people
+          .map((p) => ({ id: p.id, i: Math.max(...[...namesOf(lex, `character:${p.id}`), ...namesOf(lex, `mask:${p.id}`)].map((n) => ` ${c} `.lastIndexOf(` ${n} s `, at))) }))
+          .filter((x) => x.i >= 0)
+          .sort((a, b) => b.i - a.i)[0];
+        const between = owner ? named(c).filter((p) => p.i > owner.i && p.i < at) : [];
+        let user: string | undefined = owner && !between.length ? owner.id : people[0]?.id;
+        if (!user && /^(he|she|his|her)\b/.test(c)) user = k === 0 ? previousSubject : lastNamed;
+        if (user === characterId) credited = true;
+      }
+      if (people.length) { subject ??= people[0].id; lastNamed = people.at(-1)!.id; }
+    });
+    previousSubject = subject ?? previousSubject;
+  }
+  return credited;
+}
+
 /* ------------------------------------------------------------------ */
 /* Characters                                                          */
 /* ------------------------------------------------------------------ */
@@ -121,11 +185,11 @@ const characterOf = (ctx: QaContext, key: string): Character | undefined =>
 
 export function milestone(ctx: QaContext, key: string, kind: 'death' | 'revival' | 'first-appearance', progress: ReaderProgress): (RecordFact & { chapter: number }) | null {
   const c = characterOf(ctx, key);
-  const m = c?.milestones?.find((x) => x.value.kind === kind && x.gate?.manga && isFactRevealed(x, progress));
+  // A reanimation (Impure World Reincarnation) is not a return to life: "revived" means the real one.
+  const m = c?.milestones?.find((x) => x.value.kind === kind && x.gate?.manga && isFactRevealed(x, progress) && !(kind === 'revival' && /reanimat/i.test(x.value.label)));
   return m && c ? { characterId: c.id, quote: m.value.label, chapter: m.gate!.manga! } : null;
 }
 
-const REVIVAL_STRONG = /\b(revive[sd]?|reviving|revival|brought back to life|(?:is|was|are|were|gets) brought back|comes? back to life|back to life|returns? to life|resurrect\w*|reborn|alive again)\b/;
 const KILL_VERBS = '(?:kills|killed|slays|slew|murders|murdered|executes)';
 const DIE_VERBS = '(?:dies|died|is killed|was killed|gives (?:his|her) life|giving (?:his|her) life|gave (?:his|her) life|sacrifices (?:him|her)self|sacrificing (?:him|her)self|perishes|passes away|breathes (?:his|her) last|turns to ash|crumbles)';
 
@@ -138,6 +202,23 @@ function textSaysDies(lex: Lexicon, text: string, key: string): boolean {
     return new RegExp(`\\b${name}(?: s)?(?: (?:then|finally|also|soon|eventually|quietly|peacefully|instead|himself|herself))? ${DIE_VERBS}\\b`).test(t) || new RegExp(`\\b${KILL_VERBS} ${name}\\b`).test(t) || new RegExp(`\\b(?:killing|death of) ${name}\\b`).test(t) || new RegExp(`\\b${name} s (?:death|last moments|final moments)\\b`).test(t);
   });
 }
+/**
+ * Whether the text says the character themself is brought back — not merely named in a sentence
+ * that mentions a revival ("Nagato used the revival technique … Jiraiya's teachings gave them hope").
+ */
+function textSaysRevived(lex: Lexicon, text: string, key: string): boolean {
+  const t = normalize(text);
+  return namesOf(lex, key).some((n) => {
+    const name = esc(n);
+    return new RegExp(`\\b${name} (?:is|was|are|were|gets|got) (?:revived|resurrected|brought back)\\b`).test(t)
+      || new RegExp(`\\b${name} (?:comes|came|returns|returned) (?:back )?to life\\b`).test(t)
+      || new RegExp(`\\b${name} (?:revives|is reborn|was reborn|wakes up alive|is alive again)\\b`).test(t)
+      || new RegExp(`\\b(?:revives?|revived|resurrects?|resurrected|reviving) ${name}\\b`).test(t)
+      || new RegExp(`\\b(?:brings?|brought|bringing) ${name} back\\b`).test(t)
+      || new RegExp(`\\b${name} s (?:revival|resurrection|return to life)\\b`).test(t);
+  });
+}
+
 /** Whether the text names the character as the one who kills. */
 function textSaysKills(lex: Lexicon, text: string, key: string): boolean {
   const t = normalize(text);
@@ -151,11 +232,6 @@ function subjectsOf(rec: EventRec, lex: Lexicon): string[] {
   return inTitle.length ? inTitle : keys.slice(0, 1);
 }
 
-/** Sentences of the event that name the character next to the given words. */
-function saysAbout(rec: EventRec, lex: Lexicon, key: string, words: RegExp): boolean {
-  const sentences = eventText(rec.event).split(/(?<=[.!?])\s+/);
-  return sentences.some((s) => mentions(lex, s, key) && words.test(s.toLowerCase()));
-}
 
 const isReanimation = (rec: EventRec) => /reanimat|impure world|edo tensei|summoned back|spirit|afterlife|soul|pure land/i.test(eventText(rec.event));
 const APPARENT = /\b(seems to die|appears to die|apparently dead|seemingly dead|presumed dead|believed dead|thought (?:to be )?dead|feigns? death|faked? (?:his|her) death|near death|almost dies|nearly dies)\b/i;
@@ -184,10 +260,10 @@ export function deathOf(ctx: QaContext, key: string, progress: ReaderProgress, k
     .filter((r) => r.event.eventType === kind && r.event.eventRole !== 'referenced')
     .filter((r) => (kind === 'death'
       ? (about(r) && !textSaysKills(lex, eventText(r.event), key)) || textSaysDies(lex, eventText(r.event), key)
-      : about(r) || saysAbout(r, lex, key, REVIVAL_STRONG)));
+      : about(r) || textSaysRevived(lex, eventText(r.event), key)));
   if (!cands.length) {
     // Deaths told inside another kind of event (a flashback, a sealing): the text must say they die.
-    cands = pool.filter((r) => (kind === 'death' ? textSaysDies(lex, eventText(r.event), key) : saysAbout(r, lex, key, REVIVAL_STRONG)) && !isReanimation(r));
+    cands = pool.filter((r) => (kind === 'death' ? textSaysDies(lex, eventText(r.event), key) : textSaysRevived(lex, eventText(r.event), key)) && !isReanimation(r));
   }
   cands = [...new Set(cands)].sort((a, b) => a.chapter - b.chapter);
   const record = milestone(ctx, key, kind, progress);

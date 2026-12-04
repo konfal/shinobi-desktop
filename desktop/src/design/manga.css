@@ -228,3 +228,13 @@ a.rail-step:hover { border-color: var(--c-accent); }
 .match-item:hover { background: rgba(233, 238, 245, 0.04); }
 .match-item__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .finder__input textarea:focus-visible { box-shadow: none; }
+
+/* Archive answer (Finder) ---------------------------------------------- */
+.archive-answer { display: flex; flex-direction: column; gap: 12px; padding: 22px 24px; background: var(--c-surface); border: 1px solid rgba(217, 205, 180, 0.3); border-top: 2px solid var(--c-accent); border-radius: var(--r-md); }
+.archive-answer__statement { display: flex; flex-direction: column; gap: 4px; padding-left: 14px; border-left: 2px solid rgba(233, 238, 245, 0.12); }
+.archive-answer__statement[data-basis='note'] p { color: var(--c-text-muted); }
+.archive-answer__cites { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip--link { color: var(--c-accent-bright); }
+.chip--link:hover { border-color: var(--c-accent); }
+.chip[data-kind='correction'] { border-color: var(--c-estimate); }
+.chip[data-kind='step'], .chip[data-kind='description'] { color: var(--c-text-muted); }

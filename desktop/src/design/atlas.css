@@ -1,7 +1,10 @@
 /* World Atlas */
 
 .atlas { position: relative; height: calc(100vh - var(--topbar-h)); min-height: 480px; overflow: hidden; background: #070D17; }
-.atlas__stage { position: absolute; inset: 0; cursor: grab; touch-action: none; user-select: none; outline: none; }
+/* Layers: the stage (canvas + pins) is one sealed layer at the bottom. Pins carry their own z-index
+   (selected > major > other) to order among themselves; isolation keeps those values inside the
+   stage, so no label or marker can rise above the search bar, controls or the details panel. */
+.atlas__stage { position: absolute; inset: 0; z-index: 0; isolation: isolate; cursor: grab; touch-action: none; user-select: none; outline: none; }
 .atlas__stage:active { cursor: grabbing; }
 .atlas__stage:focus-visible { box-shadow: inset 0 0 0 2px var(--c-accent); }
 .atlas__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -62,6 +65,10 @@
 .atlas__place-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding-right: 4px; overscroll-behavior: contain; }
 .atlas__section { display: flex; flex-direction: column; gap: 8px; }
 .atlas__section .label { font-size: 9.5px; }
+.atlas__all { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; color: var(--c-accent-bright); font-size: 12.5px; }
+.atlas__all:hover { color: var(--c-text); }
+.atlas__all:hover svg { transform: translateX(2px); }
+.atlas__all svg { transition: transform 120ms ease; }
 .atlas__events-chip { color: #FFB46A; border-color: rgba(255, 180, 106, 0.45); }
 .atlas__event { display: grid; grid-template-columns: 8px minmax(0, 1fr) 14px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--c-hairline); color: var(--c-text-muted); }
 .atlas__event i { width: 6px; height: 6px; border-radius: 50%; background: #FFB46A; }

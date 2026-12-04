@@ -576,6 +576,14 @@ a.spoiler-chip:hover { color: var(--c-text); border-color: var(--c-border); }
 .record-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }
 .record-main, .record-side { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
 .record-block { display: flex; flex-direction: column; gap: 14px; }
+/* A record's member list: all of it, scrolling in place so a village of a hundred
+   doesn't push the rest of the reference column off the page. Reaching its end
+   hands the wheel on to the column (which itself never scrolls the page). */
+.record-people {
+  max-height: min(520px, 62vh); overflow-y: auto; scrollbar-gutter: stable;
+  padding: 0 8px; margin: 0 -8px; border-radius: var(--r-sm);
+}
+.record-people:focus-visible { outline: none; box-shadow: var(--focus); }
 .record-block__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--c-hairline); }
 .prose { display: flex; flex-direction: column; gap: 14px; }
 .prose p { max-width: 74ch; font-size: 16px; }

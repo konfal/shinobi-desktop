@@ -1,5 +1,5 @@
 import { getArchive, getVisibleEntity, membersOf, sortForBrowsing, type AnyEntity } from '@/database/repository';
-import type { ArchiveEntry, Character, ReaderProgress } from '@/database/types';
+import type { ArchiveEntry, Character, EntityRef, ReaderProgress } from '@/database/types';
 import { reveal } from '@/features/spoilers/spoilers';
 
 import { childrenOf, nationOf, type AtlasModel } from './model';
@@ -20,14 +20,26 @@ export interface PlaceDetails {
   inside: AtlasPlace[];
   /** Other places in the same country. */
   nearby: AtlasPlace[];
+  /** A short preview of the people here (at most PEOPLE_PREVIEW). */
   people: Character[];
   peopleTotal: number;
+  /**
+   * The one archive record whose member list holds every person counted in
+   * peopleTotal, so the sheet can point to the complete collection. Absent
+   * when the preview already shows everyone, or when the people come from
+   * several records (no single page would list them all).
+   */
+  peopleArchive?: { ref: EntityRef; name: string };
   clans: ArchiveEntry[];
   organizations: ArchiveEntry[];
   events: { id: string; name: string; era?: string; at?: string }[];
   /** Archive relations to other visible places (not drawn as lines: they are listed with their meaning). */
   related: { id: string; name: string }[];
 }
+
+/** How many people the location sheet previews; the rest are in the archive. */
+export const PEOPLE_PREVIEW = 12;
+const MEMBER_KINDS = new Set<EntityRef['kind']>(['clan', 'village', 'organization']);
 
 export function placeDetails(place: AtlasPlace, model: AtlasModel, progress: ReaderProgress, era: string | null): PlaceDetails {
   const entry = getArchive(place.spec.id);
@@ -42,7 +54,17 @@ export function placeDetails(place: AtlasPlace, model: AtlasModel, progress: Rea
   const groups = [place.spec.id, ...inside.filter((p) => p.ref.kind === 'village').map((p) => p.spec.id)];
   const seen = new Set<string>();
   const people: Character[] = [];
-  for (const id of groups) for (const m of membersOf(id, progress)) if (!seen.has(m.character.id)) { seen.add(m.character.id); people.push(m.character); }
+  const sources: string[] = [];
+  for (const id of groups) {
+    const before = people.length;
+    for (const m of membersOf(id, progress)) if (!seen.has(m.character.id)) { seen.add(m.character.id); people.push(m.character); }
+    if (people.length > before) sources.push(id);
+  }
+  // Archive records list members only for clans, villages and organisations.
+  const home = sources.length === 1 ? (sources[0] === place.spec.id ? place : inside.find((p) => p.spec.id === sources[0])) : undefined;
+  const peopleArchive = home && people.length > PEOPLE_PREVIEW && MEMBER_KINDS.has(home.ref.kind)
+    ? { ref: home.ref, name: home.name }
+    : undefined;
   const tally = (pick: (c: Character) => string[]) => {
     const counts = new Map<string, number>();
     for (const c of people) for (const id of pick(c)) counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -73,8 +95,9 @@ export function placeDetails(place: AtlasPlace, model: AtlasModel, progress: Rea
     overview: entry ? reveal(entry.overview, progress) : [],
     facts: entry ? reveal(entry.facts, progress) : [],
     nation, parent, inside, nearby,
-    people: (sortForBrowsing(people as AnyEntity[]) as Character[]).slice(0, 12),
+    people: (sortForBrowsing(people as AnyEntity[]) as Character[]).slice(0, PEOPLE_PREVIEW),
     peopleTotal: people.length,
+    peopleArchive,
     clans, organizations, events, related,
   };
 }

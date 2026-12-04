@@ -48,7 +48,7 @@ const CONCEPTS: Record<string, string[]> = {
   '~father': ['father', 'dad', 'papa', 'daddy'],
   '~parent': ['parents', 'parent', 'mother', 'father', 'mom', 'mum', 'dad'],
   '~love': ['love', 'loves', 'confess', 'confesses', 'confession', 'crush', 'feelings'],
-  '~revive': ['revive', 'revives', 'revived', 'revival', 'resurrect', 'resurrected', 'brought back', 'back to life', 'reincarnation'],
+  '~revive': ['revive', 'revives', 'revived', 'revival', 'resurrect', 'resurrected', 'brought back', 'back to life', 'reincarnation', 'from the dead', 'raises the dead', 'raised the dead'],
   '~train': ['train', 'training', 'trains', 'master', 'masters', 'mastered', 'learn technique', 'practice', 'practise'],
   '~war': ['war', 'warfare', 'great ninja war', 'shinobi world war', 'fourth war'],
   '~begin': ['begin', 'begins', 'began', 'start', 'starts', 'started', 'declare', 'declares', 'declared', 'declaration', 'breaks out', 'officially'],
@@ -71,7 +71,10 @@ const CONCEPTS: Record<string, string[]> = {
   '~marry': ['marry', 'marries', 'married', 'marriage', 'wedding', 'wife', 'husband'],
   '~defeat': ['defeat', 'defeats', 'defeated', 'beat', 'beats', 'beaten', 'overpower', 'overpowers', 'bury', 'buries', 'buried', 'finishes off', 'wins against', 'victory over'],
   '~give': ['give', 'gives', 'gave', 'given', 'get', 'gets', 'got', 'receive', 'receives', 'received', 'gift', 'gifts', 'transplant', 'transplanted', 'implant', 'implanted', 'inherit', 'inherits'],
-  '~sever': ['lose an arm', 'loses an arm', 'lost an arm', 'loses his arm', 'lose his arm', 'cut off', 'cuts off', 'severed', 'sever', 'severs', 'amputate', 'amputated', 'chopped off', 'slices off'],
+  '~sever': ['lose an arm', 'loses an arm', 'lost an arm', 'loses his arm', 'lose his arm', 'lost his arm', 'lost her arm', 'lose their arms', 'lost their arms', 'lost their dominant arms', 'remove his arm', 'arm lost', 'cut off', 'cuts off', 'severed', 'sever', 'severs', 'amputate', 'amputated', 'chopped off', 'slices off'],
+  '~stab': ['stab', 'stabs', 'stabbed', 'stabbing', 'pierce', 'pierces', 'pierced', 'impale', 'impales', 'impaled', 'skewer', 'skewered', 'run through', 'runs through', 'struck down', 'is struck down'],
+  '~repel': ['push', 'pushes', 'pushed', 'repel', 'repels', 'repelled', 'repulsive', 'repulsion', 'blast away', 'blasts away', 'almighty push'],
+  '~destroy': ['wipe out', 'wipes out', 'wiped out', 'flatten', 'flattens', 'flattened', 'raze', 'razes', 'razed', 'obliterate', 'obliterates', 'obliterated', 'destroy', 'destroys', 'destroyed', 'level the village', 'levels the village', 'in ruins', 'ruins'],
   '~absorb': ['absorb', 'absorbs', 'absorbed', 'absorption', 'swallow', 'swallows', 'consume', 'consumes'],
   '~punch': ['punch', 'punches', 'punched', 'smash', 'smashes', 'smashed', 'shatter', 'shatters', 'shattered', 'break', 'breaks', 'broke', 'destroy', 'destroys', 'destroyed'],
 };
@@ -89,6 +92,19 @@ for (const [concept, words] of Object.entries(CONCEPTS)) {
   }
 }
 
+/** Concept tokens a single (stemmed) word belongs to. */
+export function conceptsOf(stemmed: string): string[] {
+  return wordConcepts.get(stemmed) ?? [];
+}
+
+/**
+ * normalize() folds "ou" to "o" for romanised names, which turns "four" into the stopword "for":
+ * "all four Hokage" and "the Sound Four" would lose the number. It is recovered from the raw
+ * text as its own token, on both sides (documents here, queries in understand()).
+ */
+export const FOUR = /\bfour\b/i;
+export const FOUR_TOKEN = 'n4';
+
 /** Whether a word belongs to the thesaurus (so typo correction must leave it alone). */
 export function isConceptWord(word: string): boolean {
   return wordConcepts.has(stem(normalize(word)));
@@ -98,6 +114,7 @@ export function isConceptWord(word: string): boolean {
 export function tokens(text: string, keepStopwords = false): string[] {
   const n = normalize(text);
   const out: string[] = [];
+  if (FOUR.test(text)) out.push(FOUR_TOKEN);
   for (const raw of n.split(' ')) {
     if (!raw || (!keepStopwords && STOPWORDS.has(raw))) continue;
     const s = stem(raw);

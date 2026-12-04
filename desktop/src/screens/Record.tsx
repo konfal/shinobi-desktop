@@ -284,7 +284,14 @@ function ArchiveRecord({ a }: { a: ArchiveEntry }) {
       </>}
       side={<>
         {v.facts.length ? <Block title="Facts"><FactList facts={v.facts} /></Block> : null}
-        {v.people.length ? <Block title={v.peopleLabel}><People people={v.people.slice(0, 40)} />{v.people.length > 40 ? <p className="caption muted">{`and ${v.people.length - 40} more`}</p> : null}</Block> : null}
+        {v.people.length ? (
+          <Block title={`${v.peopleLabel} · ${v.people.length}`}>
+            {/* Every member, in a list that scrolls on its own once it is longer than the panel allows. */}
+            <div className="record-people" role="region" aria-label={`${v.peopleLabel}, ${v.people.length}`} tabIndex={0}>
+              <People people={v.people} />
+            </div>
+          </Block>
+        ) : null}
         <Block kanji="出典" title="Record"><RecordPanel provenance={a.provenance} completeness={archiveCompleteness(a, a.kind === 'event' ? 0 : v.people.length)} /></Block>
       </>}
     />

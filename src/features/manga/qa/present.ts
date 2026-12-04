@@ -2,6 +2,7 @@
  * How an archive answer is presented — shared by the Android and desktop
  * screens so both say the same thing in the same words. No UI code here.
  */
+import type { Understanding } from '../finder/understand.ts';
 import type { ArchiveAnswer, Basis, Citation } from './engine.ts';
 
 export type Tone = 'canon' | 'estimate' | 'speculation' | 'muted' | 'accent';
@@ -32,6 +33,19 @@ export function understoodChips(a: ArchiveAnswer): UnderstoodChip[] {
   }
   for (const s of a.understood.steps) out.push({ text: s, kind: 'step' });
   return out;
+}
+
+/** What a described moment was read as, for the "Looking for" line (both screens). */
+export function lookingFor(u: Understanding): string[] {
+  return [
+    ...u.entities.map((e) => e.label),
+    ...u.intents.map((i) => i.type.replace('-', ' ')),
+    ...(u.wantsFirst ? ['the first time'] : []),
+    ...(u.wantsLast ? ['the last time'] : []),
+    ...(u.wantsAll ? ['every chapter'] : []),
+    ...(u.period ? [`around ${u.period.label}`] : []),
+    ...u.excludedWords.map((w) => `not “${w}”`),
+  ];
 }
 
 export function citeLabel(c: Citation): string {
