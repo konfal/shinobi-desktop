@@ -1,10 +1,13 @@
 {
-  "attribution": "Image provided by project owner",
-  "source": "User-provided image; original source not supplied",
-  "licence": "personal use — private build",
+  "attribution": "Masashi Kishimoto / Shueisha",
+  "source": "https://naruto-official.com/en/special/wallpaper",
+  "licence": "Personal use only — official Naruto website terms",
   "caption": "Naruto Uzumaki",
   "focus": {
     "x": 0.5,
-    "y": 0.5
-  }
+    "y": 0.3
+  },
+  "restrictions": [
+    "personal use only — not permission to redistribute or publish; remove before any public release"
+  ]
 }
