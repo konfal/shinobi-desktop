@@ -6,6 +6,7 @@
  */
 import type { ArchiveEntry, Character, ContentSnapshot, EntityRef, Jutsu, NatureKey, ReaderProgress } from '../../database/types.ts';
 import { isFactRevealed } from '../spoilers/spoilers.ts';
+import { compareText } from '../../utils/compare.ts';
 
 type Entity = Character | Jutsu | ArchiveEntry;
 
@@ -76,5 +77,5 @@ export function suggestions(snapshot: ContentSnapshot, progress: ReaderProgress,
   if (chosenClan) offer({ kind: 'clan', id: chosenClan.id }, 'The clan you chose', 1.5);
   if (nature) for (const j of jutsu.values()) if (j.natures.includes(nature)) offer({ kind: 'jutsu', id: j.id }, `${NATURE_LABEL[nature]}-nature technique, like your shinobi`, 1.1);
 
-  return [...best.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, limit);
+  return [...best.values()].sort((a, b) => b.score - a.score || compareText(a.name, b.name)).slice(0, limit);
 }

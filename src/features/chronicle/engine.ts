@@ -24,6 +24,7 @@ import { historyIndex, shell, visibleEntity, type HistoryCategory } from '../tim
 
 import { perspectiveFor, perspectivesOf, type Claim, type ContentStatus, type Perspective } from './content/perspectives.ts';
 import { ROSTER, rosterEntry, type Coverage, type RosterEntry } from './roster.ts';
+import { compareText } from '../../utils/compare.ts';
 
 export type JourneyMode = 'chronological' | 'story' | 'key';
 
@@ -218,7 +219,7 @@ export function intersections(id: string, progress: ReaderProgress): Intersectio
     const shared = mine.milestones.filter((m) => theirs.has(m.id));
     if (shared.length) out.push({ character, shared });
   }
-  return out.sort((a, b) => b.shared.length - a.shared.length || a.character.name.localeCompare(b.character.name));
+  return out.sort((a, b) => b.shared.length - a.shared.length || compareText(a.character.name, b.character.name));
 }
 
 export interface Comparison {

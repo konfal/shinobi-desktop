@@ -1,4 +1,5 @@
 import type { AtlasCategory, AtlasPlace, MapPoint } from './types.ts';
+import { compareText } from '../../utils/compare.ts';
 
 /**
  * What the map shows at a zoom level: which markers, which clusters, which
@@ -99,7 +100,7 @@ export function computeLayout(input: LayoutInput): Layout {
     if (input.nation && p.nationId !== input.nation && p.spec.id !== input.nation) return false;
     if (p.parentId) return zoom >= SUB_PLACE_ZOOM;
     return zoom >= MIN_ZOOM[p.category];
-  }).sort((a, b) => (b.spec.id === selectedId ? 1 : 0) - (a.spec.id === selectedId ? 1 : 0) || PRIORITY[b.category] - PRIORITY[a.category] || a.name.localeCompare(b.name));
+  }).sort((a, b) => (b.spec.id === selectedId ? 1 : 0) - (a.spec.id === selectedId ? 1 : 0) || PRIORITY[b.category] - PRIORITY[a.category] || compareText(a.name, b.name));
 
   // Clustering: greedy by priority, only within the same country (or the same
   // parent village). Great villages and the selection always stand alone.

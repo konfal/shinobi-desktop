@@ -161,7 +161,7 @@ export const batch10: Enrichment = {
       ],
     },
     ittan: {
-      tagline: 'An Iwagakure kunoichi of the Alliance.',
+      tagline: 'An Iwagakure chūnin of the Alliance.',
       intro: [
         now('An Iwagakure kunoichi of the Surprise Attack Division.'),
         at(518, 'When Omoi cut the Alliance ninja free of Sasori\'s puppet strings, she and Kiri carried the wounded to safety.', read(518, 'Puppets cut loose.')),

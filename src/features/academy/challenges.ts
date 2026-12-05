@@ -120,7 +120,15 @@ function make(
   key: string, category: Category, prompt: string, correct: Option, wrong: Option[], explain: string, links: EntityRef[], subject?: EntityRef, n = 4,
 ): Question | null {
   const r = seeded(hash(key));
-  const distinct = wrong.filter((w, i) => w.id !== correct.id && wrong.findIndex((x) => x.id === w.id) === i);
+  // First occurrence of each id, minus the answer. (A Set: the pools hold up to every character, and
+  // a findIndex per option made the Bond questions alone take most of a second on a phone.)
+  const seen = new Set<string>();
+  const distinct: Option[] = [];
+  for (const w of wrong) {
+    if (seen.has(w.id)) continue;
+    seen.add(w.id);
+    if (w.id !== correct.id) distinct.push(w);
+  }
   const picked = shuffle(distinct, r).slice(0, n - 1);
   if (picked.length < Math.min(n - 1, 2)) return null;
   return { key, category, prompt, options: shuffle([correct, ...picked], r), answer: correct.id, explain, links, subject };
@@ -289,20 +297,31 @@ const BOND: Partial<Record<RelationshipType, string>> = {
 
 function loreQuestions(w: World): Question[] {
   const out: Question[] = [];
+  // Who names each character in their own relationships (the reverse direction), indexed once.
+  const bondedFrom = new Map<string, string[]>();
+  for (const o of w.chars) {
+    for (const r of o.relationships) {
+      const list = bondedFrom.get(r.value.target.id);
+      if (!list) bondedFrom.set(r.value.target.id, [o.id]);
+      else if (list[list.length - 1] !== o.id) list.push(o.id);
+    }
+  }
   for (const c of w.notable) {
     // Everyone with any bond to c, in either direction, revealed or not: never a distractor.
     const near = new Set<string>([c.id]);
     for (const r of c.relationships) near.add(r.value.target.id);
-    for (const o of w.chars) if (o.relationships.some((r) => r.value.target.id === c.id)) near.add(o.id);
-    const pool = w.notable.filter((o) => !near.has(o.id));
+    for (const id of bondedFrom.get(c.id) ?? []) near.add(id);
+    // Built only for characters that get a question (most have no usable bond).
+    let pool: Option[] | undefined;
     for (const r of c.relationships) {
       const label = BOND[r.value.type];
       if (!label || r.value.target.kind !== 'character' || !usable(r, w.p)) continue;
       const t = w.charById.get(r.value.target.id);
       if (!t) continue;
+      pool ??= w.notable.filter((o) => !near.has(o.id)).map((o) => ({ id: o.id, label: o.name }));
       const q = make(
         `bond:${c.id}:${r.value.type}:${t.id}`, 'lore', `Who is ${label} ${c.name}?`,
-        { id: t.id, label: t.name }, pool.map((o) => ({ id: o.id, label: o.name })),
+        { id: t.id, label: t.name }, pool,
         `${t.name} is ${label} ${c.name}.`, [ref('character', c.id), ref('character', t.id)], ref('character', c.id),
       );
       if (q) out.push(q);

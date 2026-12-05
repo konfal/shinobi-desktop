@@ -674,7 +674,7 @@ assets/images/characters/nagato/portrait.jpg
 assets/images/characters/nagato/portrait.json
 assets/images/characters/naraka-path-character/portrait.json
 assets/images/characters/naraka-path-character/portrait.webp
-assets/images/characters/naruto/portrait.jpg
+assets/images/characters/naruto/portrait.webp
 assets/images/characters/naruto/portrait.json
 assets/images/characters/natori/portrait.json
 assets/images/characters/natori/portrait.webp

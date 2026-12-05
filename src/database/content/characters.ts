@@ -396,7 +396,12 @@ export const characters: Character[] = [
     affiliations: [konoha('Shinobi')],
     occupations: [{ value: 'Shinobi' }],
     natures: [{ value: 'fire' }],
-    intro: [{ value: 'An Uchiha renowned for his speed and his loyalty to the village, and Itachi\'s closest friend.' }],
+    intro: [
+      { value: 'An Uchiha renowned for his speed and his loyalty to the village, and Itachi\'s closest friend.' },
+      at(459, 'Assigned to keep an eye on Itachi, he was found dead in what looked like suicide, and the clan\'s Military Police suspected Itachi of killing him.', wiki(222, 'Shisui_Uchiha', 'Shisui\'s death.')),
+      at(459, 'Itachi later told Sasuke he had killed his best friend to awaken the Mangekyō Sharingan.', title(225)),
+      at(550, 'Long after, Itachi revealed that Shisui had given him his remaining eye to protect Konoha. Hidden in a crow given to Naruto, its genjutsu freed the reanimated Itachi from Kabuto\'s control.', title(550)),
+    ],
     techniques: [{ value: 'sharingan' }],
   }),
   character({
@@ -413,7 +418,11 @@ export const characters: Character[] = [
     affiliations: [konoha('Military Police')],
     occupations: [{ value: 'Clan head' }],
     natures: [{ value: 'fire' }],
-    intro: [{ value: 'A stern father who placed great expectations on his eldest son.' }],
+    intro: [
+      { value: 'A stern father who placed great expectations on his eldest son. He was the head of the Uchiha clan and the commander of Konoha\'s Military Police.' },
+      at(223, 'When Itachi defied the clan, Fugaku turned to Sasuke, taught him the Great Fireball Technique — which Sasuke learned faster than Itachi had — and told him for the first time that he was proud of him.', title(222), title(223)),
+      at(401, 'As the clan plotted to seize the village, he led it; Itachi, sent to spy on Konoha for the clan, spied on the clan for Konoha instead.', wiki(400, 'Fugaku_Uchiha', 'The coup.')),
+    ],
     techniques: [{ value: 'sharingan' }],
     relationships: [
       { value: { target: { kind: 'character', id: 'itachi' }, type: 'family', note: 'Elder son', inverseNote: 'Father · Uchiha clan head' } },

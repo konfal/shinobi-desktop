@@ -5,6 +5,7 @@
  */
 import type { CaseSpec, ChronoEvent, Presence } from './schema.ts';
 import { inDifficulty, type CaseProgress, type ChronoTag } from './state.ts';
+import { compareText } from '../../../utils/compare.ts';
 
 export const DAY = 1440;
 
@@ -22,7 +23,7 @@ export function timeLabel(e: Pick<ChronoEvent, 'at' | 'until'>): string {
 export function visibleEvents(spec: CaseSpec, st: CaseProgress): { known: ChronoEvent[]; unknown: ChronoEvent[] } {
   const seen = spec.chronology.filter((e) => inDifficulty(e.minDifficulty, st.difficulty) && e.sources.some((s) => st.discovered.includes(s)));
   return {
-    known: seen.filter((e) => e.at !== undefined).sort((a, b) => a.at! - b.at! || a.id.localeCompare(b.id)),
+    known: seen.filter((e) => e.at !== undefined).sort((a, b) => a.at! - b.at! || compareText(a.id, b.id)),
     unknown: seen.filter((e) => e.at === undefined),
   };
 }

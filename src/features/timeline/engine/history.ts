@@ -15,6 +15,7 @@ import type {
   AnyEntityLike, ArchiveEntry, Citation, EntityRef, EventLinkType, Gated, History, HistoryCategory, ParticipantRole, ReaderProgress,
 } from './types.ts';
 import { hiddenCount, isFactRevealed, reveal } from '../../spoilers/spoilers.ts';
+import { compareText } from '../../../utils/compare.ts';
 
 export type { HistoryCategory, ParticipantRole };
 
@@ -244,7 +245,7 @@ export function eraView(id: string, progress: ReaderProgress): EraView | undefin
       const k = key(r);
       m.set(k, { entity, count: (m.get(k)?.count ?? 0) + 1 });
     }
-    return [...m.values()].sort((a, b) => b.count - a.count || a.entity.name.localeCompare(b.entity.name));
+    return [...m.values()].sort((a, b) => b.count - a.count || compareText(a.entity.name, b.entity.name));
   };
   const refs: EntityRef[] = [
     ...reveal(era.related, progress),
@@ -369,7 +370,7 @@ export function explorerFacets(progress: ReaderProgress) {
     }
   }
   const top = (m: Map<string, { entity: AnyEntityLike; count: number }>, n: number) =>
-    [...m.values()].filter((x) => x.count >= 2).sort((a, b) => b.count - a.count || a.entity.name.localeCompare(b.entity.name)).slice(0, n);
+    [...m.values()].filter((x) => x.count >= 2).sort((a, b) => b.count - a.count || compareText(a.entity.name, b.entity.name)).slice(0, n);
   return {
     categories: [...cats].sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ category: c, count: n })),
     people: top(people, 14),

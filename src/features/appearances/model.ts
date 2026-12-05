@@ -34,6 +34,7 @@ import type { ReaderProgress } from '../../database/types.ts';
 import { ARCS, TOTAL_CHAPTERS, type Arc } from '../../database/manga/catalog.ts';
 import type { ChapterContent, ContentStatus } from '../../database/manga/schema.ts';
 import { isChapterRevealed, isPointRevealed } from '../../database/manga/visibility.ts';
+import { compareText } from '../../utils/compare.ts';
 
 /** One recorded appearance of a character in one chapter. */
 export interface AppearanceRecord {
@@ -286,7 +287,7 @@ export function leaderboard(index: AppearanceIndex, progress: ReaderProgress, is
     const count = appearanceChapters(index, id, progress).length;
     if (count > 0) out.push({ id, count });
   }
-  return out.sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
+  return out.sort((a, b) => b.count - a.count || compareText(a.id, b.id));
 }
 
 /**

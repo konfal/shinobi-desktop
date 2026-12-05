@@ -214,7 +214,7 @@ export const batch14: Enrichment = {
     ryusa: one('A Sunagakure elder.', 'A senior member of Sunagakure\'s council.'),
     sajo: one('A Sunagakure elder.', 'A senior member of Sunagakure\'s council.'),
     'hakui-medic': one('A Konoha medic.', 'A medical ninja of Konoha.'),
-    harine: one('A caretaker at Konoha\'s orphanage.', 'A caretaker at the orphanage where Kabuto grew up.'),
+    harine: one('A child of Konoha\'s orphanage.', 'One of the children at the orphanage where Kabuto grew up.'),
     kanpu: one('A caretaker at Konoha\'s orphanage.', 'A caretaker at the orphanage where Kabuto grew up.'),
     keiri: one('A caretaker at Konoha\'s orphanage.', 'A caretaker at the orphanage where Kabuto grew up.'),
     terubo: one('A child of Konoha\'s orphanage.', 'A child of the orphanage where Kabuto grew up.'),

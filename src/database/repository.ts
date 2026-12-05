@@ -8,6 +8,7 @@ import { content } from './contentStore';
 import { localImages } from './content/images.generated';
 import { COVER_FALLBACK, GALLERY_ROLES, imagesFor, withheldCount, type CoverRole, type ImageRecord } from './media';
 import { inverseType, relationshipOrder } from './relationships';
+import { compareText } from '../utils/compare.ts';
 import type {
   ArchiveEntry, Character, EntityRef, Jutsu, ReaderProgress, RelationshipType, SpoilerGate,
 } from './types';
@@ -94,7 +95,7 @@ export function relationshipsFor(characterId: string, progress: ReaderProgress):
 export function sortForBrowsing<T extends AnyEntity>(items: T[]): T[] {
   const written = (e: AnyEntity) =>
     ('intro' in e ? e.intro.length : 'description' in e ? e.description.length : e.overview.length) > 0 ? 0 : 1;
-  return [...items].sort((a, b) => written(a) - written(b) || a.name.localeCompare(b.name));
+  return [...items].sort((a, b) => written(a) - written(b) || compareText(a.name, b.name));
 }
 
 /** Relationships other characters define towards this one (for completeness). */
@@ -254,13 +255,21 @@ export function searchDocs(): SearchDoc[] {
 
 /** Deterministic daily pick among entities the reader may see. */
 export function discoveryOfTheDay(progress: ReaderProgress, date = new Date()): AnyEntity {
+  const day = Math.floor(date.getTime() / 86_400_000);
+  const snapshot = content().snapshot;
+  // Home renders this often; building the pool walks every entity, so the
+  // last answer is kept until the day, the progress or the content changes.
+  const last = lastDiscovery;
+  if (last && last.day === day && last.progress === progress && last.snapshot === snapshot) return last.pick;
   const pool: AnyEntity[] = [
     ...listCharacters(progress), ...listJutsu(progress),
-    ...content().snapshot.archive.filter((a) => isFactRevealed(a, progress)),
+    ...snapshot.archive.filter((a) => isFactRevealed(a, progress)),
   ];
-  const day = Math.floor(date.getTime() / 86_400_000);
-  return pool[day % pool.length];
+  const pick = pool[day % pool.length];
+  lastDiscovery = { day, progress, snapshot, pick };
+  return pick;
 }
+let lastDiscovery: { day: number; progress: ReaderProgress; snapshot: unknown; pick: AnyEntity } | undefined;
 
 export function refOf(e: AnyEntity): EntityRef {
   if ('debut' in e) return { kind: 'character', id: e.id };

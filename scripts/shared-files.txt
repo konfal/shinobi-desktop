@@ -176,6 +176,7 @@ src/simulations/elements/looks.ts
 src/simulations/elements/matchups.ts
 src/simulations/techniques/presets.ts
 src/store/user.ts
+src/utils/compare.ts
 src/utils/mark.ts
 
 # Account & sync, appearances, academy quiz sessions (added for 0.2.0)
@@ -222,3 +223,34 @@ src/features/journal/state/beforeSwitch.ts
 src/services/supabase/chunkedStore.ts
 src/services/supabase/client.ts
 src/services/supabase/sessionStorage.web.ts
+src/database/content/enrichment.batch19.ts
+src/database/content/enrichment.batch20.ts
+src/database/content/enrichment.batch21.ts
+src/database/content/enrichment.batch22.ts
+src/database/content/enrichment.batch23.ts
+src/database/content/enrichment.batch24.ts
+src/database/content/enrichment.batch25.ts
+src/database/content/enrichment.batch26.ts
+src/database/content/enrichment.batch27.ts
+src/database/content/enrichment.batch28.ts
+src/database/content/enrichment.batch29.ts
+src/database/content/enrichment.batch30.ts
+src/database/content/enrichment.batch31.ts
+src/database/content/enrichment.batch32.ts
+src/database/content/enrichment.batch33.ts
+src/database/content/enrichment.batch34.ts
+src/database/content/enrichment.batch35.ts
+src/database/content/enrichment.batch36.ts
+src/database/content/enrichment.batch37.ts
+src/database/content/enrichment.batch38.ts
+src/database/content/enrichment.batch39.ts
+src/database/content/enrichment.batch40.ts
+src/database/content/enrichment.batch41.ts
+src/database/content/enrichment.batch42.ts
+src/database/content/enrichment.batch43.ts
+src/database/content/enrichment.batch44.ts
+src/database/content/enrichment.batch45.ts
+src/database/content/enrichment.batch46.ts
+src/database/content/enrichment.batch47.ts
+src/database/content/enrichment.batch48.ts
+src/database/content/enrichment.batch49.ts

@@ -1,5 +1,6 @@
 import type { EntityKind, EntityRef, Gated, GateStatus, ReaderProgress, SpoilerGate } from '../../database/types.ts';
 import { isFactRevealed } from '../spoilers/spoilers.ts';
+import { compareText } from '../../utils/compare.ts';
 
 /**
  * Client-side search used offline and for the bundled sample content.
@@ -36,30 +37,50 @@ export function normalize(input: string): string {
     .trim();
 }
 
-/** Optimal string alignment distance (Damerau–Levenshtein with adjacent swaps). */
+/**
+ * Optimal string alignment distance (Damerau–Levenshtein with adjacent swaps).
+ * Keeps only the three rows the recurrence reads, reused between calls: search
+ * runs this for many terms per keystroke, and the Manga Finder for many words
+ * per question, so allocating a full matrix each time showed up on phones.
+ */
+let rowA = new Int32Array(32);
+let rowB = new Int32Array(32);
+let rowC = new Int32Array(32);
 export function editDistance(a: string, b: string, max = 3): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
-  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  const n = b.length;
+  if (rowA.length <= n) { rowA = new Int32Array(n + 1); rowB = new Int32Array(n + 1); rowC = new Int32Array(n + 1); }
+  let prev2 = rowA; // row i-2
+  let prev = rowB; // row i-1
+  let cur = rowC; // row i
+  for (let j = 0; j <= n; j++) prev[j] = j;
   for (let i = 1; i <= a.length; i++) {
-    let rowMin = Infinity;
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      let v = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, d[i - 2][j - 2] + 1);
-      d[i][j] = v;
-      rowMin = Math.min(rowMin, v);
+    cur[0] = i;
+    let rowMin = i;
+    const ai = a.charCodeAt(i - 1);
+    for (let j = 1; j <= n; j++) {
+      const bj = b.charCodeAt(j - 1);
+      const cost = ai === bj ? 0 : 1;
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      if (i > 1 && j > 1 && ai === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === bj) v = Math.min(v, prev2[j - 2] + 1);
+      cur[j] = v;
+      if (v < rowMin) rowMin = v;
     }
     if (rowMin > max) return max + 1;
+    const t = prev2; prev2 = prev; prev = cur; cur = t;
   }
-  return d[a.length][b.length];
+  return prev[n];
 }
 
 export function scoreTerm(query: string, term: string): number {
+  return scoreWords(query, term, term.split(' '));
+}
+
+/** `scoreTerm` with the term's words already split. */
+function scoreWords(query: string, term: string, words: readonly string[]): number {
   if (!query || !term) return 0;
   if (term === query) return 100;
   if (term.startsWith(query)) return 90 - Math.min(20, term.length - query.length);
-  const words = term.split(' ');
   if (words.some((w) => w.startsWith(query))) return 75;
   if (term.includes(query)) return 60;
   // Typo tolerance on whole term and individual words.
@@ -68,29 +89,52 @@ export function scoreTerm(query: string, term: string): number {
   for (const candidate of [term, ...words]) {
     const sameLength = candidate.slice(0, query.length + 1);
     best = Math.min(best, editDistance(query, candidate, tolerance), editDistance(query, sameLength, tolerance));
+    if (best === 0) break;
   }
   return best <= tolerance ? 50 - best * 10 : 0;
+}
+
+const NON_LATIN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+/** A term as search compares it, worked out once per document set instead of on every keystroke. */
+interface PreparedTerm { raw: string; nonLatin: boolean; norm: string; words: string[] }
+const prepared = new WeakMap<readonly SearchDoc[], PreparedTerm[][]>();
+function prepare(docs: readonly SearchDoc[]): PreparedTerm[][] {
+  let out = prepared.get(docs);
+  if (!out) {
+    out = docs.map((d) => d.terms.map((t) => {
+      const nonLatin = NON_LATIN.test(t.value);
+      const norm = nonLatin ? '' : normalize(t.value);
+      return { raw: t.value, nonLatin, norm, words: norm.split(' ') };
+    }));
+    prepared.set(docs, out);
+  }
+  return out;
 }
 
 export function search(docs: SearchDoc[], rawQuery: string, progress: ReaderProgress, limit = 30): SearchHit[] {
   const query = normalize(rawQuery);
   if (!query) return [];
+  const raw = rawQuery.trim();
+  const terms = prepare(docs);
   const hits: SearchHit[] = [];
-  for (const doc of docs) {
+  for (let d = 0; d < docs.length; d++) {
+    const doc = docs[d]!;
     if (!isFactRevealed(doc, progress)) continue;
     let best = 0;
     let matched = doc.title;
-    for (const t of doc.terms) {
+    const prep = terms[d]!;
+    for (let i = 0; i < doc.terms.length; i++) {
+      const t = doc.terms[i]!;
       if (!isFactRevealed(t, progress)) continue;
+      const p = prep[i]!;
       // Non-Latin names (kanji/kana) are matched as-is.
-      const s = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(t.value)
-        ? (t.value.includes(rawQuery.trim()) ? 95 : 0)
-        : scoreTerm(query, normalize(t.value));
+      const s = p.nonLatin ? (p.raw.includes(raw) ? 95 : 0) : scoreWords(query, p.norm, p.words);
       if (s > best) { best = s; matched = t.value; }
     }
     if (best > 0) hits.push({ doc, score: best, matched });
   }
-  return hits.sort((a, b) => b.score - a.score || a.doc.title.localeCompare(b.doc.title)).slice(0, limit);
+  return hits.sort((a, b) => b.score - a.score || compareText(a.doc.title, b.doc.title)).slice(0, limit);
 }
 
 export const kindLabels: Record<EntityKind, string> = {

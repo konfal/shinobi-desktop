@@ -3,9 +3,23 @@ import { useMemo } from 'react';
 import { content, useContentVersion } from '@/database/contentStore';
 import { useUser } from '@/store/user';
 
+import type { ContentSnapshot, ReaderProgress } from '@/database/types';
+
 import { availableTitles, unlocked, type AchievementState } from './achievements';
-import { pointsFor, questionPool } from './challenges';
+import { pointsFor, questionPool, type Question } from './challenges';
 import { rankFor } from './ranks';
+
+/**
+ * The question pool for a snapshot and spoiler setting, kept between screens:
+ * the Academy tab, the identity screen and every quiz read the same pool, and
+ * building it walks the whole archive.
+ */
+let cached: { snapshot: ContentSnapshot; progress: string; pool: Question[] } | undefined;
+function sharedPool(snapshot: ContentSnapshot, progress: ReaderProgress): Question[] {
+  const key = JSON.stringify(progress);
+  if (cached?.snapshot !== snapshot || cached.progress !== key) cached = { snapshot, progress: key, pool: questionPool(snapshot, progress) };
+  return cached.pool;
+}
 
 /** Everything the Academy shows, derived from the user store and the active content. */
 export function useAcademy() {
@@ -20,7 +34,7 @@ export function useAcademy() {
   const identity = useUser((s) => s.identity);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt when the snapshot version changes
-  const pool = useMemo(() => questionPool(content().snapshot, progress), [progress, version]);
+  const pool = useMemo(() => sharedPool(content().snapshot, progress), [progress, version]);
   const points = pointsFor(discovered.length, mastered.length);
   const rank = rankFor(points);
   const state: AchievementState = useMemo(() => ({

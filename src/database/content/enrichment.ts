@@ -15,6 +15,37 @@ import { batch15 } from './enrichment.batch15.ts';
 import { batch16 } from './enrichment.batch16.ts';
 import { batch17 } from './enrichment.batch17.ts';
 import { batch18 } from './enrichment.batch18.ts';
+import { batch19 } from './enrichment.batch19.ts';
+import { batch20 } from './enrichment.batch20.ts';
+import { batch21 } from './enrichment.batch21.ts';
+import { batch22 } from './enrichment.batch22.ts';
+import { batch23 } from './enrichment.batch23.ts';
+import { batch24 } from './enrichment.batch24.ts';
+import { batch25 } from './enrichment.batch25.ts';
+import { batch26 } from './enrichment.batch26.ts';
+import { batch27 } from './enrichment.batch27.ts';
+import { batch28 } from './enrichment.batch28.ts';
+import { batch29 } from './enrichment.batch29.ts';
+import { batch30 } from './enrichment.batch30.ts';
+import { batch31 } from './enrichment.batch31.ts';
+import { batch32 } from './enrichment.batch32.ts';
+import { batch33 } from './enrichment.batch33.ts';
+import { batch34 } from './enrichment.batch34.ts';
+import { batch35 } from './enrichment.batch35.ts';
+import { batch36 } from './enrichment.batch36.ts';
+import { batch37 } from './enrichment.batch37.ts';
+import { batch38 } from './enrichment.batch38.ts';
+import { batch39 } from './enrichment.batch39.ts';
+import { batch40 } from './enrichment.batch40.ts';
+import { batch41 } from './enrichment.batch41.ts';
+import { batch42 } from './enrichment.batch42.ts';
+import { batch43 } from './enrichment.batch43.ts';
+import { batch44 } from './enrichment.batch44.ts';
+import { batch45 } from './enrichment.batch45.ts';
+import { batch46 } from './enrichment.batch46.ts';
+import { batch47 } from './enrichment.batch47.ts';
+import { batch48 } from './enrichment.batch48.ts';
+import { batch49 } from './enrichment.batch49.ts';
 import { batch11 } from './enrichment.batch11.ts';
 import { batch12 } from './enrichment.batch12.ts';
 import { atlasBatch } from './enrichment.atlas.ts';
@@ -240,7 +271,7 @@ const characters: Enrichment['characters'] = {
  * character that also has an entry here. Where both set the same field, the
  * entry in this file wins.
  */
-const batches = [batch1, batch2, batch3, batch4, batch5, batch6, batch7, batch8, batch9, batch10, batch13, batch14];
+const batches = [batch1, batch2, batch3, batch4, batch5, batch6, batch7, batch8, batch9, batch10, batch13, batch14, batch19, batch20, batch21, batch22, batch23, batch24, batch25, batch26, batch27, batch28, batch29, batch30, batch31, batch32, batch33, batch34, batch35, batch36, batch37, batch38, batch39, batch40, batch41, batch42, batch43, batch44, batch45, batch46, batch47, batch48, batch49];
 const merged: Enrichment['characters'] = {};
 for (const source of [...batches.map((b) => b.characters), characters]) {
   for (const [id, entry] of Object.entries(source)) merged[id] = { ...merged[id], ...entry };

@@ -28,6 +28,7 @@ import {
 import type { SqlDriver, SqlValue } from './driver.ts';
 import { migrate, SYNC_TABLES, type SyncTable } from './schema.ts';
 import { MAX_AUTO_VERSIONS, shouldCheckpoint } from './versions.ts';
+import { compareText } from '../../../utils/compare.ts';
 
 type Row = Record<string, SqlValue>;
 
@@ -996,7 +997,7 @@ export class JournalStore {
     const docs = this.listDocuments().slice(0, limit).map((item) => ({ type: 'document' as const, item }));
     const invs = this.listInvestigations().slice(0, limit).map((item) => ({ type: 'investigation' as const, item }));
     const cols = this.db.all<Row>(`SELECT * FROM j_collections WHERE deleted_at IS NULL ORDER BY updated_at DESC LIMIT ?`, [limit]).map(toCollection).map((item) => ({ type: 'collection' as const, item }));
-    return [...docs, ...invs, ...cols].sort((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt)).slice(0, limit);
+    return [...docs, ...invs, ...cols].sort((a, b) => compareText(b.item.updatedAt, a.item.updatedAt)).slice(0, limit);
   }
 
   allTags(): { tag: string; count: number }[] {
@@ -1006,7 +1007,7 @@ export class JournalStore {
         for (const t of json<string[]>(r.tags, [])) counts.set(t, (counts.get(t) ?? 0) + 1);
       }
     }
-    return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+    return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || compareText(a.tag, b.tag));
   }
 
   /* ------------------------------ search ------------------------------ */
