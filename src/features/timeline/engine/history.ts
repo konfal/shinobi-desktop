@@ -99,10 +99,10 @@ export function shell<T extends AnyEntityLike>(e: T): T {
   if ('debut' in e) {
     out = { ...e, aliases: [], clan: undefined, village: undefined, affiliations: [], occupations: [], natures: [], intro: [], sections: [], techniques: [], relationships: [], events: [], facts: undefined, milestones: undefined, ranks: undefined, cites: undefined };
   } else if ('classification' in e) {
-    out = { ...e, description: [], rank: undefined, cites: undefined };
+    out = { ...e, description: [], rank: undefined, cites: undefined, aliases: undefined, facts: undefined, sections: undefined, related: undefined };
   } else {
     out = {
-      ...e, overview: [], facts: [], related: [], cites: undefined,
+      ...e, overview: [], facts: [], related: [], cites: undefined, aliases: undefined, sections: undefined,
       history: e.history ? { category: e.history.category, scale: e.history.scale, canon: e.history.canon } : undefined,
     };
   }

@@ -237,12 +237,24 @@ export const characterSchema = z.object({
   ranks: z.array(gated(rankRecord)).optional(),
 });
 
+/** A label/value fact (e.g. "Hand seals: none"), gated and cited like any other fact. */
+const factRow = gated(z.object({ label: z.string().min(1), value: z.string().min(1) }));
+
 export const jutsuSchema = z.object({
   ...entityBase,
+  /** Other names the technique is known by (romanised Japanese, translations, nicknames). Also search terms. */
+  aliases: z.array(gated(z.string().min(1))).optional(),
   classification: z.array(jutsuClass),
   rank: gated(z.string()).optional(),
   natures: z.array(natureKey),
+  /** How the technique works: the spoiler-light lead. Longer write-ups go in `sections`. */
   description: z.array(gated(z.string().min(1))),
+  /** Key facts: hand seals, range, creator, first use, canon notes… only what the story establishes. */
+  facts: z.array(factRow).optional(),
+  /** In-depth write-up under headings (history, variations, strengths and limits…), each paragraph gated. */
+  sections: z.array(profileSection).optional(),
+  /** Related techniques, clans or places. How each differs is explained in `sections`, never implied. */
+  related: z.array(gated(entityRef)).optional(),
   simulation: z.enum(['rasengan', 'chidori']).optional(),
   /**
    * How the technique could be visualised or simulated (lab/3D planning).
@@ -361,9 +373,14 @@ export const periodSchema = z.object({
 export const archiveSchema = z.object({
   ...entityBase,
   kind: z.enum(['clan', 'village', 'organization', 'location', 'event', 'era']),
+  /** Spoiler-light lead: what this is and why it matters. */
   overview: z.array(gated(z.string().min(1))),
-  facts: z.array(gated(z.object({ label: z.string().min(1), value: z.string().min(1) }))),
+  facts: z.array(factRow),
   related: z.array(gated(entityRef)),
+  /** Other names (e.g. "Hidden Leaf Village"). Also search terms. */
+  aliases: z.array(gated(z.string().min(1))).optional(),
+  /** In-depth write-up under headings (history, culture, abilities…), each paragraph gated. */
+  sections: z.array(profileSection).optional(),
   era: z.string().optional(),
   /**
    * Events only: placement on the timeline. `order` only breaks ties — the

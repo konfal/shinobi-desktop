@@ -47,6 +47,10 @@ export interface JutsuEnrichment {
   classification?: Jutsu['classification'];
   rank?: Jutsu['rank'];
   simulationProfile?: Jutsu['simulationProfile'];
+  aliases?: NonNullable<Jutsu['aliases']>;
+  facts?: NonNullable<Jutsu['facts']>;
+  sections?: NonNullable<Jutsu['sections']>;
+  related?: NonNullable<Jutsu['related']>;
 }
 
 export interface ArchiveEnrichment {
@@ -57,6 +61,8 @@ export interface ArchiveEnrichment {
   related?: ArchiveEntry['related'];
   era?: string;
   chronology?: ArchiveEntry['chronology'];
+  aliases?: NonNullable<ArchiveEntry['aliases']>;
+  sections?: NonNullable<ArchiveEntry['sections']>;
 }
 
 export interface Enrichment {
@@ -98,6 +104,24 @@ function upgrade<T extends { origin?: string }>(base: T[], extra: T[] | undefine
 function withSource<T extends { provenance: Character['provenance'] }>(x: T): T {
   if (x.provenance.sources.some((s) => s.work === ENRICHMENT_SOURCE.work)) return x;
   return { ...x, provenance: { ...x.provenance, sources: [...x.provenance.sources, ENRICHMENT_SOURCE], status: x.provenance.status === 'normalized' || x.provenance.status === 'imported' ? 'needs-review' : x.provenance.status } };
+}
+
+type Lists = Pick<Jutsu, 'aliases' | 'facts' | 'sections' | 'related'>;
+/**
+ * The optional knowledge-base lists (aliases, key facts, in-depth sections, related records). Curated sections win
+ * whole; aliases, facts and related records merge by key like the character lists. Absent stays absent.
+ */
+function optionalLists(base: Lists, e: Lists): Lists {
+  const out: Lists = {};
+  const aliases = upgrade(base.aliases ?? [], e.aliases, (a) => a.value.toLowerCase());
+  const facts = upgrade(base.facts ?? [], e.facts, (f) => f.value.label.toLowerCase());
+  const related = upgrade(base.related ?? [], e.related, (r) => `${r.value.kind}:${r.value.id}`);
+  const sections = base.sections?.length ? base.sections : e.sections;
+  if (aliases.length) out.aliases = aliases;
+  if (facts.length) out.facts = facts;
+  if (related.length) out.related = related;
+  if (sections?.length) out.sections = sections;
+  return out;
 }
 
 export function applyEnrichment(
@@ -147,6 +171,7 @@ export function applyEnrichment(
       classification: j.classification.length ? j.classification : je.classification ?? j.classification,
       rank: j.rank ?? je.rank,
       simulationProfile: j.simulationProfile ?? je.simulationProfile,
+      ...optionalLists(j, je),
     });
   });
 
@@ -162,6 +187,7 @@ export function applyEnrichment(
       related: upgrade(a.related, ae.related, (r) => `${r.value.kind}:${r.value.id}`),
       era: a.era ?? ae.era,
       chronology: a.chronology ?? ae.chronology,
+      ...optionalLists(a, ae),
     });
   });
 

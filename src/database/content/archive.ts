@@ -105,6 +105,18 @@ export const archive: ArchiveEntry[] = [
     facts: [{ value: { label: 'Reports to', value: 'Hokage' } }],
     related: [{ value: { kind: 'village', id: 'konoha' } }],
   },
+  {
+    // Sequel era (Boruto): gated whole at the final chapter, so it only shows with spoiler protection off.
+    id: 'kara', kind: 'organization', name: 'Kara', nameJp: '殻',
+    tagline: 'The secret organisation behind the sequel era\'s threats.',
+    element: 'neutral', provenance: { sources: [{ work: 'Boruto: Naruto Next Generations' }], status: 'needs-review' },
+    gate: { manga: 700 }, gateStatus: 'cited',
+    cites: [{ canon: 'boruto', work: 'Boruto: Naruto Next Generations', verification: 'cross-checked', confidence: 'medium', sourceTitle: 'Naruto Fandom wiki', note: 'Kara.' }],
+    overview: [{ value: 'A secret organisation of the sequel era, introduced in Boruto: Naruto Next Generations. Kara works in the shadows toward goals tied to the Ōtsutsuki clan and becomes the next generation\'s central threat.' }],
+    facts: [{ value: { label: 'Continuity', value: 'Boruto: Naruto Next Generations (sequel)' } }],
+    // Links (the Ōtsutsuki, Akatsuki) come from the knowledge layer: curated records may only point at curated ones.
+    related: [],
+  },
 
   /* Locations ----------------------------------------------------------- */
   {

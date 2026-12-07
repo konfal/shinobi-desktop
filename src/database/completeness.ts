@@ -37,22 +37,30 @@ export function characterCompleteness(c: Character, incomingRelationships = 0): 
   ], ['biography']);
 }
 
+/** A reveal point backed by an editor check, a structured source, or a cited chapter (not a rule-inferred guess). */
+const evidenced = (s?: string) => s === 'verified' || s === 'sourced' || s === 'cited';
+
 export function jutsuCompleteness(j: Jutsu, users: number): Completeness {
   return grade([
     ['description', j.description.length > 0],
     ['classification', j.classification.length > 0],
     ['known users', users > 0],
-    ['verified spoiler gate', j.gateStatus === 'verified' || j.gateStatus === 'sourced'],
-  ], ['description']);
+    ['key facts', (j.facts?.length ?? 0) > 0],
+    ['in-depth write-up', (j.sections?.length ?? 0) > 0],
+    ['evidenced spoiler gate', evidenced(j.gateStatus)],
+  ], ['description', 'in-depth write-up']);
 }
 
 export function archiveCompleteness(a: ArchiveEntry, members: number): Completeness {
   const checks: [string, boolean][] = [
     ['overview', a.overview.length > 0],
     ['facts', a.facts.length > 0],
-    ['verified spoiler gate', a.gateStatus === 'verified' || a.gateStatus === 'sourced'],
+    ['evidenced spoiler gate', evidenced(a.gateStatus)],
   ];
   if (a.kind === 'clan' || a.kind === 'village' || a.kind === 'organization') checks.push(['members', members > 0]);
   if (a.kind === 'event') checks.push(['chronology', !!a.chronology]);
-  return grade(checks, ['overview']);
+  // Events and eras carry their depth in the Living Timeline dossier (history); the rest in sections.
+  const deep = a.kind === 'event' || a.kind === 'era' ? 'historical dossier' : 'in-depth write-up';
+  checks.push([deep, a.kind === 'event' || a.kind === 'era' ? !!a.history : (a.sections?.length ?? 0) > 0]);
+  return grade(checks, ['overview', deep]);
 }

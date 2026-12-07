@@ -90,8 +90,17 @@ export function characterView(c: Character, progress: ReaderProgress): Character
   };
 }
 
+/** In-depth sections with only the paragraphs the reader has reached; empty sections dropped. */
+const sectionsView = (xs: Jutsu['sections'], progress: ReaderProgress): Section[] =>
+  (xs ?? []).map((s) => ({ key: s.key, title: s.title, kanji: s.kanji, paragraphs: reveal(s.paragraphs, progress) })).filter((s) => s.paragraphs.length);
+const sectionsHidden = (xs: Jutsu['sections'], progress: ReaderProgress) => (xs ?? []).reduce((n, s) => n + hiddenCount(s.paragraphs, progress), 0);
+
 export interface JutsuView {
+  aliases: string[];
   description: string[];
+  facts: Fact[];
+  sections: Section[];
+  related: AnyEntity[];
   classes: string[];
   rank?: string;
   natures: NatureKey[];
@@ -101,17 +110,23 @@ export interface JutsuView {
 
 export function jutsuView(j: Jutsu, progress: ReaderProgress): JutsuView {
   return {
+    aliases: reveal(j.aliases ?? [], progress),
     description: reveal(j.description, progress),
+    facts: reveal(j.facts ?? [], progress).map((f) => ({ label: f.label, value: f.value })),
+    sections: sectionsView(j.sections, progress),
+    related: reveal(j.related ?? [], progress).map((r) => getVisibleEntity(r, progress)).filter(visible),
     classes: j.classification.map((c) => JUTSU_CLASS[c]),
     rank: j.rank ? reveal([j.rank], progress)[0] : undefined,
     natures: j.natures,
     users: usersOf(j.id, progress),
-    hidden: hiddenCount(j.description, progress),
+    hidden: hiddenCount(j.description, progress) + hiddenCount(j.facts ?? [], progress) + sectionsHidden(j.sections, progress) + hiddenCount(j.related ?? [], progress),
   };
 }
 
 export interface ArchiveView {
+  aliases: string[];
   overview: string[];
+  sections: Section[];
   facts: Fact[];
   related: AnyEntity[];
   people: LinkedRole[];
@@ -124,11 +139,13 @@ export function archiveView(a: ArchiveEntry, progress: ReaderProgress): ArchiveV
     ? participantsOf(a.id, progress).map((character) => ({ entity: character, role: 'Participant' }))
     : ['clan', 'village', 'organization'].includes(a.kind) ? membersOf(a.id, progress).map((m) => ({ entity: m.character, role: m.role })) : [];
   return {
+    aliases: reveal(a.aliases ?? [], progress),
     overview: reveal(a.overview, progress),
+    sections: sectionsView(a.sections, progress),
     facts: reveal(a.facts, progress).map((f) => ({ label: f.label, value: f.value })),
     related: reveal(a.related, progress).map((r) => getVisibleEntity(r, progress)).filter(visible),
     people,
     peopleLabel: a.kind === 'event' ? 'Participants' : 'Members',
-    hidden: hiddenCount(a.overview, progress) + hiddenCount(a.related, progress),
+    hidden: hiddenCount(a.overview, progress) + hiddenCount(a.related, progress) + hiddenCount(a.facts, progress) + sectionsHidden(a.sections, progress),
   };
 }

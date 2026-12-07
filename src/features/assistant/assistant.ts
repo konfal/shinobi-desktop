@@ -69,7 +69,7 @@ function buildIndex(snapshot: ContentSnapshot, p: ReaderProgress): Index {
     names.push({ phrase: norm(e.name), e, weight: prominent ? 3 : 1 });
     const bare = norm(e.name.replace(/\s+(clan|village)$/i, ''));
     if (bare !== norm(e.name)) names.push({ phrase: bare, e, weight: 2 });
-    if ('aliases' in e) for (const a of revealed(e.aliases, p)) names.push({ phrase: norm(a), e, weight: prominent ? 2 : 1 });
+    if ('aliases' in e) for (const a of revealed(e.aliases ?? [], p)) names.push({ phrase: norm(a), e, weight: prominent ? 2 : 1 });
     if ('techniques' in e && prominent) {
       const given = norm(e.name.split(/\s+/)[0]);
       if (given.length > 2) firstNames.set(given, [...(firstNames.get(given) ?? []), e]);
@@ -116,8 +116,11 @@ function passagesFor(e: Entity, p: ReaderProgress, idx: Index): Passage[] {
     }
   } else if ('description' in e) {
     revealed(e.description, p).forEach((t) => add(t));
+    for (const s of e.sections ?? []) revealed(s.paragraphs, p).forEach((t) => add(t));
+    for (const f of revealed(e.facts ?? [], p)) out.push({ text: `${f.label}: ${f.value}.`, source, sourceName: e.name, label: 'canon' });
   } else {
     revealed(e.overview, p).forEach((t) => add(t));
+    for (const s of e.sections ?? []) revealed(s.paragraphs, p).forEach((t) => add(t));
     for (const f of revealed(e.facts, p)) out.push({ text: `${f.label}: ${f.value}.`, source, sourceName: e.name, label: 'canon' });
   }
   return out;

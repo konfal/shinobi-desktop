@@ -238,6 +238,7 @@ function JutsuRecord({ j }: { j: Jutsu }) {
       chips={<>
         {v.natures.map((n) => <span key={n} className="nature" style={elementStyle(NATURE[n].el)}><span className="jp-small">{NATURE[n].kanji}</span>{`${NATURE[n].label} nature`}</span>)}
         {v.rank ? <Chip>{`Rank ${v.rank}`}</Chip> : null}
+        {v.aliases.slice(0, 4).map((a) => <Chip key={a}>{a}</Chip>)}
       </>}
       notices={<Notices hidden={v.hidden} />}
       main={<>
@@ -248,9 +249,16 @@ function JutsuRecord({ j }: { j: Jutsu }) {
           </Block>
         ) : null}
         <Block kanji="解説" title="How it works"><Prose paragraphs={v.description} empty="No description of this technique is in the archive yet." /></Block>
+        {v.sections.map((s) => <Block key={s.key} kanji={s.kanji} title={s.title}><Prose paragraphs={s.paragraphs} /></Block>)}
+        {v.related.length ? (
+          <Block kanji="関連" title="Related">
+            <div className="card-grid card-grid--compact">{v.related.map((e) => <EntityCard key={keyOf(e)} entity={e} />)}</div>
+          </Block>
+        ) : null}
         <Gallery entity={{ kind: 'jutsu', id: j.id }} title="Visual references" />
       </>}
       side={<>
+        {v.facts.length ? <Block title="Key facts"><FactList facts={v.facts} /></Block> : null}
         <Block title="Known users">
           {v.users.length ? <div className="row-list">{v.users.map((u) => <EntityRow key={keyOf(u)} entity={u} />)}</div>
             : <p className="caption secondary">No user of this technique is on record at your spoiler setting.</p>}
@@ -270,9 +278,11 @@ function ArchiveRecord({ a }: { a: ArchiveEntry }) {
     <Frame
       entity={a}
       eyebrow={KIND_SINGULAR[a.kind]}
+      chips={v.aliases.length ? <>{v.aliases.slice(0, 4).map((x) => <Chip key={x}>{x}</Chip>)}</> : undefined}
       notices={<Notices hidden={v.hidden} />}
       main={<>
         <Block kanji="概要" title="Overview"><Prose paragraphs={v.overview} empty="No overview of this record is in the archive yet." /></Block>
+        {v.sections.map((s) => <Block key={s.key} kanji={s.kanji} title={s.title}><Prose paragraphs={s.paragraphs} /></Block>)}
         {v.related.length ? (
           <Block kanji="関連" title="Related records">
             <div className="card-grid card-grid--compact">{v.related.map((e) => <EntityCard key={keyOf(e)} entity={e} />)}</div>

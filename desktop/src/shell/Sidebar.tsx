@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type MouseEvent } from 'react';
 
 import { useContentStore } from '@/database/contentStore';
 import { useAccount } from '@/features/account/auth';
@@ -19,6 +19,7 @@ import { Icon } from '../ui/Icon';
 import { AccountAvatar } from '../screens/account/kit';
 
 import { ACCOUNT_NAV, ARCHIVE_NAV, EXPERIENCE_NAV, PRIMARY_NAV, SETTINGS_NAV, type NavItem } from './nav';
+import { isCurrentRoute, scrollPageToTop } from './scrollToTop';
 
 interface SidebarProps {
   mode: NavMode;
@@ -41,12 +42,20 @@ export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
   const source = useContentStore((s) => s.source);
   const rail = mode === 'rail';
   const close = () => { if (mode === 'drawer') setDrawer(false); };
+  // Choosing the page you are already on brings it back to the top (it used to do nothing).
+  const select = (n: NavItem) => (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && isCurrentRoute(n.to)) {
+      e.preventDefault();
+      scrollPageToTop();
+    }
+    close();
+  };
 
   if (mode === 'drawer' && !drawerOpen) return null;
 
   const item = (n: NavItem) => (
     <Link key={n.key} to={n.to} className="nav-item" aria-current={activeKey === n.key ? 'page' : undefined}
-      title={rail ? n.label : undefined} onClick={close}>
+      title={rail ? n.label : undefined} onClick={select(n)}>
       <span className="nav-item__glyph" aria-hidden="true">
         {n.icon ? <Icon name={n.icon} size={19} /> : <span className="nav-item__kanji">{n.kanji}</span>}
       </span>
@@ -86,7 +95,7 @@ export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
       </div>
 
       <div className="sidebar__foot">
-        <AccountEntry active={activeKey === ACCOUNT_NAV.key} rail={rail} onClick={close} />
+        <AccountEntry active={activeKey === ACCOUNT_NAV.key} rail={rail} onClick={select(ACCOUNT_NAV)} />
         <Link to={SETTINGS_NAV.to} className="nav-item nav-item--status"
           title={rail ? `Spoiler protection: ${describeProgress(progress)}` : undefined} onClick={close}>
           <span className="nav-item__glyph" aria-hidden="true"><Icon name={progress.mode === 'full' ? 'eye' : 'lock'} size={19} /></span>
@@ -95,7 +104,7 @@ export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
             <span className="nav-item__sub">{describeProgress(progress)}</span>
           </span>
         </Link>
-        <SettingsEntry active={activeKey === SETTINGS_NAV.key} rail={rail} onClick={close} />
+        <SettingsEntry active={activeKey === SETTINGS_NAV.key} rail={rail} onClick={select(SETTINGS_NAV)} />
         {mode !== 'drawer' ? (
           <div className="sidebar__meta">
             {!rail ? <span className="caption muted">{source === 'bundled' ? 'Bundled archive' : source === 'cache' ? 'Archive · saved update' : 'Archive · latest update'}</span> : null}
@@ -125,7 +134,7 @@ export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
  * signed in and the state of sync in a few words; a guest sees "Sign in
  * (optional)". Never a badge or a prompt: an account is only ever opened on purpose.
  */
-function AccountEntry({ active, rail, onClick }: { active: boolean; rail: boolean; onClick: () => void }) {
+function AccountEntry({ active, rail, onClick }: { active: boolean; rail: boolean; onClick: (e: MouseEvent<HTMLAnchorElement>) => void }) {
   const phase = useAccount((s) => s.phase);
   const session = useAccount((s) => s.session);
   const verified = useAccount((s) => s.isActive());
@@ -151,7 +160,7 @@ function AccountEntry({ active, rail, onClick }: { active: boolean; rail: boolea
 }
 
 /** The way to Settings (spoiler protection, app updates, this computer). Names a waiting update, so it is findable from anywhere. */
-function SettingsEntry({ active, rail, onClick }: { active: boolean; rail: boolean; onClick: () => void }) {
+function SettingsEntry({ active, rail, onClick }: { active: boolean; rail: boolean; onClick: (e: MouseEvent<HTMLAnchorElement>) => void }) {
   const caption = settingsCaption(useUpdates());
   return (
     <Link to={SETTINGS_NAV.to} className={`nav-item nav-item--status${caption.attention ? ' nav-item--attention' : ''}`} aria-current={active ? 'page' : undefined}

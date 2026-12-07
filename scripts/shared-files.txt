@@ -254,3 +254,15 @@ src/database/content/enrichment.batch46.ts
 src/database/content/enrichment.batch47.ts
 src/database/content/enrichment.batch48.ts
 src/database/content/enrichment.batch49.ts
+src/database/content/knowledge/clans.ts
+src/database/content/knowledge/index.ts
+src/database/content/knowledge/jutsu-clan.ts
+src/database/content/knowledge/jutsu-core.ts
+src/database/content/knowledge/jutsu-eyes.ts
+src/database/content/knowledge/jutsu-misc.ts
+src/database/content/knowledge/jutsu-nature.ts
+src/database/content/knowledge/kit.ts
+src/database/content/knowledge/locations.ts
+src/database/content/knowledge/organizations.ts
+src/database/content/knowledge/teams.ts
+src/database/content/knowledge/villages.ts

@@ -222,7 +222,7 @@ export function searchDocs(): SearchDoc[] {
   for (const j of s.jutsu) {
     out.push({
       ref: { kind: 'jutsu', id: j.id }, title: j.name, subtitle: j.tagline, gate: j.gate, gateStatus: j.gateStatus,
-      terms: [{ value: j.name }, ...(j.nameJp ? [{ value: j.nameJp }] : [])],
+      terms: [{ value: j.name }, ...(j.nameJp ? [{ value: j.nameJp }] : []), ...(j.aliases ?? [])],
     });
   }
   const eras = new Map(s.archive.filter((a) => a.kind === 'era').map((a) => [a.id, a.name]));
@@ -232,7 +232,7 @@ export function searchDocs(): SearchDoc[] {
   ]);
   const later = (a?: SpoilerGate, b?: SpoilerGate) => (!a ? b : !b ? a : a.manga >= b.manga ? a : b);
   for (const a of s.archive) {
-    const terms: SearchDoc['terms'] = [{ value: a.name }, ...(a.nameJp ? [{ value: a.nameJp }] : [])];
+    const terms: SearchDoc['terms'] = [{ value: a.name }, ...(a.nameJp ? [{ value: a.nameJp }] : []), ...(a.aliases ?? [])];
     // Historical events are also found through the people and groups involved,
     // and the hit says how ("Madara Uchiha — Leader"). Each term carries the
     // stricter of the fact's gate and the person's own, so a name never leaks.

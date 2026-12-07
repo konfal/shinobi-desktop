@@ -49,6 +49,7 @@ import { batch49 } from './enrichment.batch49.ts';
 import { batch11 } from './enrichment.batch11.ts';
 import { batch12 } from './enrichment.batch12.ts';
 import { atlasBatch } from './enrichment.atlas.ts';
+import { knowledge } from './knowledge/index.ts';
 import { at, bond, editor, now, reveal, title, wiki } from './enrichmentKit.ts';
 
 /**
@@ -281,7 +282,7 @@ for (const [id, entry] of Object.entries(batch18.characters)) {
   merged[id] = { ...merged[id], milestones: [...(merged[id]?.milestones ?? []), ...(entry.milestones ?? [])] };
 }
 
-export const enrichment: Enrichment = {
+const editorialEnrichment: Enrichment = {
   characters: merged,
 
   jutsu: {
@@ -434,4 +435,21 @@ export const enrichment: Enrichment = {
       overview: [now('The home village of the Uzumaki clan, whose members were famed for their sealing techniques and unusually strong life force.')],
     },
   },
+};
+
+/**
+ * The knowledge-base pass (./knowledge, docs/KNOWLEDGE_BASE.md) layered over the entries above, field by field:
+ * where both set a field, the knowledge base's researched version wins. Curated records are still protected by
+ * applyEnrichment (../enrich.ts), which never overwrites hand-written text.
+ */
+const layer = <T extends object>(base: Record<string, T>, top: Record<string, T>): Record<string, T> => {
+  const out = { ...base };
+  for (const [id, entry] of Object.entries(top)) out[id] = { ...out[id], ...entry };
+  return out;
+};
+
+export const enrichment: Enrichment = {
+  characters: editorialEnrichment.characters,
+  jutsu: layer(editorialEnrichment.jutsu, knowledge.jutsu),
+  archive: layer(editorialEnrichment.archive, knowledge.archive),
 };

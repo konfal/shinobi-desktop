@@ -185,6 +185,10 @@ export function checkSnapshot(input: unknown): { snapshot?: ContentSnapshot; iss
     checkFact(`${w}.gate`, j);
     checkGate(`${w}.gate`, j.gate, undefined);
     gatedList(`${w}.description`, j.description, j.gate);
+    gatedList(`${w}.aliases`, j.aliases ?? [], j.gate);
+    gatedList(`${w}.facts`, j.facts ?? [], j.gate);
+    gatedList(`${w}.related`, j.related ?? [], j.gate, (r, ww) => { resolve(ww, r); if (r.kind === 'jutsu' && r.id === j.id) err(ww, 'a technique cannot be related to itself'); });
+    (j.sections ?? []).forEach((sec) => gatedList(`${w}.sections.${sec.key}`, sec.paragraphs, j.gate));
     if (j.simulation && !SIMULATIONS.has(j.simulation)) err(`${w}.simulation`, 'unknown simulation preset');
     const users = s.characters.filter((c) => c.techniques.some((t) => t.value === j.id));
     if (!users.length) warn(w, 'no character lists this technique');
@@ -198,6 +202,8 @@ export function checkSnapshot(input: unknown): { snapshot?: ContentSnapshot; iss
     gatedList(`${w}.overview`, a.overview, a.gate);
     gatedList(`${w}.facts`, a.facts, a.gate);
     gatedList(`${w}.related`, a.related, a.gate, (r, ww) => resolve(ww, r));
+    gatedList(`${w}.aliases`, a.aliases ?? [], a.gate);
+    (a.sections ?? []).forEach((sec) => gatedList(`${w}.sections.${sec.key}`, sec.paragraphs, a.gate));
     if (a.kind === 'event' && (!a.chronology || !a.era)) err(w, 'events need an era and chronology');
     if (a.kind === 'era' && !a.period) err(w, 'eras need a period');
     if (a.kind !== 'event' && a.chronology) warn(w, 'chronology is only used for events');
