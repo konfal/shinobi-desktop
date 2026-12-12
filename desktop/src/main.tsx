@@ -14,6 +14,7 @@ import './design/intel.css';
 import './design/journal.css';
 import './design/updates.css';
 import './design/account.css';
+import './design/battles.css';
 import './design/boruto.css';
 import { applyBorutoTheme } from './boruto/theme';
 import { applyTheme } from './design/theme';

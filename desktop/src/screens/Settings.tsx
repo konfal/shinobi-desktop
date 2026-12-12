@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react';
 import { useContentStore } from '@/database/contentStore';
 import { arcFor, PARTS, titleFor, TOTAL_CHAPTERS } from '@/database/manga/catalog';
 import { getVisibleEntity, type AnyEntity } from '@/database/repository';
-import type { AnimeSeries, ReaderProgress } from '@/database/types';
+import type { AnimeSeries } from '@/database/types';
 import { describeProgress } from '@/features/spoilers/spoilers';
 import { updateActions, useUpdates } from '@/features/updates/store';
 import { remoteConfigured } from '@/services/content/sync';
 import { useUser } from '@/store/user';
+import { narutoProtected } from '@/universe/access';
 
 import { keyOf } from '../lib/entities';
 import { statusLine } from '../lib/updateView';
@@ -44,16 +45,11 @@ export function SettingsScreen() {
 
 function SpoilerEditor() {
   const progress = useUser((s) => s.progress);
+  const position = useUser((s) => s.position);
   const setProgress = useUser((s) => s.setProgress);
-  const lastManga = progress.mode === 'manga' ? progress.chapter : 1;
-  const lastAnime = progress.mode === 'anime' ? progress : { series: 'naruto' as AnimeSeries, episode: 1 };
-
-  const choose = (mode: ReaderProgress['mode']) => {
-    if (mode === progress.mode) return;
-    if (mode === 'manga') setProgress({ mode: 'manga', chapter: lastManga });
-    else if (mode === 'anime') setProgress({ mode: 'anime', series: lastAnime.series, episode: lastAnime.episode });
-    else setProgress({ mode: 'full' });
-  };
+  // The shared store action (phone: NarutoSpoilerControls): turning protection off keeps the reader's place.
+  const choose = useUser((s) => s.chooseSpoilerMode);
+  const on = narutoProtected(progress);
 
   return (
     <section className="settings-card" aria-labelledby="sp-title">
@@ -69,11 +65,22 @@ function SpoilerEditor() {
       {progress.mode === 'manga' ? <MangaPicker chapter={progress.chapter} onCommit={(chapter) => setProgress({ mode: 'manga', chapter })} /> : null}
       {progress.mode === 'anime' ? <AnimePicker series={progress.series} episode={progress.episode} onCommit={(series, episode) => setProgress({ mode: 'anime', series, episode })} /> : null}
       {progress.mode === 'full' ? (
-        <p className="notice notice--warn"><Icon name="eye" size={15} />Everything is visible — including the ending, and facts whose reveal point is not yet verified.</p>
+        <>
+          <p className="notice notice--warn"><Icon name="eye" size={15} />Everything is visible — including the ending, and facts whose reveal point is not yet verified.</p>
+          <p className="caption muted">Your place is kept ({describeProgress(position)}): turning protection back on returns you there. Nothing is marked as read.</p>
+        </>
       ) : null}
       {progress.mode === 'anime' ? (
         <p className="caption muted">Anime readers only see facts whose anime placement is known; anything not yet placed stays hidden, as on mobile.</p>
       ) : null}
+      <div className="settings-boruto" role="note">
+        <span className="label">Boruto universe</span>
+        <p className="caption">
+          {on
+            ? 'Boruto continues after the end of Naruto and reveals how it ends, so it opens only with Naruto protection off. While protection is on, Boruto stays closed; your Boruto progress and the place you left it are kept.'
+            : 'Naruto protection is off, so Boruto can open. Boruto keeps its own spoiler settings for its anime, manga and Two Blue Vortex.'}
+        </p>
+      </div>
     </section>
   );
 }

@@ -329,3 +329,13 @@ src/features/spoilers/protection.ts
 src/universe/access.ts
 src/universe/artSlots.ts
 src/universe/store.ts
+
+# Battle Intelligence on the desktop (added for 0.2.13)
+src/database/battles/catalog.ts
+src/database/battles/content/battles.generated.ts
+src/database/battles/gates.ts
+src/database/battles/schema.ts
+src/database/battles/validate.ts
+src/features/battles/model.ts
+src/features/battles/store.ts
+src/features/battles/useBattles.ts

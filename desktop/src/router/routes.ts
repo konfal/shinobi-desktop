@@ -22,6 +22,10 @@ const ENTITY_KINDS: readonly EntityKind[] = ['character', 'jutsu', 'clan', 'vill
 /** Manga Archive browse filter carried in the URL (same params as mobile /manga/browse). */
 export interface MangaBrowseParams { part?: 'part-1' | 'part-2'; arc?: string; text?: string; character?: string; location?: string }
 
+/** Battle Intelligence catalogue filters carried in the URL (same params as mobile /battles/catalogue). */
+export interface BattleCatalogueParams { q?: string; series?: string; arc?: string; type?: string; character?: string; ability?: string }
+export const BATTLE_CATALOGUE_KEYS = ['q', 'series', 'arc', 'type', 'character', 'ability'] as const;
+
 export type Route =
   | { name: 'home' }
   | { name: 'manga' }
@@ -71,6 +75,11 @@ export type Route =
   | { name: 'chronicle-character'; id: string }
   | { name: 'chronicle-event'; id: string; as?: string }
   | { name: 'appearances' }
+  /** Battle Intelligence (mobile /battles, /battles/catalogue, /battles/browse, /battles/[id]). */
+  | { name: 'battles' }
+  | { name: 'battles-catalogue'; params: BattleCatalogueParams }
+  | { name: 'battles-browse'; by?: string }
+  | { name: 'battle'; id: string; section?: string }
   | { name: 'network'; id: string }
   | { name: 'world'; focus?: string; bench?: boolean }
   | { name: 'diagnostics' }
@@ -136,6 +145,16 @@ export function parseRoute(hash: string): Route {
   if (a === 'appearances' && (!b || (b === 'select' && !c))) return { name: 'appearances' };
   if (a === 'arena' && !b) return { name: 'appearances' };
   if (a === 'battle' && (!b || (b === 'select' && !c))) return { name: 'appearances' };
+  if (a === 'battles') {
+    if (!b) return { name: 'battles' };
+    if (b === 'catalogue' && !c) {
+      const p: BattleCatalogueParams = {};
+      for (const k of BATTLE_CATALOGUE_KEYS) { const v = params.get(k); if (v) p[k] = v; }
+      return { name: 'battles-catalogue', params: p };
+    }
+    if (b === 'browse' && !c) { const by = params.get('by'); return by ? { name: 'battles-browse', by } : { name: 'battles-browse' }; }
+    if (!c) { const section = params.get('section'); return section ? { name: 'battle', id: b, section } : { name: 'battle', id: b }; }
+  }
   if (a === 'network' && b && !c) return { name: 'network', id: b };
   if (a === 'diagnostics' && !b) return { name: 'diagnostics' };
   if (a === 'world' && !b) {
@@ -314,6 +333,15 @@ export function formatRoute(route: Route): string {
     case 'intel-evidence': return `#/intel/${encodeURIComponent(route.caseId)}/evidence/${encodeURIComponent(route.id)}`;
     case 'intel-interview': return `#/intel/${encodeURIComponent(route.caseId)}/interview/${encodeURIComponent(route.person)}`;
     case 'appearances': return '#/appearances';
+    case 'battles': return '#/battles';
+    case 'battles-catalogue': {
+      const q = new URLSearchParams();
+      for (const k of BATTLE_CATALOGUE_KEYS) { const v = route.params[k]; if (v) q.set(k, v); }
+      const qs = q.toString();
+      return qs ? `#/battles/catalogue?${qs}` : '#/battles/catalogue';
+    }
+    case 'battles-browse': return route.by ? `#/battles/browse?by=${encodeURIComponent(route.by)}` : '#/battles/browse';
+    case 'battle': return `#/battles/${encodeURIComponent(route.id)}${route.section ? `?section=${encodeURIComponent(route.section)}` : ''}`;
     case 'network': return `#/network/${encodeURIComponent(route.id)}`;
     case 'diagnostics': return '#/diagnostics';
     case 'world': {
@@ -397,6 +425,7 @@ export function registryPathFor(route: Route): string | undefined {
     case 'timeline': case 'timeline-era': case 'timeline-event': case 'timeline-explore': case 'timeline-connections':
     case 'timeline-learn': case 'timeline-lesson':
     case 'network': case 'world': case 'diagnostics':
+    case 'battles': case 'battles-catalogue': case 'battles-browse': case 'battle':
     case 'chronicle': case 'chronicle-journeys': case 'chronicle-compare': case 'chronicle-character': case 'chronicle-event':
       // These desktop paths are the mobile paths.
       return formatRoute(route).slice(1).split('?')[0];

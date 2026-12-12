@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { ROW_LAYOUT } from '@/boruto/ui/artPresentation';
 import { content, useContentVersion } from '@/database/contentStore';
-import { listArchive, listCharacters, listJutsu, sortForBrowsing, type AnyEntity } from '@/database/repository';
+import { listArchive, listCharacters, listJutsu, refOf, sortForBrowsing, type AnyEntity } from '@/database/repository';
 import type { ArchiveEntry } from '@/database/types';
 import { normalize } from '@/features/search/search';
 import { useUser } from '@/store/user';
 
 import { keyOf } from '../lib/entities';
 import { Link } from '../router/router';
-import { ARCHIVE_SECTIONS, type ArchiveSection } from '../router/routes';
+import { ARCHIVE_SECTIONS, type ArchiveSection, type Route } from '../router/routes';
 import { SECTION_META } from '../shell/meta';
 import { Button } from '../ui/Button';
 import { EditorialLabel } from '../ui/Editorial';
@@ -55,6 +56,8 @@ export function ArchivesScreen({ section }: { section: ArchiveSection }) {
         <EditorialLabel>{`Archives · ${meta.kanji}`}</EditorialLabel>
         <h1 className="title">{meta.label}</h1>
         <p className="body secondary page-head__lead">{meta.blurb}</p>
+        <ArchiveDoor to={{ name: 'battles' }} kanji="戦" tone="seal" label="Battles" title="Battle Intelligence"
+          blurb="How the fights were fought: tactics, techniques and what they changed." />
         <nav className="tabs" aria-label="Archive sections">
           {ARCHIVE_SECTIONS.map((s) => (
             <Link key={s} to={{ name: 'archives', section: s }} className="tab" aria-current={s === section ? 'page' : undefined}>
@@ -75,6 +78,11 @@ export function ArchivesScreen({ section }: { section: ArchiveSection }) {
         </div>
       </header>
 
+      {/* Events are browsed in the Living Timeline; History opens on the way there (phone: TimelineDoor). */}
+      {section === 'history' ? (
+        <ArchiveDoor to={{ name: 'timeline' }} kanji="史" label="Historical events" title="The Living Timeline"
+          blurb="Every event, era by era, in the order the story tells them." />
+      ) : null}
       {matches === 0 ? (
         q ? (
           <EmptyState kanji="無" title={`No ${meta.label.toLowerCase()} match “${filter.trim()}”`}
@@ -88,6 +96,21 @@ export function ArchivesScreen({ section }: { section: ArchiveSection }) {
         )
       ) : filtered.filter((g) => g.items.length).map((g) => <GroupGrid key={`${section}-${g.label}`} group={g} showHeading={filtered.length > 1} />)}
     </div>
+  );
+}
+
+/** A way out of the Archives to a place that browses a kind differently (phone: BattleDoor, TimelineDoor). */
+function ArchiveDoor({ to, kanji, tone, label, title, blurb }: { to: Route; kanji: string; tone?: 'seal'; label: string; title: string; blurb: string }) {
+  return (
+    <Link to={to} className="archive-door" data-tone={tone} aria-label={`${label}: ${title}`}>
+      <span className="jp-small archive-door__kanji" aria-hidden="true">{kanji}</span>
+      <span className="archive-door__text">
+        <span className="label muted">{label}</span>
+        <span className="subheading">{title}</span>
+        <span className="small secondary">{blurb}</span>
+      </span>
+      <Icon name="arrow" size={14} />
+    </Link>
   );
 }
 
@@ -113,8 +136,9 @@ function GroupGrid({ group, showHeading }: { group: Group; showHeading: boolean 
       {showHeading ? (
         <h2 className="archive-group__head"><span className="label">{group.label}</span><span className="caption muted">{group.items.length}</span></h2>
       ) : null}
-      <div className="card-grid">
-        {group.items.slice(0, count).map((e) => <EntityCard key={keyOf(e)} entity={e} showKind={false} />)}
+      {/* Each group lists one kind, so its columns fit that kind's picture frame. */}
+      <div className="card-grid" data-layout={group.items[0] ? ROW_LAYOUT[refOf(group.items[0]).kind] : undefined}>
+        {group.items.slice(0, count).map((e) => <EntityCard key={keyOf(e)} entity={e} showKind={false} composed />)}
       </div>
       {more ? <div ref={sentinel} className="archive-group__more"><span className="caption muted">{`Showing ${count} of ${group.items.length}`}</span></div> : null}
     </section>

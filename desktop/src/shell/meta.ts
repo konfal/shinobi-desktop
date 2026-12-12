@@ -1,8 +1,10 @@
+import { battleById } from '@/database/battles/catalog';
 import { getVisibleEntity } from '@/database/repository';
 import type { ReaderProgress } from '@/database/types';
 import { chapterSummary, getArc } from '@/database/manga/archive';
 import { isChapterRevealed } from '@/database/manga/visibility';
 import { getCategory } from '@/features/directory/registry';
+import { isBattleVisible, titleOf } from '@/features/battles/model';
 import { getCase } from '@/features/intel/cases';
 import { DEFAULT_PROGRESS, type BorutoProgress } from '@/boruto/content/spoilers';
 
@@ -116,6 +118,15 @@ export function describeRoute(route: Route, progress: ReaderProgress, spoilers: 
     case 'diagnostics': return { title: 'Device report', crumbs: [{ label: 'Settings', to: { name: 'settings' } }, { label: 'Device report' }] };
     case 'world': return { title: 'World Atlas', crumbs: [{ label: 'World Atlas' }] };
     case 'appearances': return { title: 'Character Appearances', crumbs: [{ label: 'Character Appearances' }] };
+    case 'battles': return { title: 'Battle Intelligence', crumbs: [{ label: 'Battle Intelligence' }] };
+    case 'battles-catalogue': return { title: 'All battles · Battle Intelligence', crumbs: [BATTLES, { label: 'All battles' }] };
+    case 'battles-browse': return { title: 'Browse · Battle Intelligence', crumbs: [BATTLES, { label: 'Browse' }] };
+    case 'battle': {
+      // A battle beyond the reader's setting is never named.
+      const b = battleById(route.id);
+      const name = b && isBattleVisible(b, progress) ? titleOf(b, progress) : undefined;
+      return { title: name ? `${name} · Battle Intelligence` : 'Battle Intelligence', crumbs: [BATTLES, { label: name ?? 'Battle analysis' }] };
+    }
     case 'network': {
       const e = getVisibleEntity({ kind: 'character', id: route.id }, progress);
       return { title: e ? `${e.name} · Network` : 'Relationship Network', crumbs: [{ label: 'Relationship Network' }, ...(e ? [{ label: e.name }] : [])] };
@@ -141,6 +152,8 @@ const TIMELINE: Crumb = { label: 'Living Timeline', to: { name: 'timeline' } };
 
 const ACADEMY: Crumb = { label: 'Academy', to: { name: 'academy' } };
 
+const BATTLES: Crumb = { label: 'Battle Intelligence', to: { name: 'battles' } };
+
 const MANGA: Crumb = { label: 'Manga Archive', to: { name: 'manga' } };
 
 const ACCOUNT: Crumb = { label: 'Account', to: { name: 'account' } };
@@ -153,6 +166,7 @@ export function navKeyFor(route: Route): string {
     case 'record': return `archives:${sectionForKind(route.ref.kind)}`;
     case 'manga': case 'manga-browse': case 'manga-finder': case 'manga-arc': case 'manga-chapter': return 'manga';
     case 'mysteries': case 'mystery': return 'mysteries';
+    case 'battles': case 'battles-catalogue': case 'battles-browse': case 'battle': return 'battles';
     case 'academy': case 'academy-quiz': case 'academy-identity': case 'academy-trial': return 'academy';
     case 'intel': case 'intel-play': case 'intel-hq': case 'intel-desk': case 'intel-case': case 'intel-evidence': case 'intel-interview': return 'intel';
     case 'diagnostics': return 'settings';

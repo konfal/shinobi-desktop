@@ -10,11 +10,13 @@ export function LoadingState({ label = 'Loading', kanji = '忍' }: { label?: str
   );
 }
 
-export function EmptyState({ kanji = '空', title, children, action }: { kanji?: string; title: string; children?: ReactNode; action?: ReactNode }) {
+/** `page`: the state is the whole screen (nothing to show at all), so its title is the page's h1. */
+export function EmptyState({ kanji = '空', title, children, action, page }: { kanji?: string; title: string; children?: ReactNode; action?: ReactNode; page?: boolean }) {
+  const Heading = page ? 'h1' : 'h3';
   return (
     <div className="state state--empty">
       <span className="state__kanji" aria-hidden="true">{kanji}</span>
-      <h3 className="subheading">{title}</h3>
+      <Heading className="subheading">{title}</Heading>
       {children ? <div className="small secondary state__body">{children}</div> : null}
       {action ? <div className="state__action">{action}</div> : null}
     </div>

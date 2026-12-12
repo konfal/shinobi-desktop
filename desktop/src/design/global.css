@@ -419,6 +419,13 @@ a.spoiler-chip:hover { color: var(--c-text); border-color: var(--c-border); }
 }
 .entity-card__art { aspect-ratio: 3 / 4; }
 .entity-card__art .art__mark { font-size: 44px; }
+/* Archives: a picture framed by what the entry is (ui/Art.tsx layout; shared ROW_FRAME aspects). */
+.entity-card__art[data-layout='group'] { aspect-ratio: 2 / 1; }
+.entity-card__art[data-layout='technique'], .entity-card__art[data-layout='object'] { aspect-ratio: 4 / 3; }
+.entity-card__art[data-layout='environment'], .entity-card__art[data-layout='event'] { aspect-ratio: 16 / 9; }
+.entity-card__art[data-layout='object'] { background: var(--c-surface-raised); }
+.card-grid[data-layout='group'], .card-grid[data-layout='environment'], .card-grid[data-layout='event'] { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.card-grid[data-layout='technique'], .card-grid[data-layout='object'] { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .entity-card:hover { border-color: color-mix(in srgb, var(--el) 60%, transparent); transform: translateY(-2px); background: var(--c-surface-raised); }
 .entity-card:hover .art__img { transform: scale(1.035); }
 .entity-card__body { display: flex; flex-direction: column; gap: 3px; padding: 11px 12px 13px; min-width: 0; }
@@ -625,6 +632,9 @@ a.spoiler-chip:hover { color: var(--c-text); border-color: var(--c-border); }
 /* ------------------------------------------------------------------ */
 
 .settings-card { display: flex; flex-direction: column; gap: 20px; padding: 24px; background: var(--c-surface); border: 1px solid var(--c-hairline); border-radius: var(--r-md); }
+.settings-boruto { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-left: 2px solid rgba(114, 184, 242, 0.45); background: #0D1220; }
+.settings-boruto .label { color: #9CC7EE; }
+.settings-boruto .caption { color: var(--c-text-secondary); margin: 0; }
 .settings-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .settings-card .segmented { align-self: flex-start; }
 .picker { display: flex; flex-direction: column; gap: 12px; }
@@ -638,3 +648,10 @@ a.spoiler-chip:hover { color: var(--c-text); border-color: var(--c-border); }
 
 /* Fields draw their own focus state on the container. */
 .palette__field input:focus-visible, .field input:focus-visible { box-shadow: none; }
+
+/* Archives doors: Battle Intelligence, and History's way to the Living Timeline (screens/Archives.tsx). */
+.archive-door { display: flex; align-items: center; gap: 16px; padding: 14px 18px; margin: 4px 0 8px; max-width: 720px; background: var(--c-surface); border: 1px solid var(--c-hairline); border-radius: var(--r-md); color: var(--c-accent-bright); transition: border-color var(--d-quick), background var(--d-quick); }
+.archive-door:hover { border-color: var(--c-border); background: var(--c-surface-raised); }
+.archive-door__kanji { font-size: 22px; color: var(--c-accent-bright); }
+.archive-door[data-tone='seal'] .archive-door__kanji { color: var(--c-seal); }
+.archive-door__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; color: var(--c-text); }
