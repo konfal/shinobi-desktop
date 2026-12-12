@@ -1,0 +1,14 @@
+{
+  "attribution": "Ikemoto",
+  "source": "Naruto website",
+  "licence": "yes",
+  "caption": "boruto-chapter-nng-1",
+  "focus": {
+    "x": 0.529,
+    "y": 0.1
+  },
+  "gate": {
+    "manga": 1
+  },
+  "gateStatus": "verified"
+}

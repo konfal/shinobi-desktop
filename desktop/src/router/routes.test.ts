@@ -158,3 +158,47 @@ test('account pages use the phone’s paths, and nothing else under /account is 
   assert.equal(parseRoute('#/account/billing').name, 'not-found');
   assert.equal(parseRoute('#/account/sign-in/extra').name, 'not-found');
 });
+
+test('Boruto screens use the phone’s /boruto paths and survive a round trip', () => {
+  const routes: Route[] = [
+    { name: 'universe' },
+    { name: 'boruto', page: { screen: 'home' } },
+    { name: 'boruto', page: { screen: 'explore' } },
+    { name: 'boruto', page: { screen: 'archive', category: 'characters' } },
+    { name: 'boruto', page: { screen: 'archive', category: 'abilities', type: 'karma', q: 'seal' } },
+    { name: 'boruto', page: { screen: 'archive', category: 'places', placeKind: 'village' } },
+    { name: 'boruto', page: { screen: 'abilities' } },
+    { name: 'boruto', page: { screen: 'abilities', type: 'dojutsu' } },
+    { name: 'boruto', page: { screen: 'powers' } },
+    { name: 'boruto', page: { screen: 'powers', id: 'karma' } },
+    { name: 'boruto', page: { screen: 'chronicle' } },
+    { name: 'boruto', page: { screen: 'chronicle', era: 'kara', q: 'isshiki' } },
+    { name: 'boruto', page: { screen: 'world' } },
+    { name: 'boruto', page: { screen: 'world', section: 'factions' } },
+    { name: 'boruto', page: { screen: 'atlas' } },
+    { name: 'boruto', page: { screen: 'atlas', focus: 'konoha' } },
+    { name: 'boruto', page: { screen: 'network', id: 'kawaki' } },
+    { name: 'boruto', page: { screen: 'entry', id: 'sarada-uchiha' } },
+    { name: 'boruto', page: { screen: 'chapters' } },
+    { name: 'boruto', page: { screen: 'chapters', series: 'tbv' } },
+    { name: 'boruto', page: { screen: 'chapter', id: 'nng-12' } },
+    { name: 'boruto', page: { screen: 'search' } },
+    { name: 'boruto', page: { screen: 'search', q: 'Code' } },
+    { name: 'boruto', page: { screen: 'profile' } },
+    { name: 'boruto', page: { screen: 'spoilers' } },
+  ];
+  for (const r of routes) assert.deepEqual(parseRoute(formatRoute(r)), r);
+  assert.equal(formatRoute({ name: 'boruto', page: { screen: 'entry', id: 'kawaki' } }), '#/boruto/entry/kawaki');
+  assert.equal(formatRoute({ name: 'boruto', page: { screen: 'chapter', id: 'tbv-3' } }), '#/boruto/chapter/tbv-3');
+  assert.equal(formatRoute({ name: 'boruto', page: { screen: 'home' } }), '#/boruto');
+});
+
+test('unknown Boruto paths and parameters are not guessed', () => {
+  assert.equal(parseRoute('#/boruto/nowhere').name, 'not-found');
+  assert.equal(parseRoute('#/boruto/entry').name, 'not-found');
+  assert.equal(parseRoute('#/boruto/entry/kawaki/extra').name, 'not-found');
+  assert.equal(parseRoute('#/universe/extra').name, 'not-found');
+  assert.deepEqual(parseRoute('#/boruto/world?section=elsewhere'), { name: 'boruto', page: { screen: 'world' } });
+  assert.deepEqual(parseRoute('#/boruto/chapters?series=anime'), { name: 'boruto', page: { screen: 'chapters' } });
+  assert.deepEqual(parseRoute('#/boruto/archive/places?placeKind=moon'), { name: 'boruto', page: { screen: 'archive', category: 'places' } });
+});

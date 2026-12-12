@@ -45,6 +45,11 @@ import { ClassicCaseScreen } from '../screens/intel';
 import { JournalScreen } from '../screens/journal';
 import { AccountScreen } from '../screens/account';
 import { DESKTOP_UPDATE_POLICY, tauriUpdaterAdapter } from '../platform/tauriUpdater';
+import { BorutoRoot } from '../boruto/screens/BorutoRoot';
+import { UniverseSelectScreen } from '../boruto/screens/UniverseSelect';
+import { useLaunch } from '../boruto/universe';
+import { useUniverse } from '@/universe/store';
+import { useRoute } from '../router/router';
 import { AppShell } from '../shell/AppShell';
 import { UpdateNotice } from '../shell/UpdateNotice';
 import { LoadingState } from '../ui/States';
@@ -125,8 +130,25 @@ function screenFor(route: Route) {
     case 'chronicle-compare': return <ChronicleCompareScreen a={route.a} b={route.b} />;
     case 'chronicle-character': return <ChronicleCharacterScreen key={route.id} id={route.id} />;
     case 'chronicle-event': return <ChronicleEventScreen key={`${route.id}:${route.as ?? ''}`} id={route.id} as={route.as} />;
+    case 'boruto': return <BorutoRoot page={route.page} />;
+    // Drawn outside the shell (see Universes below); listed so every route has a screen.
+    case 'universe': return <UniverseSelectScreen />;
     case 'not-found': return <NotFoundScreen path={route.path} />;
   }
+}
+
+/**
+ * One app, two universes. Every fresh launch opens the universe selector
+ * (full window, before any shell); after that, one shell shows whichever
+ * universe the route belongs to (boruto/universe.ts).
+ */
+function Universes() {
+  const route = useRoute();
+  const session = useUniverse((s) => s.session);
+  useLaunch(route);
+  // Until the reader has chosen a world in this run, the selector is the only screen (no flash of either Home).
+  if (route.name === 'universe' || session === null) return <UniverseSelectScreen />;
+  return <AppShell>{screenFor}</AppShell>;
 }
 
 export function App() {
@@ -141,7 +163,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <ContentSync />
       <AccountRuntime />
-      <AppShell>{screenFor}</AppShell>
+      <Universes />
       <AppUpdates />
     </QueryClientProvider>
   );

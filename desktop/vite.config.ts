@@ -99,6 +99,8 @@ export default defineConfig(({ mode }) => {
       alias: [
         { find: /^@desktop\//, replacement: `${fileURLToPath(new URL('./src', import.meta.url))}/` },
         { find: /^@\//, replacement: `${shared}/` },
+        // Only `Platform` (Boruto tokens): see src/platform/shims/react-native.ts.
+        { find: /^react-native$/, replacement: fileURLToPath(new URL('./src/platform/shims/react-native.ts', import.meta.url)) },
       ],
       // `.web.*` first: the shared code's platform adapters for non-native runtimes.
       extensions: ['.web.ts', '.web.tsx', '.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'],

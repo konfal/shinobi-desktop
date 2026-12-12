@@ -7,13 +7,17 @@ import { useSync } from '@/features/account/syncRuntime';
 import { syncCaption } from '@/features/account/ui/syncModel';
 import { describeProgress } from '@/features/spoilers/spoilers';
 import { useUpdates } from '@/features/updates/store';
+import { describeBorutoProgress } from '@/boruto/content/spoilers';
+import { useBoruto } from '@/boruto/store';
 import { useUser } from '@/store/user';
 
 import { useUi } from '../app/uiStore';
+import { BORUTO_ARCHIVE_NAV, BORUTO_PRIMARY, BORUTO_STORY_NAV } from '../boruto/meta';
+import { UniverseSwitch } from '../boruto/screens/UniverseSwitch';
 import type { NavMode } from '../lib/layout';
 import { settingsCaption } from '../lib/updateView';
 import { modKey } from '../platform/window';
-import { Link } from '../router/router';
+import { Link, navigate } from '../router/router';
 import { Icon } from '../ui/Icon';
 
 import { AccountAvatar } from '../screens/account/kit';
@@ -26,19 +30,23 @@ interface SidebarProps {
   activeKey: string;
   /** The window is wide enough for the reader to choose sidebar or rail. */
   canCollapse: boolean;
+  /** The universe on screen: its own destinations, brand and spoiler status. */
+  universe: 'naruto' | 'boruto';
 }
 
 /**
  * Primary navigation. One component, three presentations: a full sidebar,
  * an icon rail (labels become tooltips), and a drawer for compact windows.
  */
-export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
+export function Sidebar({ mode, activeKey, canCollapse, universe }: SidebarProps) {
   const drawerOpen = useUi((s) => s.drawerOpen);
   const setDrawer = useUi((s) => s.setDrawer);
   const setPalette = useUi((s) => s.setPalette);
   const toggleSidebar = useUi((s) => s.toggleSidebar);
   const collapsed = useUi((s) => s.sidebarCollapsed);
   const progress = useUser((s) => s.progress);
+  const spoilers = useBoruto((s) => s.spoilers);
+  const boruto = universe === 'boruto';
   const source = useContentStore((s) => s.source);
   const rail = mode === 'rail';
   const close = () => { if (mode === 'drawer') setDrawer(false); };
@@ -57,7 +65,7 @@ export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
     <Link key={n.key} to={n.to} className="nav-item" aria-current={activeKey === n.key ? 'page' : undefined}
       title={rail ? n.label : undefined} onClick={select(n)}>
       <span className="nav-item__glyph" aria-hidden="true">
-        {n.icon ? <Icon name={n.icon} size={19} /> : <span className="nav-item__kanji">{n.kanji}</span>}
+        {n.icon ? <Icon name={n.icon} size={19} /> : <span className="nav-item__kanji" data-long={(n.kanji?.length ?? 0) > 1 || undefined}>{n.kanji}</span>}
       </span>
       <span className="nav-item__label">{n.label}</span>
       {!rail && n.digit ? <kbd className="nav-item__kbd">{modKey()} {n.digit}</kbd> : null}
@@ -67,8 +75,8 @@ export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
   const panel = (
     <nav className="sidebar" data-mode={mode} aria-label="Primary">
       <div className="sidebar__brand">
-        <span className="seal" data-size="sm" aria-hidden="true">忍</span>
-        <span className="sidebar__wordmark">SHINOBI</span>
+        <span className="seal" data-size="sm" aria-hidden="true">{boruto ? '渦' : '忍'}</span>
+        <span className="sidebar__wordmark">SHINOBI{boruto ? <span className="sidebar__world">Boruto</span> : null}</span>
         {mode === 'drawer' ? (
           <button type="button" className="icon-btn sidebar__close" aria-label="Close navigation" onClick={() => setDrawer(false)}>
             <Icon name="close" size={18} />
@@ -76,34 +84,64 @@ export function Sidebar({ mode, activeKey, canCollapse }: SidebarProps) {
         ) : null}
       </div>
 
-      <button type="button" className="nav-item nav-item--search" onClick={() => setPalette(true)} title={rail ? `Search (${modKey()}+K)` : undefined}>
+      <UniverseSwitch universe={universe} rail={rail} onSwitch={close} />
+
+      <button type="button" className="nav-item nav-item--search" title={rail ? `Search (${modKey()}+K)` : undefined}
+        onClick={() => { if (boruto) { close(); navigate({ name: 'boruto', page: { screen: 'search' } }); } else setPalette(true); }}>
         <span className="nav-item__glyph" aria-hidden="true"><Icon name="search" size={19} /></span>
         <span className="nav-item__label">Search</span>
         {!rail ? <kbd className="nav-item__kbd">{modKey()} K</kbd> : null}
       </button>
 
-      <div className="sidebar__group">{PRIMARY_NAV.map(item)}</div>
+      {boruto ? (
+        <>
+          <div className="sidebar__group">{BORUTO_PRIMARY.map(item)}</div>
+          <div className="sidebar__group">
+            <span className="sidebar__heading label">Archives</span>
+            {BORUTO_ARCHIVE_NAV.map(item)}
+          </div>
+          <div className="sidebar__group">
+            <span className="sidebar__heading label">Story &amp; world</span>
+            {BORUTO_STORY_NAV.map(item)}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="sidebar__group">{PRIMARY_NAV.map(item)}</div>
 
-      <div className="sidebar__group">
-        <span className="sidebar__heading label">Archives</span>
-        {ARCHIVE_NAV.map(item)}
-      </div>
+          <div className="sidebar__group">
+            <span className="sidebar__heading label">Archives</span>
+            {ARCHIVE_NAV.map(item)}
+          </div>
 
-      <div className="sidebar__group">
-        <span className="sidebar__heading label">Experiences</span>
-        {EXPERIENCE_NAV.map(item)}
-      </div>
+          <div className="sidebar__group">
+            <span className="sidebar__heading label">Experiences</span>
+            {EXPERIENCE_NAV.map(item)}
+          </div>
+        </>
+      )}
 
       <div className="sidebar__foot">
         <AccountEntry active={activeKey === ACCOUNT_NAV.key} rail={rail} onClick={select(ACCOUNT_NAV)} />
-        <Link to={SETTINGS_NAV.to} className="nav-item nav-item--status"
-          title={rail ? `Spoiler protection: ${describeProgress(progress)}` : undefined} onClick={close}>
-          <span className="nav-item__glyph" aria-hidden="true"><Icon name={progress.mode === 'full' ? 'eye' : 'lock'} size={19} /></span>
-          <span className="nav-item__label nav-item__label--stack">
-            <span>Spoiler protection</span>
-            <span className="nav-item__sub">{describeProgress(progress)}</span>
-          </span>
-        </Link>
+        {boruto ? (
+          <Link to={{ name: 'boruto', page: { screen: 'spoilers' } }} className="nav-item nav-item--status" aria-current={activeKey === 'b:spoilers' ? 'page' : undefined}
+            title={rail ? `Boruto spoiler protection: ${describeBorutoProgress(spoilers)}` : undefined} onClick={close}>
+            <span className="nav-item__glyph" aria-hidden="true"><Icon name={spoilers.protection ? 'lock' : 'eye'} size={19} /></span>
+            <span className="nav-item__label nav-item__label--stack">
+              <span>Boruto spoilers</span>
+              <span className="nav-item__sub">{describeBorutoProgress(spoilers)}</span>
+            </span>
+          </Link>
+        ) : (
+          <Link to={SETTINGS_NAV.to} className="nav-item nav-item--status"
+            title={rail ? `Spoiler protection: ${describeProgress(progress)}` : undefined} onClick={close}>
+            <span className="nav-item__glyph" aria-hidden="true"><Icon name={progress.mode === 'full' ? 'eye' : 'lock'} size={19} /></span>
+            <span className="nav-item__label nav-item__label--stack">
+              <span>Spoiler protection</span>
+              <span className="nav-item__sub">{describeProgress(progress)}</span>
+            </span>
+          </Link>
+        )}
         <SettingsEntry active={activeKey === SETTINGS_NAV.key} rail={rail} onClick={select(SETTINGS_NAV)} />
         {mode !== 'drawer' ? (
           <div className="sidebar__meta">

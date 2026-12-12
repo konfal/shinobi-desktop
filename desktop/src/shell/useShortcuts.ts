@@ -2,9 +2,21 @@ import { useEffect } from 'react';
 
 import { useUi } from '../app/uiStore';
 import type { NavMode } from '../lib/layout';
+import { BORUTO_ALL_NAV } from '../boruto/meta';
+import { switchUniverse } from '../boruto/universe';
 import { goBack, goForward, navigate } from '../router/router';
+import { parseRoute } from '../router/routes';
 
 import { ALL_NAV } from './nav';
+
+/** The Boruto universe is on screen: its own search and its own Ctrl+<n> destinations. */
+const inBoruto = () => parseRoute(window.location.hash).name === 'boruto';
+/** Search in the universe on screen: Naruto's palette, or Boruto's search page. */
+function openSearch(toggle: boolean) {
+  const ui = useUi.getState();
+  if (inBoruto()) { navigate({ name: 'boruto', page: { screen: 'search' } }); return; }
+  ui.setPalette(toggle ? !ui.paletteOpen : true);
+}
 
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
@@ -17,7 +29,7 @@ export function useShortcuts(navMode: NavMode) {
       if (e.defaultPrevented) return;
       const ui = useUi.getState();
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); ui.setPalette(!ui.paletteOpen); return; }
+      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(true); return; }
       if (e.key === 'Escape') {
         if (ui.drawerOpen) ui.setDrawer(false);
         return;
@@ -28,16 +40,22 @@ export function useShortcuts(navMode: NavMode) {
         if (navMode === 'drawer') ui.setDrawer(!ui.drawerOpen); else ui.toggleSidebar();
         return;
       }
+      if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'u') {
+        e.preventDefault();
+        const route = parseRoute(window.location.hash);
+        if (route.name !== 'universe') switchUniverse(route.name === 'boruto' ? 'naruto' : 'boruto');
+        return;
+      }
       if (mod && e.key === ',') { e.preventDefault(); navigate({ name: 'settings' }); return; }
       if (mod && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
-        const item = ALL_NAV.find((n) => n.digit === Number(e.key));
+        const item = (inBoruto() ? BORUTO_ALL_NAV : ALL_NAV).find((n) => n.digit === Number(e.key));
         if (item) { e.preventDefault(); navigate(item.to); }
         return;
       }
       if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goBack(); return; }
       if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); goForward(); return; }
       if (typing(e.target) || mod || e.altKey) return;
-      if (e.key === '/') { e.preventDefault(); ui.setPalette(true); return; }
+      if (e.key === '/') { e.preventDefault(); openSearch(false); return; }
       if (e.key === '?') { e.preventDefault(); ui.setShortcuts(true); }
     };
     window.addEventListener('keydown', onKey);

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { EntityRef, NatureKey, ReaderProgress } from '@/database/types';
+import { applyProgress, chooseMode, migratePosition, setProtection, START, type ReadingPosition } from '@/features/spoilers/protection';
 import { persistStorage } from '@/services/storage/persist';
 
 const same = (a: EntityRef, b: EntityRef) => a.kind === b.kind && a.id === b.id;
@@ -28,8 +29,13 @@ export type Specialization = (typeof SPECIALIZATIONS)[number];
 export interface QuizRecord { at: string; category: string; correct: number; total: number }
 
 interface UserState {
-  /** Spoiler protection. Defaults to the very start of the story. */
+  /** Spoiler protection, as the spoiler engine reads it ('full' = off). Defaults to the very start of the story. */
   progress: ReaderProgress;
+  /**
+   * Where the reader actually is in the story. Kept while protection is off, so
+   * turning it back on restores it. Never advanced by turning protection off.
+   */
+  position: ReadingPosition;
   recent: EntityRef[];
   saved: EntityRef[];
   recentSearches: string[];
@@ -48,6 +54,10 @@ interface UserState {
   regions: string[];
 
   setProgress: (p: ReaderProgress) => void;
+  /** Turn Naruto spoiler protection on (at the saved position) or off. */
+  setProtection: (on: boolean) => void;
+  /** The Manga / Anime / Off switch. */
+  chooseSpoilerMode: (mode: ReaderProgress['mode']) => void;
   visit: (r: EntityRef) => void;
   toggleSaved: (r: EntityRef) => void;
   isSaved: (r: EntityRef) => boolean;
@@ -63,7 +73,8 @@ interface UserState {
 export const useUser = create<UserState>()(
   persist(
     (set, get) => ({
-      progress: { mode: 'manga', chapter: 1 },
+      progress: START,
+      position: START,
       recent: [],
       saved: [],
       recentSearches: [],
@@ -75,7 +86,9 @@ export const useUser = create<UserState>()(
       quizzes: [],
       regions: [],
 
-      setProgress: (progress) => set({ progress }),
+      setProgress: (progress) => set((s) => applyProgress(s, progress)),
+      setProtection: (on) => set((s) => setProtection(s, on)),
+      chooseSpoilerMode: (mode) => set((s) => chooseMode(s, mode)),
       visit: (r) =>
         set((s) => ({
           recent: [r, ...s.recent.filter((x) => !same(x, r))].slice(0, 12),
@@ -101,13 +114,25 @@ export const useUser = create<UserState>()(
     }),
     {
       name: 'shinobi-user',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => persistStorage),
-      // v1 → v2 adds identity and challenge progress; existing data is kept.
-      migrate: (persisted) => ({ identity: {}, mastered: [], missed: [], quizzes: [], regions: [], ...(persisted as object) }) as unknown as UserState,
-      partialize: ({ progress, recent, saved, recentSearches, discovered, heroIndex, identity, mastered, missed, quizzes, regions }) => ({
-        progress, recent, saved, recentSearches, discovered, heroIndex, identity, mastered, missed, quizzes, regions,
+      // v1 → v2 adds identity and challenge progress; v3 keeps the reading position apart
+      // from the protection switch (from the stored setting when it was not 'Off'). Existing data is kept.
+      migrate: (persisted) => {
+        const p = (persisted ?? {}) as Partial<UserState>;
+        return { identity: {}, mastered: [], missed: [], quizzes: [], regions: [], position: migratePosition(p.progress), ...p } as unknown as UserState;
+      },
+      partialize: ({ progress, position, recent, saved, recentSearches, discovered, heroIndex, identity, mastered, missed, quizzes, regions }) => ({
+        progress, position, recent, saved, recentSearches, discovered, heroIndex, identity, mastered, missed, quizzes, regions,
       }),
     },
   ),
 );
+
+/** Resolves once the stored reader settings have been read, so nothing gated on them flashes at launch. */
+export function userReady(): Promise<void> {
+  if (useUser.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const stop = useUser.persist.onFinishHydration(() => { stop(); resolve(); });
+  });
+}

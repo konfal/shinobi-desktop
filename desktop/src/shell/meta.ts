@@ -4,7 +4,9 @@ import { chapterSummary, getArc } from '@/database/manga/archive';
 import { isChapterRevealed } from '@/database/manga/visibility';
 import { getCategory } from '@/features/directory/registry';
 import { getCase } from '@/features/intel/cases';
+import { DEFAULT_PROGRESS, type BorutoProgress } from '@/boruto/content/spoilers';
 
+import { borutoNavKey, describeBorutoPage } from '../boruto/meta';
 
 import { sectionForKind, type ArchiveSection, type IntelView, type Route } from '../router/routes';
 
@@ -27,8 +29,10 @@ const INTEL_VIEW_LABEL: Record<IntelView, string> = {
 const caseCode = (id: string) => getCase(id)?.code ?? 'Case';
 
 /** Window title and breadcrumbs for a route. A record beyond the reader's setting is never named. */
-export function describeRoute(route: Route, progress: ReaderProgress): { title: string; crumbs: Crumb[] } {
+export function describeRoute(route: Route, progress: ReaderProgress, spoilers: BorutoProgress = DEFAULT_PROGRESS): { title: string; crumbs: Crumb[] } {
   switch (route.name) {
+    case 'universe': return { title: 'Choose your world', crumbs: [{ label: 'Choose your world' }] };
+    case 'boruto': return describeBorutoPage(route.page, spoilers, progress);
     case 'home': return { title: 'Home', crumbs: [{ label: 'Home' }] };
     case 'discover': return {
       title: route.category ? `Discover · ${getCategory(route.category).title}` : 'Discover',
@@ -144,6 +148,7 @@ const ACCOUNT: Crumb = { label: 'Account', to: { name: 'account' } };
 /** Which primary navigation item a route belongs to. */
 export function navKeyFor(route: Route): string {
   switch (route.name) {
+    case 'boruto': return borutoNavKey(route.page);
     case 'archives': return `archives:${route.section}`;
     case 'record': return `archives:${sectionForKind(route.ref.kind)}`;
     case 'manga': case 'manga-browse': case 'manga-finder': case 'manga-arc': case 'manga-chapter': return 'manga';

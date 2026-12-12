@@ -422,6 +422,8 @@ export const mediaAssetSchema = z.object({
   caption: z.string().optional(),
   /** Point to keep in frame when cropping, 0–1 from the top-left. */
   focus: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional(),
+  /** Dashboard composition override: fill the frame (cover) or show the whole picture (contain). Wins over the automatic framing rules. */
+  fit: z.enum(['cover', 'contain']).optional(),
   /**
    * Visual spoiler gate. Without one, a cover image inherits its entity's gate;
    * an action, transformation or gallery image without one is treated as

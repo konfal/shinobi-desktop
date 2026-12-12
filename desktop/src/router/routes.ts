@@ -1,6 +1,8 @@
 import type { EntityKind, EntityRef } from '../../../src/database/types.ts';
 import type { CategoryId } from '../../../src/features/directory/registry.ts';
 
+import { formatBorutoPage, parseBorutoPage, type BorutoPage } from './borutoRoutes.ts';
+
 /**
  * Desktop routes. The app uses hash URLs (`#/archives/jutsu`) so every
  * screen can be reloaded or deep-linked inside the Tauri webview without a
@@ -77,6 +79,10 @@ export type Route =
   | { name: 'record'; ref: EntityRef }
   | { name: 'settings' }
   | AccountRoute
+  /** The universe selector (mobile /universe): every fresh launch, and the switcher. */
+  | { name: 'universe' }
+  /** Every screen of the Boruto universe (mobile /boruto/...). */
+  | { name: 'boruto'; page: BorutoPage }
   | { name: 'not-found'; path: string };
 
 /**
@@ -112,6 +118,11 @@ export function parseRoute(hash: string): Route {
   const [a, b, c, ...rest] = parts as string[];
 
   if (!a) return { name: 'home' };
+  if (a === 'universe' && !b) return { name: 'universe' };
+  if (a === 'boruto') {
+    const page = parseBorutoPage(parts.slice(1) as string[], params);
+    if (page) return { name: 'boruto', page };
+  }
   if (a === 'discover' && !b) {
     const category = params.get('category');
     return category && isCategory(category) ? { name: 'discover', category } : { name: 'discover' };
@@ -241,6 +252,8 @@ export function parseRoute(hash: string): Route {
 export function formatRoute(route: Route): string {
   switch (route.name) {
     case 'home': return '#/';
+    case 'universe': return '#/universe';
+    case 'boruto': return formatBorutoPage(route.page);
     case 'discover': return route.category ? `#/discover?category=${route.category}` : '#/discover';
     case 'archives': return `#/archives/${route.section}`;
     case 'record': return `#/record/${route.ref.kind}/${encodeURIComponent(route.ref.id)}`;

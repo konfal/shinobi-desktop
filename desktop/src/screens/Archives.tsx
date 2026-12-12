@@ -27,7 +27,8 @@ function groupsFor(section: ArchiveSection, progress: ReturnType<typeof useUser.
     case 'characters': return [{ label: 'Shinobi', items: listCharacters(progress), total: s.characters.length }];
     case 'jutsu': return [{ label: 'Techniques', items: listJutsu(progress), total: s.jutsu.length }];
     case 'clans': return [archive('clan', 'Clans'), archive('organization', 'Organizations')];
-    case 'history': return [archive('village', 'Villages'), archive('location', 'Lands & locations'), archive('event', 'Historical events'), archive('era', 'Historical eras')];
+    // Events are browsed in the Timeline only; they are not listed a second time here.
+    case 'history': return [archive('village', 'Villages'), archive('location', 'Lands & locations'), archive('era', 'Historical eras')];
   }
 }
 

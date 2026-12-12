@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 import { useUi } from '../app/uiStore';
+import { BORUTO_ALL_NAV } from '../boruto/meta';
 import { modKey } from '../platform/window';
+import { useRoute } from '../router/router';
 
 import { ALL_NAV } from './nav';
 
@@ -10,15 +12,17 @@ export function ShortcutsDialog() {
   const open = useUi((s) => s.shortcutsOpen);
   const setShortcuts = useUi((s) => s.setShortcuts);
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const boruto = useRoute().name === 'boruto';
   useEffect(() => { if (open) closeBtn.current?.focus(); }, [open]);
   if (!open) return null;
   const m = modKey();
   const rows: [string, string][] = [
-    [`${m} K  or  /`, 'Search SHINOBI'],
+    [`${m} K  or  /`, boruto ? 'Search the Boruto universe' : 'Search SHINOBI'],
+    [`${m} Shift U`, boruto ? 'Switch to the Naruto universe' : 'Switch to the Boruto universe'],
     [`${m} B`, 'Collapse or expand the sidebar'],
     [`${m} ,`, 'Spoiler protection & settings'],
     ['Alt ←  /  Alt →', 'Back / forward'],
-    ...ALL_NAV.filter((n) => n.digit).map((n) => [`${m} ${n.digit}`, n.label] as [string, string]),
+    ...(boruto ? BORUTO_ALL_NAV : ALL_NAV).filter((n) => n.digit).map((n) => [`${m} ${n.digit}`, n.label] as [string, string]),
     ['?', 'This list'],
     ['Esc', 'Close a dialog or the navigation drawer'],
   ];

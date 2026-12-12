@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
+import { BORUTO_CATALOGUE } from '@/boruto/content/catalogue';
+import { NETWORK_KINDS } from '@/boruto/network/bonds';
+import { useBoruto } from '@/boruto/store';
 import { useContentVersion } from '@/database/contentStore';
 import { getVisibleEntity, hiddenRelationships } from '@/database/repository';
 import type { Character, RelationshipType } from '@/database/types';
@@ -11,9 +14,10 @@ import { relStyle } from '@/features/relationships/relStyle';
 import { kindLabels } from '@/features/search/search';
 import { useEntityVisit } from '@/hooks/useEntityVisit';
 import { useUser } from '@/store/user';
+import { borutoCounterpart } from '@/universe/access';
 import { markFor } from '@/utils/mark';
 
-import { navigate } from '../router/router';
+import { Link, navigate } from '../router/router';
 import { recordRoute } from '../router/routes';
 import { Art } from '../ui/Art';
 import { Button } from '../ui/Button';
@@ -74,6 +78,9 @@ function Network({ initial, resolve }: { initial: Character; resolve: (id: strin
   const selected = picked && (keyOf(picked) === centerKey || graph.nodes.some((n) => keyOf(n) === keyOf(picked))) ? picked : null;
   const selectedKey = selected ? keyOf(selected) : null;
   const hidden = hiddenRelationships(center.id, progress);
+  // The same person in the Boruto universe (as on the phone): only once Boruto is open and its own settings reveal them.
+  const borutoSpoilers = useBoruto((s) => s.spoilers);
+  const borutoSelf = borutoCounterpart({ kind: 'character', id: center.id }, progress, borutoSpoilers, BORUTO_CATALOGUE, NETWORK_KINDS);
   const nodeKeys = useMemo(() => graph.nodes.map(keyOf), [graph]);
   const keyedLinks = useMemo(() => graph.links.map((l) => ({ ...l, a: `character:${l.a}`, b: `character:${l.b}` })), [graph]);
   const focus = useMemo(() => emphasis(selectedKey, centerKey, nodeKeys, keyedLinks), [selectedKey, centerKey, nodeKeys, keyedLinks]);
@@ -215,6 +222,14 @@ function Network({ initial, resolve }: { initial: Character; resolve: (id: strin
           {hidden ? <p className="notice"><Icon name="lock" size={14} />{`${hidden} ${hidden === 1 ? 'detail is' : 'details are'} hidden by spoiler protection`}</p> : null}
           {graph.omitted > 0 ? <p className="caption muted">{`${graph.omitted} more connections are listed on the profile${only ? '' : ' — click a bond type to see each kind in full'}.`}</p> : null}
           <p className="caption muted">Click a node for details · double-click a person to centre on them · click a bond type to isolate it · drag to move · wheel to zoom</p>
+          {borutoSelf ? (
+            // A visit, not a switch: Back returns to this network as it was.
+            <Link to={{ name: 'boruto', page: { screen: 'network', id: borutoSelf.id } }} className="net-boruto" aria-label={`Explore ${center.name} in the Boruto universe. Opens their Boruto-era network; Back returns here.`}>
+              <span className="net-boruto__kanji" aria-hidden="true">渦</span>
+              <span className="net-boruto__text"><span className="label muted">Same identity · Boruto universe</span><span className="subheading">Explore {center.name} in the Boruto universe</span></span>
+              <Icon name="arrow" size={16} />
+            </Link>
+          ) : null}
         </div>
 
         <aside className="conn-panel panel" aria-live="polite">

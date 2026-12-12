@@ -1,9 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import { useContentVersion } from '@/database/contentStore';
+import { useBoruto } from '@/boruto/store';
 import { useUser } from '@/store/user';
 
 import { useDesktopDiscovery } from '../app/discoveryStore';
+import { BorutoContextPanel } from '../boruto/screens/BorutoContext';
+import { useUniverseFollowsRoute } from '../boruto/universe';
 import { useUi } from '../app/uiStore';
 import { navModeFor, showsContextColumn } from '../lib/layout';
 import { setWindowTitle } from '../platform/window';
@@ -31,10 +34,14 @@ export function AppShell({ children }: { children: (route: ReturnType<typeof use
   const collapsed = useUi((s) => s.sidebarCollapsed);
   const setDrawer = useUi((s) => s.setDrawer);
   const progress = useUser((s) => s.progress);
+  const spoilers = useBoruto((s) => s.spoilers);
   const visitPath = useDesktopDiscovery((s) => s.visitPath);
   useContentVersion();
   const navMode = navModeFor(cls, collapsed);
-  const meta = describeRoute(route, progress);
+  const meta = describeRoute(route, progress, spoilers);
+  // One shell, two universes: Boruto re-points the shell's colours at its own tokens (boruto/theme.ts).
+  const universe = route.name === 'boruto' ? 'boruto' : 'naruto';
+  useUniverseFollowsRoute(route);
   const key = formatRoute(route);
   const scroller = useRef<HTMLElement>(null);
   useShortcuts(navMode);
@@ -51,18 +58,18 @@ export function AppShell({ children }: { children: (route: ReturnType<typeof use
 
   const context = showsContextColumn(cls);
   return (
-    <div className="app" data-nav={navMode} data-wc={cls} data-context={context || undefined}>
+    <div className="app" data-nav={navMode} data-wc={cls} data-context={context || undefined} data-universe={universe}>
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); scroller.current?.focus(); }}>Skip to content</a>
-      <Sidebar mode={navMode} activeKey={navKeyFor(route)} canCollapse={cls === 'wide' || cls === 'ultra'} />
+      <Sidebar mode={navMode} activeKey={navKeyFor(route)} canCollapse={cls === 'wide' || cls === 'ultra'} universe={universe} />
       <div className="app__main">
-        <TopBar crumbs={meta.crumbs} navMode={navMode} />
+        <TopBar crumbs={meta.crumbs} navMode={navMode} universe={universe} />
         <div className="app__body">
           <main className="app__content" id="main" ref={scroller} tabIndex={-1}>
             <ErrorBoundary resetKey={key}>{children(route)}</ErrorBoundary>
           </main>
           {context ? (
             <aside className="app__context" aria-label="Your context">
-              <ErrorBoundary resetKey={key}><ContextPanel /></ErrorBoundary>
+              <ErrorBoundary resetKey={key}>{universe === 'boruto' ? <BorutoContextPanel /> : <ContextPanel />}</ErrorBoundary>
             </aside>
           ) : null}
         </div>

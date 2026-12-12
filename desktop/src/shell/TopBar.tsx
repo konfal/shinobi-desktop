@@ -1,21 +1,25 @@
 import { describeProgress } from '@/features/spoilers/spoilers';
+import { describeBorutoProgress } from '@/boruto/content/spoilers';
+import { useBoruto } from '@/boruto/store';
 import { useUser } from '@/store/user';
 
 import { useUi } from '../app/uiStore';
 import type { NavMode } from '../lib/layout';
 import { modKey } from '../platform/window';
-import { goBack, goForward, Link } from '../router/router';
+import { goBack, goForward, Link, navigate } from '../router/router';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/Button';
 
 import type { Crumb } from './meta';
 
 /** Page bar: history, where you are, search and the spoiler setting — always one glance away. */
-export function TopBar({ crumbs, navMode }: { crumbs: Crumb[]; navMode: NavMode }) {
+export function TopBar({ crumbs, navMode, universe }: { crumbs: Crumb[]; navMode: NavMode; universe: 'naruto' | 'boruto' }) {
   const setDrawer = useUi((s) => s.setDrawer);
   const setPalette = useUi((s) => s.setPalette);
   const setShortcuts = useUi((s) => s.setShortcuts);
   const progress = useUser((s) => s.progress);
+  const spoilers = useBoruto((s) => s.spoilers);
+  const boruto = universe === 'boruto';
 
   return (
     <header className="topbar">
@@ -32,15 +36,24 @@ export function TopBar({ crumbs, navMode }: { crumbs: Crumb[]; navMode: NavMode 
         </ol>
       </div>
       <div className="topbar__tools">
-        <button type="button" className="search-trigger" onClick={() => setPalette(true)} aria-label="Search SHINOBI" aria-keyshortcuts="Control+K">
+        <button type="button" className="search-trigger" aria-keyshortcuts="Control+K"
+          onClick={() => (boruto ? navigate({ name: 'boruto', page: { screen: 'search' } }) : setPalette(true))}
+          aria-label={boruto ? 'Search the Boruto universe' : 'Search SHINOBI'}>
           <Icon name="search" size={16} />
-          <span className="search-trigger__text">Search characters, jutsu, places, features…</span>
+          <span className="search-trigger__text">{boruto ? 'Search characters, abilities, places, chapters…' : 'Search characters, jutsu, places, features…'}</span>
           <kbd>{modKey()} K</kbd>
         </button>
-        <Link to={{ name: 'settings' }} className="spoiler-chip" data-mode={progress.mode} title="Spoiler protection — change how far you are">
-          <Icon name={progress.mode === 'full' ? 'eye' : 'lock'} size={15} />
-          <span>{describeProgress(progress)}</span>
-        </Link>
+        {boruto ? (
+          <Link to={{ name: 'boruto', page: { screen: 'spoilers' } }} className="spoiler-chip" data-mode={spoilers.protection ? 'protected' : 'full'} title="Boruto spoiler protection — change how far you are">
+            <Icon name={spoilers.protection ? 'lock' : 'eye'} size={15} />
+            <span>{describeBorutoProgress(spoilers)}</span>
+          </Link>
+        ) : (
+          <Link to={{ name: 'settings' }} className="spoiler-chip" data-mode={progress.mode} title="Spoiler protection — change how far you are">
+            <Icon name={progress.mode === 'full' ? 'eye' : 'lock'} size={15} />
+            <span>{describeProgress(progress)}</span>
+          </Link>
+        )}
         <IconButton icon="info" label="Keyboard shortcuts" shortcut="?" onClick={() => setShortcuts(true)} />
       </div>
     </header>

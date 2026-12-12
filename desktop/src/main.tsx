@@ -14,10 +14,13 @@ import './design/intel.css';
 import './design/journal.css';
 import './design/updates.css';
 import './design/account.css';
+import './design/boruto.css';
+import { applyBorutoTheme } from './boruto/theme';
 import { applyTheme } from './design/theme';
 import { prepareJournal } from './platform/journalDb';
 
 applyTheme();
+applyBorutoTheme();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('SHINOBI: #root is missing from index.html');

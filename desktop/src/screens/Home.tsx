@@ -109,7 +109,7 @@ function ArchiveOverview() {
       { section: 'characters', visible: listCharacters(progress).length, total: s.characters.length },
       { section: 'jutsu', visible: listJutsu(progress).length, total: s.jutsu.length },
       { section: 'clans', visible: visibleArchive(['clan', 'organization']), total: count(['clan', 'organization']) },
-      { section: 'history', visible: visibleArchive(['village', 'location', 'event', 'era']), total: count(['village', 'location', 'event', 'era']) },
+      { section: 'history', visible: visibleArchive(['village', 'location', 'era']), total: count(['village', 'location', 'era']) },
     ];
     return rows;
   }, [progress, version]); // eslint-disable-line react-hooks/exhaustive-deps
