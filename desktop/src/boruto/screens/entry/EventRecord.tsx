@@ -18,6 +18,8 @@ import { BorutoImage } from '../../ui/Picture';
 
 import { hiddenText } from './Dossier';
 import { useReadProgress } from './progress';
+import { Contents } from './Contents';
+import './reading.css';
 import { EntryHeader } from './Header';
 
 const b = (page: Extract<Route, { name: 'boruto' }>['page']): Route => ({ name: 'boruto', page });
@@ -42,17 +44,6 @@ export function EventRecord({ entry }: { entry: BorutoEntry }) {
   const tier = tierOf(entry);
   const category = v ? CATEGORY_LABEL[v.article.category] : 'Event';
   const go = (key: string) => document.getElementById(key)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-  const people = v ? v.people.length + v.others.length : 0;
-  const toc = v ? [
-    { key: 'happened', label: 'What happened', on: v.happened.length > 0 },
-    { key: 'people', label: 'Who', on: people + v.groups.length + v.places.length > 0 },
-    { key: 'causes', label: 'Causes', on: !!v.causes?.length || v.earlier.length > 0 },
-    { key: 'after', label: 'Consequences', on: v.consequences.length + v.later.length > 0 },
-    { key: 'matters', label: 'Why it matters', on: true },
-    { key: 'refs', label: 'Manga & anime', on: v.chapters.length + v.chaptersHidden + v.episodes.length + v.other.length + v.differences.length > 0 },
-    { key: 'sources', label: 'Sources', on: true },
-  ].filter((t) => t.on) : [];
 
   return (
     <article className="b-page b-entry">
@@ -83,12 +74,7 @@ export function EventRecord({ entry }: { entry: BorutoEntry }) {
               <MetaRow label="Spoilers" value={spoilerLevel(entry)} />
             </Panel>
           </section>
-          {toc.length ? (
-            <nav aria-label="On this page" className="b-toc">
-              <p className="b-label b-muted">On this page</p>
-              <ol>{toc.map((t) => <li key={t.key}><a href={`#${t.key}`} onClick={(e) => { e.preventDefault(); go(t.key); }}>{t.label}</a></li>)}</ol>
-            </nav>
-          ) : null}
+          <Contents id={entry.id} />
         </aside>
       </div>
     </article>

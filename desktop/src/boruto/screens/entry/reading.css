@@ -1,0 +1,85 @@
+/* Boruto desktop only. Group by proximity, reserve the blue line for a new subject. */
+.b-entry {
+  --passage: 16px;
+  --idea: 30px;
+  --subject: 54px;
+  --measure: 810px;
+  --wash: color-mix(in srgb, var(--b-light-blue) 8%, transparent);
+}
+.b-entry .b-entry__body {
+  width: 100%;
+  max-width: 1290px;
+  margin-inline: auto;
+  gap: clamp(32px, 3.4vw, 64px);
+}
+@media (min-width: 1181px) {
+  .b-entry .b-entry__body { grid-template-columns: minmax(0, 1fr) clamp(260px, 21vw, 334px); }
+  .b-entry .b-entry__aside { gap: 20px; max-height: calc(100dvh - 94px); scrollbar-width: thin; }
+  .b-entry__aside .b-spec { grid-template-columns: 28% minmax(0, 1fr); padding-block: 8px; }
+  .b-entry__aside .b-toc { order: -1; }
+}
+@media (max-width: 1180px) {
+  .b-entry .b-entry__aside { grid-template-columns: repeat(auto-fit,minmax(min(260px,100%),1fr)); }
+  .b-entry .b-entry__aside .b-toc { display: block; }
+}
+.b-entry .b-entry__main { gap: var(--subject); overflow-wrap: anywhere; }
+.b-entry .b-prose { max-width: var(--measure); gap: var(--passage); }
+.b-entry .b-prose p, .b-entry .b-prose .b-body {
+  max-width: none;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--b-text-ice);
+}
+.b-entry .b-prose .b-lead { font: 19px/1.65 var(--f-body); color: var(--b-text); }
+.b-entry .b-brief { display: grid; grid-template-columns: 21% 1fr; gap: var(--passage); align-items: baseline; }
+.b-entry .b-brief h2 { color: var(--b-light-blue); }
+.b-entry .b-esec { gap: var(--passage); scroll-margin-top: 20px; }
+.b-entry .b-esec > .b-section {
+  background: linear-gradient(90deg, var(--b-light-blue) 42px, var(--b-hairline-strong) 42px, transparent) top left / 100% 2px no-repeat;
+  padding-top: 20px;
+  margin-bottom: 6px;
+}
+.b-entry .b-esec > .b-section .b-heading { font-size: clamp(27px, 2.1vw, 33px); }
+.b-entry .b-esec .b-subheading { font-size: 20px; margin: 0 0 9px; }
+.b-entry .b-passage + .b-passage:has(h3) { margin-top: calc(var(--idea) - var(--passage)); }
+.b-entry .b-passage > .b-tag { margin-bottom: 6px; }
+.b-entry [data-topic="significance"] .b-prose > :first-child p { color: var(--b-text); font: 19px/1.6 var(--f-body); }
+.b-entry [data-topic="mysteries"] .b-prose { padding-left: 20px; border-left: 2px dashed var(--b-light-blue); }
+.b-entry .b-chapter { position: relative; }
+.b-entry .b-chapter:not(:last-child) { padding-bottom: calc(var(--idea) + 8px); }
+.b-entry [data-sequence] .b-chapter { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 18px; }
+.b-entry [data-sequence] .b-chapter:not(:last-child)::before {
+  content: ''; position: absolute; top: 32px; bottom: 3px; left: 16px;
+  width: 1px; background: var(--b-hairline-strong);
+}
+.b-entry .b-chapter > .b-mono {
+  display: grid; place-items: center; height: 34px; margin-top: -3px;
+  border-radius: 50%; border: 1px solid var(--b-hairline-strong); background: var(--wash); color: var(--b-light-blue);
+}
+.b-entry .b-insight { border-left: 3px solid var(--b-light-blue); padding: 14px 18px; background: linear-gradient(100deg,var(--wash),transparent); }
+.b-entry .b-insight + .b-insight { margin-top: calc(-1 * var(--passage)); padding-top: 0; }
+.b-entry .b-insight + .b-insight > .b-mono { display: none; }
+.b-entry .b-insight p { margin-top: 6px; }
+.b-entry details.b-insight { padding-block: 0; }
+.b-entry .b-insight summary { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; color: var(--b-light-blue); font: 15px var(--f-body-semibold); }
+.b-entry .b-insight[open] svg { transform: rotate(180deg); }
+.b-entry .b-insight[open] { padding-bottom: 14px; }
+.b-entry .b-related { display: flex; gap: 6px 20px; flex-wrap: wrap; margin-top: 8px; }
+.b-entry .b-related a { display: inline-flex; align-items: center; gap: 8px; color: var(--b-light-blue); min-height: 32px; font: 15px var(--f-body-semibold); }
+.b-entry .b-related span { color: var(--b-text-ice); font-size: 11px; }
+.b-entry .b-cite { font-size: .91em; text-decoration-style: dotted; text-decoration-color: currentColor; }
+.b-entry :is(.b-related a,summary,.b-cite):hover { text-decoration: underline; color: var(--b-text); }
+.b-entry .b-toc button {
+  display: block; width: 100%; text-align: left; padding: 7px 12px; margin-left: -1px;
+  font: 14px/1.35 var(--f-body); color: var(--b-text-ice); border-left: 2px solid transparent; cursor: pointer;
+}
+.b-entry .b-toc button:hover { background: var(--wash); }
+.b-entry .b-toc [aria-current] {
+  border-color: var(--b-light-blue); color: var(--b-text); font-family: var(--f-body-bold);
+  background: linear-gradient(90deg,var(--wash),transparent);
+}
+.b-entry :is(a,button,summary):focus-visible { outline: 2px solid var(--b-light-blue); outline-offset: 1px; }
+.b-entry .b-entry__main > section:focus { outline: none; }
+@media (max-width: 720px) {
+  .b-entry .b-brief { grid-template-columns: 1fr; gap: 4px; }
+}

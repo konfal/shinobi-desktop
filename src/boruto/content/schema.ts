@@ -90,7 +90,7 @@ export const borutoEntrySchema = z.object({
   /** One spoiler-light line. Shown on cards and search results. */
   tagline: z.string().min(1),
   /** The lead: what this is and why it matters, paragraph by paragraph, each gated. */
-  overview: z.array(gatedText).min(1),
+  overview: z.array(gatedText.extend({ topic: z.string().min(1).optional() })).min(1),
   facts: z.array(borutoFact).optional(),
   links: z.array(borutoLink).optional(),
   /** The same person/place in the Naruto archive (one identity across universes). */

@@ -1,9 +1,10 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 
 import { arcLabel, arcOf, chapterOf, kindOf, parseCitations, refEnd, refLabel, refSpoken, SERIES, seriesOfGates, type CitedSegment, type RefLike } from '@/boruto/content/chapters';
 import type { BorutoGate } from '@/boruto/content/schema';
 import type { BorutoProgress } from '@/boruto/content/spoilers';
 
+import { useReadingFold } from '../useReadingFold';
 import { Link } from '../../router/router';
 import { Icon } from '../../ui/Icon';
 
@@ -46,7 +47,7 @@ export const ChapterReferences = memo(function ChapterReferences({ refs, hidden,
   refs: readonly RefLike[]; hidden: number; from: string; progress: BorutoProgress;
 }) {
   const peek = useChapterPeek();
-  const [all, setAll] = useState(false);
+  const [all, toggleAll] = useReadingFold('chapters');
   const groups = useMemo(() => {
     const sorted = [...refs].sort((a, b) => (a.series === b.series ? a.from - b.from || refEnd(a) - refEnd(b) : a.series === 'manga' ? -1 : 1));
     const out: { key: string; label: string; series: RefLike['series']; rows: RefLike[] }[] = [];
@@ -100,7 +101,7 @@ export const ChapterReferences = memo(function ChapterReferences({ refs, hidden,
         })}
       </div>
       {folds ? (
-        <button type="button" className="b-fold" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+        <button type="button" className="b-fold" aria-expanded={all} onClick={toggleAll}>
           {all ? 'Show fewer' : `Show all ${refs.length} references`}<Icon name={all ? 'up' : 'down'} size={13} />
         </button>
       ) : null}

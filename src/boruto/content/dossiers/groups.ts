@@ -1,5 +1,5 @@
 import type { Dossier } from './schema.ts';
-import { G, at, ch, from, p, reading, tbv } from './kit.ts';
+import { G, at, ch, from, p, reading, tbv, topic } from './kit.ts';
 
 /** Organisation dossiers. Research pass of 8 December 2026 (see people.ts for method). */
 
@@ -13,8 +13,8 @@ export const groupDossiers: Dossier[] = [
       {
         dimension: 'origin', title: 'Origins',
         text: [
-          p('Kara first reaches Team 7 as a name, during the guard mission against the Mujina Bandits (volume 4). Its people appear one by one after that, each of them stronger than the last.'),
-          p('Its true founder is Isshiki Ōtsutsuki. Living on through Jigen’s body, he built Kara to find him a vessel able to carry his rebirth, and to keep his plans for this world moving.', at(47)),
+          topic('First contact with Team 7', p('Kara first reaches Team 7 as a name, during the guard mission against the Mujina Bandits (volume 4). Its people appear one by one after that, each of them stronger than the last.')),
+          topic('The founder’s purpose', p('Its true founder is Isshiki Ōtsutsuki. Living on through Jigen’s body, he built Kara to find him a vessel able to carry his rebirth, and to keep his plans for this world moving.', at(47))),
         ],
       },
       {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import { atlasIdOf } from '@/boruto/atlas/model';
 import { borutoEntry } from '@/boruto/content/catalogue';
@@ -11,6 +11,7 @@ import { getVisibleEntity } from '@/database/repository';
 import { useUser } from '@/store/user';
 import { narutoCounterpart } from '@/universe/access';
 
+import { useReadingFold } from '../../useReadingFold';
 import { Link } from '../../../router/router';
 import { recordRoute, type Route } from '../../../router/routes';
 import { Icon } from '../../../ui/Icon';
@@ -19,7 +20,9 @@ import { HiddenLine } from '../../chapters/References';
 import { EntryRow, LinkGroup, LinkRow } from '../../ui/Cards';
 import { BEmpty, BLinkButton, LockedCard, MonoTag, Panel, SectionHeader } from '../../ui/Kit';
 
-import { DossierBody, DossierSources, hasDossierSources, hiddenText, useDossierSections } from './Dossier';
+import { DossierBody, DossierSources, hiddenText } from './Dossier';
+import { Contents } from './Contents';
+import './reading.css';
 import { EntryHeader } from './Header';
 import { EventRecord } from './EventRecord';
 import { useReadProgress } from './progress';
@@ -54,16 +57,9 @@ function Entry({ entry }: { entry: BorutoEntry }) {
   const overview = visible(entry.overview, spoilers);
   const hiddenParas = entry.overview.length - overview.length;
   const facts = visible(entry.facts, spoilers);
-  const sections = useDossierSections(entry.id);
   const network = NETWORK_KINDS.includes(entry.kind) ? entry.id : undefined;
   const ability = entry.kind === 'ability' || entry.kind === 'artifact';
   const roster = entry.kind === 'clan' || entry.kind === 'organization' || entry.kind === 'team';
-
-  const toc = [
-    ...sections,
-    ...(links.length ? [{ key: 'links', label: 'Connections' }] : []),
-    ...(hasDossierSources(entry.id, spoilers) ? [{ key: 'refs', label: 'Where to read it' }] : []),
-  ];
 
   return (
     <article className="b-page b-entry" aria-labelledby="b-entry-title">
@@ -76,7 +72,12 @@ function Entry({ entry }: { entry: BorutoEntry }) {
         <div className="b-entry__main">
           <section className="b-prose b-entry__overview" aria-label="Overview">
             <Tags entry={entry} />
-            {overview.map((p, i) => <p key={i} className={i === 0 ? 'b-lead' : 'b-body b-ice'}>{p.text}</p>)}
+            {overview.map((p, i) => p.topic ? (
+              <div className="b-brief" key={i}>
+                <h2 className="b-strong">{p.topic}</h2>
+                <p className="b-body b-ice">{p.text}</p>
+              </div>
+            ) : <p key={i} className={i === 0 ? 'b-lead' : 'b-body b-ice'}>{p.text}</p>)}
             {hiddenParas > 0 ? <HiddenLine text={hiddenText(hiddenParas)} /> : null}
           </section>
 
@@ -84,7 +85,7 @@ function Entry({ entry }: { entry: BorutoEntry }) {
           {roster ? <Roster entry={entry} /> : null}
           {entry.kind === 'era' ? <EraEvents entry={entry} /> : null}
 
-          <DossierBody id={entry.id} />
+          <DossierBody id={entry.id} links={links} />
 
           <Connections entry={entry} links={links} network={network} />
 
@@ -99,12 +100,7 @@ function Entry({ entry }: { entry: BorutoEntry }) {
             </section>
           ) : null}
           {entry.place ? <AtlasLocator entry={entry} /> : null}
-          {toc.length > 1 ? (
-            <nav aria-label="On this page" className="b-toc">
-              <p className="b-label b-muted">On this page</p>
-              <ol>{toc.map((t) => <li key={t.key}><a href={`#${t.key}`} onClick={(e) => { e.preventDefault(); document.getElementById(t.key)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{t.label}</a></li>)}</ol>
-            </nav>
-          ) : null}
+          <Contents id={entry.id} />
           {entry.canonical ? <CrossUniverse entry={entry} /> : null}
         </aside>
       </div>
@@ -157,7 +153,7 @@ function AbilityBody({ entry }: { entry: BorutoEntry }) {
       ) : null}
       {users.length ? (
         <section className="b-esec">
-          <SectionHeader index="USERS" title={karma ? 'Bearers' : 'Known users'} />
+          <SectionHeader index="USERS" title={karma ? 'Directory of bearers' : 'Known users'} />
           <LinkGroup>{users.map((u) => <LinkRow key={u.entry.id} entry={u.entry} note={u.note} showType={u.entry.kind !== 'character'} contextEra={entry.era} />)}</LinkGroup>
         </section>
       ) : null}
@@ -229,7 +225,7 @@ function Connections({ entry, links, network }: { entry: BorutoEntry; links: Con
 }
 
 function ConnectionGroup({ label, items, showType, contextEra }: { label: string; items: Connection[]; showType: boolean; contextEra: BorutoEntry['era'] }) {
-  const [open, setOpen] = useState(false);
+  const [open, toggleGroup] = useReadingFold('connections-' + label);
   const folds = items.length > FOLD_AFTER;
   const shown = folds && !open ? items.slice(0, FOLDED) : items;
   return (
@@ -238,7 +234,7 @@ function ConnectionGroup({ label, items, showType, contextEra }: { label: string
         {shown.map((l) => <LinkRow key={l.entry.id} entry={l.entry} note={l.note} showType={showType} contextEra={contextEra} />)}
       </LinkGroup>
       {folds ? (
-        <button type="button" className="b-fold" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        <button type="button" className="b-fold" aria-expanded={open} onClick={toggleGroup}
           aria-label={open ? `Show fewer ${label.toLowerCase()}` : `Show all ${items.length} ${label.toLowerCase()}`}>
           {open ? 'Show fewer' : `Show all ${items.length}`}<Icon name={open ? 'up' : 'down'} size={13} />
         </button>

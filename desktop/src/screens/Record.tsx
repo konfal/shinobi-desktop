@@ -23,6 +23,7 @@ import { Chip, EditorialLabel } from '../ui/Editorial';
 import { EntityCard, EntityRow } from '../ui/EntityCard';
 import { Icon } from '../ui/Icon';
 import { EmptyState } from '../ui/States';
+import { RecordBattles } from './battles/RecordBattles';
 import { Gallery, RecordPanel, RelatedExperiences, relatedFor } from './recordExtras';
 import { HistoryLinks } from './timeline/kit';
 import { JutsuLab } from './arena/Stages';
@@ -196,6 +197,7 @@ function CharacterRecord({ c }: { c: Character }) {
           </Block>
         ) : null}
         <HistoryLinks entity={{ kind: 'character', id: c.id }} />
+        <RecordBattles filter={{ character: c.id }} name={c.name} />
         <Gallery entity={{ kind: 'character', id: c.id }} />
         {/* Chronicle, network and timeline have their own links above; these are the other ways in. */}
         <RelatedExperiences links={relatedFor({ kind: 'character', id: c.id }, c.name, ['chronicle', 'network', 'timeline'])} />
@@ -255,6 +257,7 @@ function JutsuRecord({ j }: { j: Jutsu }) {
             <div className="card-grid card-grid--compact">{v.related.map((e) => <EntityCard key={keyOf(e)} entity={e} />)}</div>
           </Block>
         ) : null}
+        <RecordBattles filter={{ ability: j.id }} name={j.name} />
         <Gallery entity={{ kind: 'jutsu', id: j.id }} title="Visual references" />
       </>}
       side={<>

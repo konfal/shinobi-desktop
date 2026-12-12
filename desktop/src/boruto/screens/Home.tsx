@@ -217,16 +217,13 @@ function readSnapshot() {
 }
 
 /**
- * Discover Something New: two curated, image-led spotlights a day
- * (content/discover.ts); "See more" adds two more after them, the first two
- * never changing. The history snapshot is taken when Home opens and
+ * Show all daily spotlights. The history snapshot is taken when Home opens and
  * refreshed only when the day changes (checked when the window regains
  * focus) or progress changes, so cards never shuffle while reading.
  */
 function DiscoverSomethingNew() {
   const spoilers = useBoruto((s) => s.spoilers);
   const [snapshot, setSnapshot] = useState(readSnapshot);
-  const [more, setMore] = useState(false);
   useEffect(() => {
     const onFocus = () => setSnapshot((prev) => (prev.day === dayIndex() ? prev : readSnapshot()));
     window.addEventListener('focus', onFocus);
@@ -234,20 +231,14 @@ function DiscoverSomethingNew() {
   }, []);
   const all = useMemo(() => discoverSection({ progress: spoilers, history: snapshot.history, day: snapshot.day }, DISCOVER_MAX), [spoilers, snapshot]);
   if (!all.length) return null;
-  const shown = more ? all : all.slice(0, 2);
   return (
     <section className="b-home__section" aria-labelledby="b-discover">
       <div className="b-discover__head">
         <Icon name="spark" size={22} className="b-accent" />
         <h2 className="b-heading" id="b-discover">Discover Something New</h2>
-        {all.length > 2 ? (
-          <button type="button" className="b-action" aria-expanded={more} onClick={() => setMore((m) => !m)}>
-            <span>{more ? 'Show less' : 'See more'}</span><Icon name="arrow" size={14} />
-          </button>
-        ) : null}
       </div>
-      <div className="b-grid b-grid--spot" data-count={shown.length}>
-        {shown.map((d) => <SpotlightCard key={d.entry.id} item={d} />)}
+      <div className="b-grid b-grid--spot" data-count={all.length}>
+        {all.map((d) => <SpotlightCard key={d.entry.id} item={d} />)}
       </div>
     </section>
   );

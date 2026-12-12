@@ -62,7 +62,9 @@ export function AppShell({ children }: { children: (route: ReturnType<typeof use
 
   // In Boruto the reader's context (spoilers, saved, recent) lives in My Boruto; the column stays only on Home,
   // so archives, the network and the atlas get the whole width of an ultrawide window.
-  const context = showsContextColumn(cls) && (universe !== 'boruto' || (route.name === 'boruto' && route.page.screen === 'home'));
+  // Battle Intelligence is a reading surface: its pages take the whole width (spoiler setting stays in the top bar).
+  const focused = route.name === 'battles' || route.name === 'battle';
+  const context = showsContextColumn(cls) && !focused && (universe !== 'boruto' || (route.name === 'boruto' && route.page.screen === 'home'));
   return (
     <div className="app" data-nav={navMode} data-wc={cls} data-context={context || undefined} data-universe={universe}>
       {universe === 'boruto' ? <BorutoSky /> : null}

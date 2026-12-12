@@ -14,11 +14,11 @@ export const characters: BorutoEntry[] = [
     sources: ['manga', 'anime', 'tbv'],
     overview: [
       p('Son of Naruto Uzumaki and Hinata Hyūga, Boruto grows up in a modern Konoha in the shadow of a father the whole world admires. He joins Team 7 under Konohamaru with Sarada Uchiha and Mitsuki, and trains under Sasuke Uchiha.'),
-      p('During the attack on the Chūnin Exams, Momoshiki Ōtsutsuki leaves a mark on Boruto’s right palm: a Karma.', G.momoshiki),
-      p('After Eida’s Omnipotence rewrites what almost everyone remembers, Boruto is believed to be the one who attacked his own family, and he leaves Konoha with Sasuke.', G.omnipotence),
-      p('Three years later he returns, older and trained on the road, with Kashin Koji as his new teacher.', G.tbvStart),
-      p('To stand a chance against the Shinju he strikes a bargain with Momoshiki, who lets him use the Karma without taking him over — for now.', tbv(29)),
-      p('He reaches Code’s hideout to rescue Sarada, and together they strike Code down with Ōhirume and Uzuhiko.', tbv(39)),
+      { ...p('During the attack on the Chūnin Exams, Momoshiki Ōtsutsuki leaves a mark on Boruto’s right palm: a Karma.', G.momoshiki), topic: 'The mark' },
+      { ...p('After Eida’s Omnipotence rewrites what almost everyone remembers, Boruto is believed to be the one who attacked his own family, and he leaves Konoha with Sasuke.', G.omnipotence), topic: 'A changed past' },
+      { ...p('Three years later he returns, older and trained on the road, with Kashin Koji as his new teacher.', G.tbvStart), topic: 'Return to Konoha' },
+      { ...p('To stand a chance against the Shinju he strikes a bargain with Momoshiki, who lets him use the Karma without taking him over — for now.', tbv(29)), topic: 'A temporary pact' },
+      { ...p('He reaches Code’s hideout to rescue Sarada, and together they strike Code down with Ōhirume and Uzuhiko.', tbv(39)), topic: 'The rescue' },
     ],
     facts: [
       { label: 'Village', value: 'Konohagakure' },

@@ -1,5 +1,5 @@
 import type { Dossier } from './schema.ts';
-import { G, at, ch, from, p, reading, tbv } from './kit.ts';
+import { G, at, ch, from, p, reading, tbv, topic } from './kit.ts';
 
 /**
  * Pass 10 — the dōjutsu and the Rasengan family. Research of 8 December 2026
@@ -286,9 +286,9 @@ export const eyeAndRasenganDossiers: Dossier[] = [
       {
         dimension: 'mechanics', title: 'How it works',
         text: [
-          p('A sphere of chakra spun in many directions at once and held in the palm. It needs no hand seals and no change of nature — it is pure shape transformation — but keeping chakra moving every way at once is hard to learn, and the sphere is only as strong as the chakra behind it.'),
-          p('It is taught in three steps — burst a water balloon, burst a rubber ball, contain the spin — the method Jiraiya used with Naruto, Naruto with Konohamaru, and Konohamaru with Boruto (chapter 2).'),
-          p('Once learned it looks much the same for everyone; only its size differs. Boruto’s first is very small, and grows towards the size of his hand.'),
+          topic('Shape transformation', p('A sphere of chakra spun in many directions at once and held in the palm. It needs no hand seals and no change of nature — it is pure shape transformation — but keeping chakra moving every way at once is hard to learn, and the sphere is only as strong as the chakra behind it.')),
+          topic('Training in three stages', p('It is taught in three steps — burst a water balloon, burst a rubber ball, contain the spin — the method Jiraiya used with Naruto, Naruto with Konohamaru, and Konohamaru with Boruto (chapter 2).')),
+          topic('Size and control', p('Once learned it looks much the same for everyone; only its size differs. Boruto’s first is very small, and grows towards the size of his hand.')),
         ],
       },
       {

@@ -35,6 +35,10 @@ export const continuity = z.enum(['manga', 'tbv', 'anime', 'anime-only', 'anime-
 export const dossierParagraph = z.object({
   text: z.string().min(1),
   gate: borutoGate.optional(),
+  /** Optional desktop subtopic. It inherits this paragraph’s visibility. */
+  topic: z.string().min(1).optional(),
+  /** Display only matching, already visible catalogue connections. */
+  related: z.array(slug).optional(),
   continuity: continuity.optional(),
   /**
    * True when this is the dossier's reading of the story rather than

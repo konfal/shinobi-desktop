@@ -36,6 +36,8 @@ export const ARCHIVE_NAV: NavItem[] = ARCHIVE_SECTIONS.map((section, i) => ({
 /** Experiences, in registry order, added here as each reaches the desktop. */
 export const EXPERIENCE_NAV: NavItem[] = [
   { key: 'world', label: 'World Atlas', kanji: '界', to: { name: 'world' }, hint: 'The map of the shinobi world' },
+  // Key matches navKeyFor (meta.ts), which already files every battles route under 'battles'.
+  { key: 'battles', label: 'Battle Intelligence', kanji: '戦', to: { name: 'battles' }, hint: 'How the great fights were fought, chapter by chapter' },
   { key: 'timeline', label: 'Living Timeline', kanji: '歴', to: { name: 'timeline' }, hint: 'History in order, with causes and lessons' },
   { key: 'manga', label: 'Manga Archive', kanji: '漫', to: { name: 'manga' }, hint: 'All 700 chapters, explained' },
   { key: 'intel', label: 'Investigation Division', kanji: '捜', to: { name: 'intel' }, hint: 'Solve original cases' },

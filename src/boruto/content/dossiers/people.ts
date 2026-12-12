@@ -1,5 +1,5 @@
 import type { Dossier } from './schema.ts';
-import { G, at, ch, from, p, reading, tbv } from './kit.ts';
+import { G, at, ch, from, p, reading, tbv, topic } from './kit.ts';
 
 /**
  * Character dossiers. Research pass of 8 December 2026: built on the
@@ -20,8 +20,8 @@ export const peopleDossiers: Dossier[] = [
       {
         dimension: 'background', title: 'Son of the Seventh',
         text: [
-          p('Boruto is the elder child of Naruto Uzumaki and Hinata Hyūga; his sister Himawari is younger. He grows up in a Konoha of trains, screens and long peace — and in a home where his father is almost never present, because the Hokage belongs to the whole village.'),
-          p('That absence is where his story starts. He resents it openly, and when Sasuke Uchiha returns to the village he asks to become Sasuke’s student, partly to find a way to beat his father (chapters 1–2).'),
+          topic('Family life in Konoha', p('Boruto is the elder child of Naruto Uzumaki and Hinata Hyūga; his sister Himawari is younger. He grows up in a Konoha of trains, screens and long peace — and in a home where his father is almost never present, because the Hokage belongs to the whole village.'), 'naruto-uzumaki', 'hinata-uzumaki'),
+          topic('Looking for a teacher', p('That absence is where his story starts. He resents it openly, and when Sasuke Uchiha returns to the village he asks to become Sasuke’s student, partly to find a way to beat his father (chapters 1–2).'), 'sasuke-uchiha'),
         ],
       },
       {
@@ -37,15 +37,15 @@ export const peopleDossiers: Dossier[] = [
           {
             heading: 'Momoshiki', gate: G.momoshiki,
             text: [
-              p('Momoshiki and Kinshiki Ōtsutsuki attack the exam finals and carry Naruto away. Boruto joins Sasuke and the other four Kage to bring him back, and the fight ends with father and son striking Momoshiki together with one giant Rasengan.'),
+              { ...p('Momoshiki and Kinshiki Ōtsutsuki attack the exam finals and carry Naruto away. Boruto joins Sasuke and the other four Kage to bring him back, and the fight ends with father and son striking Momoshiki together with one giant Rasengan.'), related: ['momoshiki-otsutsuki'] },
               p('Before he dies, Momoshiki leaves a mark on Boruto’s right palm. Boruto, for his part, decides what kind of shinobi he wants to be: one who supports the Hokage from the shadows, as Sasuke does (chapters 5–10).'),
             ],
           },
           {
             heading: 'Karma and Kawaki', gate: G.kara,
             text: [
-              p('On a guard mission his team is ambushed by Ao, a veteran rebuilt with Kara’s technology; the fight costs a comrade his life and forces Boruto to accept the scientific tools he had refused. When Kashin Koji attacks, the mark on his palm spreads and absorbs the technique. It is a Karma (chapters 16–23).'),
-              p('Kawaki, another Karma bearer who escaped Kara, comes to live with the Uzumaki. The two marks resonate, the two boys clash constantly, and then they begin to train their Karma together (chapters 24–31).', G.kawaki),
+              { ...p('On a guard mission his team is ambushed by Ao, a veteran rebuilt with Kara’s technology; the fight costs a comrade his life and forces Boruto to accept the scientific tools he had refused. When Kashin Koji attacks, the mark on his palm spreads and absorbs the technique. It is a Karma (chapters 16–23).'), related: ['karma'] },
+              { ...p('Kawaki, another Karma bearer who escaped Kara, comes to live with the Uzumaki. The two marks resonate, the two boys clash constantly, and then they begin to train their Karma together (chapters 24–31).', G.kawaki), related: ['kawaki'] },
               p('With Naruto sealed away by Kara’s leader, Boruto, Sarada, Mitsuki and Kawaki go to rescue him. When Boruto is struck down, Momoshiki manifests through his body, takes Naruto’s chakra and kills Boro: the first time the will inside the Karma acts on its own (chapters 40–43).', at(43)),
             ],
           },
@@ -91,8 +91,8 @@ export const peopleDossiers: Dossier[] = [
       {
         dimension: 'personality', title: 'Who he is',
         text: [
-          p('Early Boruto is cocky, impatient and quick to resent — above all his father’s absence — but loyal to his friends and unable to leave someone in danger. His wish to be seen by his father drives his first mistakes.'),
-          p('Momoshiki’s defeat turns that resentment into a goal of his own: not to become Hokage, but to stand behind one.', G.momoshiki),
+          topic('Loyalty and impatience', p('Early Boruto is cocky, impatient and quick to resent — above all his father’s absence — but loyal to his friends and unable to leave someone in danger. His wish to be seen by his father drives his first mistakes.')),
+          topic('A goal of his own', p('Momoshiki’s defeat turns that resentment into a goal of his own: not to become Hokage, but to stand behind one.', G.momoshiki)),
           reading('By the Code era the boy who wanted his father’s attention has become someone who would rather die than be used against the people he loves. Asking Kawaki to kill him is the clearest statement of that change.', at(67)),
           reading('After the time skip he keeps the truth about himself back and lets people believe the worst while he works to protect them — closer to the role Sasuke played for Naruto than to the boy of the first chapters.', tbv(16)),
         ],
@@ -100,22 +100,22 @@ export const peopleDossiers: Dossier[] = [
       {
         dimension: 'abilities', title: 'Abilities and fighting style',
         text: [
-          p('A quick, inventive fighter who leans on speed and Shadow Clones. His Rasengan comes from Sasuke’s first condition for teaching him.'),
-          p('His own variation, the Vanishing Rasengan, fades from sight before it hits.', at(7, 66)),
-          p('The Karma lets him absorb techniques aimed at him and draw on strength beyond his own, at the cost of drawing Momoshiki closer to the surface.', G.kara),
-          p('In the Code era his right eye shows Momoshiki’s Byakugan.', at(67)),
-          p('After the time skip he fights with a sword and Rasengan Uzuhiko, a compressed Rasengan that damages its target from within. He travels by the Flying Raijin, using markers such as a scout toad, and Koji’s gift of prescience lets him foresee fragments of what is coming.', G.tbvStart),
+          topic('Speed and Shadow Clones', p('A quick, inventive fighter who leans on speed and Shadow Clones. His Rasengan comes from Sasuke’s first condition for teaching him.')),
+          topic('Vanishing Rasengan', p('His own variation, the Vanishing Rasengan, fades from sight before it hits.', at(7, 66)), 'vanishing-rasengan'),
+          topic('The cost of absorption', p('The Karma lets him absorb techniques aimed at him and draw on strength beyond his own, at the cost of drawing Momoshiki closer to the surface.', G.kara), 'karma'),
+          topic('Byakugan', p('In the Code era his right eye shows Momoshiki’s Byakugan.', at(67))),
+          topic('Techniques learned on the road', p('After the time skip he fights with a sword and Rasengan Uzuhiko, a compressed Rasengan that damages its target from within. He travels by the Flying Raijin, using markers such as a scout toad, and Koji’s gift of prescience lets him foresee fragments of what is coming.', G.tbvStart), 'rasengan-uzuhiko'),
           p('Sumire upgrades his sword before the Mamushi attack.', tbv(28)),
         ],
       },
       {
         dimension: 'relationships', title: 'The people around him',
         text: [
-          p('Naruto is the father he resented and learned to respect. Sasuke is his teacher. Sarada and Mitsuki are his teammates under Konohamaru.'),
-          p('After Omnipotence, Sasuke becomes his companion in exile.', G.omnipotence),
-          p('Kawaki is first a rival under the same roof, then a brother, and the boy who takes his place in everyone’s memory.', G.omnipotence),
-          p('Sarada is one of the very few whose memories are untouched; she trusts him when the village does not. Mitsuki, believing the rewritten past, attacks him as his greatest enemy. Himawari still insists that the brother she knows did nothing wrong.', tbv(39)),
-          p('Kashin Koji becomes his second teacher, and Shikamaru — acting Hokage — his secret ally.', tbv(16)),
+          topic('Family and Team 7', p('Naruto is the father he resented and learned to respect. Sasuke is his teacher. Sarada and Mitsuki are his teammates under Konohamaru.'), 'naruto-uzumaki', 'team-7'),
+          topic('A teacher in exile', p('After Omnipotence, Sasuke becomes his companion in exile.', G.omnipotence), 'sasuke-uchiha'),
+          topic('From rival to brother', p('Kawaki is first a rival under the same roof, then a brother, and the boy who takes his place in everyone’s memory.', G.omnipotence), 'kawaki'),
+          topic('Divided loyalties', p('Sarada is one of the very few whose memories are untouched; she trusts him when the village does not. Mitsuki, believing the rewritten past, attacks him as his greatest enemy. Himawari still insists that the brother she knows did nothing wrong.', tbv(39)), 'sarada-uchiha', 'mitsuki', 'himawari-uzumaki'),
+          topic('New allies', p('Kashin Koji becomes his second teacher, and Shikamaru — acting Hokage — his secret ally.', tbv(16)), 'kashin-koji'),
         ],
       },
       {
@@ -175,8 +175,8 @@ export const peopleDossiers: Dossier[] = [
       {
         dimension: 'background', title: 'Where he comes from', gate: G.kawaki,
         text: [
-          p('Kawaki was not born into Kara. He grew up with an abusive father, who sold him to Kara’s leader, Jigen. Kara experimented on him and branded him with a Karma, to make him a vessel (chapters 24–27).'),
-          p('Kara’s scientists also modified his body with microscopic scientific tools, which let him reshape his arm into weapons.'),
+          topic('Life before Kara', p('Kawaki was not born into Kara. He grew up with an abusive father, who sold him to Kara’s leader, Jigen. Kara experimented on him and branded him with a Karma, to make him a vessel (chapters 24–27).')),
+          topic('Scientific modifications', p('Kara’s scientists also modified his body with microscopic scientific tools, which let him reshape his arm into weapons.')),
         ],
       },
       {

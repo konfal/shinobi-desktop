@@ -4,6 +4,10 @@ import type { Continuity, DossierParagraph } from './schema.ts';
 
 export { G, at, p, tbv } from '../kit.ts';
 
+/** Attach presentation to its source passage, never to its position after filtering. */
+export const topic = (title: string, paragraph: DossierParagraph, ...related: string[]): DossierParagraph =>
+  ({ ...paragraph, topic: title, ...(related.length ? { related } : {}) });
+
 /** The dossier's reading of the story, not something it states. Shown with a marker. */
 export const reading = (text: string, gate?: BorutoGate): DossierParagraph => (gate ? { text, gate, interpretation: true } : { text, interpretation: true });
 
