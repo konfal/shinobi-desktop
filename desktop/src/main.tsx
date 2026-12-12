@@ -1,7 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { App } from './app/App';
+// The shared stylesheets come before App: a production build orders CSS by
+// first import, and screen-level sheets (boruto/screens/entry/reading.css)
+// must follow boruto.css as they do in dev, or its rules override them.
 import './design/global.css';
 import './design/manga.css';
 import './design/features.css';
@@ -16,6 +18,7 @@ import './design/updates.css';
 import './design/account.css';
 import './design/battles.css';
 import './design/boruto.css';
+import { App } from './app/App';
 import { applyBorutoTheme } from './boruto/theme';
 import { applyTheme } from './design/theme';
 import { prepareJournal } from './platform/journalDb';
