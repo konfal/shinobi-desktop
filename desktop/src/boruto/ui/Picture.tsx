@@ -127,9 +127,12 @@ export const BorutoImage = memo(function BorutoImage({ entry, placement, frame, 
  * An entry's picture in a list row, composed for what the entry is (phone:
  * BorutoRowArt): a circle for a person, 2:1 for a group, a 4:3 plate for a
  * technique or object, 16:9 for places and events. `height` sets the row's
- * rhythm; the width follows the composition.
+ * rhythm; the width follows the composition. `fill` draws the same picture,
+ * with the same fit and focal rules, filling a frame its parent sizes at the
+ * row's proportions (the desktop's archive tiles): larger, never another
+ * picture or another crop rule.
  */
-export const RowArt = memo(function RowArt({ entry, height = 60, width }: { entry: BorutoEntry; height?: number; width?: number }) {
+export const RowArt = memo(function RowArt({ entry, height = 72, width, fill }: { entry: BorutoEntry; height?: number; width?: number; fill?: boolean }) {
   const layout = ROW_LAYOUT[entry.kind];
   const f = ROW_FRAME[layout];
   const w = width ?? Math.round(height * f.aspect);
@@ -139,7 +142,7 @@ export const RowArt = memo(function RowArt({ entry, height = 60, width }: { entr
   const show = image && load.state !== 'failed' ? image : undefined;
   const p = rowPresentation(layout, show);
   return (
-    <div className="b-rowart" data-shape={f.shape} style={{ width: w, height: h }} aria-hidden="true">
+    <div className="b-rowart" data-shape={f.shape} data-fill={fill || undefined} style={fill ? { aspectRatio: f.aspect } : { width: w, height: h }} aria-hidden="true">
       {!show || load.state !== 'loaded' ? <KanjiPlaceholder kanji={entry.kanji} placement="thumbnail" shape={SHAPE[entry.kind]} framed={false} decorative /> : null}
       {show ? <Loaded image={show} fit={p.fit} focus={p.focus} alt="" onState={load.set} /> : null}
     </div>

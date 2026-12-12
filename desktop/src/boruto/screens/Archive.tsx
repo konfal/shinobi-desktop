@@ -11,7 +11,7 @@ import { useBoruto } from '@/boruto/store';
 import { navigate } from '../../router/router';
 import type { Route } from '../../router/routes';
 import { Icon } from '../../ui/Icon';
-import { AbilityCard, CharacterCard, EntryRow, RosterRow } from '../ui/Cards';
+import { ArchiveTile, CharacterCard } from '../ui/Cards';
 import { BEmpty, BLinkButton, Chip, PageHead } from '../ui/Kit';
 import { SearchField } from '../ui/SearchField';
 
@@ -21,8 +21,10 @@ const b = (page: Extract<Route, { name: 'boruto' }>['page']): Route => ({ name: 
 /**
  * One category's archive (phone: ArchiveScreen). The category decides the
  * layout (portraits, technical cards, rosters, places by land) and which
- * filters exist. On the desktop the filters and sort stand in a column
- * beside the list instead of a sheet, so every choice is visible at once.
+ * filters exist. On the desktop every choice stays visible at once, in one
+ * compact bar above the results rather than a sheet or a side column, so
+ * the results take the window's width: pictures are shown large enough to
+ * recognise who and what they show (ArchiveTile), not as row thumbnails.
  * There is no Events archive: old links land in the Chronicle.
  */
 export function BorutoArchive({ category: raw, type, placeKind, q }: { category: string; type?: string; placeKind?: string; q?: string }) {
@@ -96,7 +98,7 @@ function Archive({ category, initial }: { category: ArchiveCategory; initial: { 
   );
 
   return (
-    <div className="b-page">
+    <div className="b-page b-page--wide b-archive-page">
       <PageHead eyebrow={`Archive · ${meta.kanji}`} title={meta.title} lead={meta.description}>
         <div className="b-archive__tools">
           <SearchField value={query} onChange={setQuery} onSubmit={() => pushSearch(query)} placeholder={`Search ${meta.title.toLowerCase()}…`} label={`Search ${meta.title} only`} />
@@ -105,7 +107,7 @@ function Archive({ category, initial }: { category: ArchiveCategory; initial: { 
       </PageHead>
 
       <div className="b-archive">
-        <aside className="b-archive__filters" aria-label="Filter and sort">{filters}</aside>
+        <div className="b-archive__filters" role="group" aria-label="Filter and sort">{filters}</div>
         <section className="b-archive__list" aria-label={meta.title}>
           <div className="b-archive__count">
             <span className="b-mono-sm b-muted" role="status">{result.open.length} {result.open.length === 1 ? 'entry' : 'entries'}{searching ? ' · by relevance' : ''}</span>
@@ -131,8 +133,7 @@ function Archive({ category, initial }: { category: ArchiveCategory; initial: { 
 /** Lays entries out for the category: people as portraits, abilities as technical cards, groups as rosters, places under their land. */
 function Entries({ layout, list, searching }: { layout: (typeof CATEGORY_META)[ArchiveCategory]['layout']; list: BorutoEntry[]; searching: boolean }) {
   if (layout === 'portraits') return <div className="b-grid b-grid--portraits b-grid--archive">{list.map((e) => <CharacterCard key={e.id} entry={e} />)}</div>;
-  if (layout === 'technical') return <div className="b-grid b-grid--cards">{list.map((e) => <AbilityCard key={e.id} entry={e} />)}</div>;
-  if (layout === 'roster') return <div className="b-grid b-grid--rows">{list.map((e) => <RosterRow key={e.id} entry={e} />)}</div>;
+  if (layout === 'technical' || layout === 'roster') return <div className="b-grid b-grid--tiles" data-layout={layout}>{list.map((e) => <ArchiveTile key={e.id} entry={e} />)}</div>;
   if (layout === 'places' && !searching) {
     const byRegion = new Map<string, BorutoEntry[]>();
     for (const e of list) {
@@ -140,17 +141,17 @@ function Entries({ layout, list, searching }: { layout: (typeof CATEGORY_META)[A
       byRegion.set(r, [...(byRegion.get(r) ?? []), e]);
     }
     return (
-      <div className="b-stack" style={{ gap: 28 }}>
+      <div className="b-stack" style={{ gap: 40 }}>
         {[...byRegion.entries()].map(([r, items]) => (
-          <section key={r} aria-label={r} className="b-stack">
-            <div className="b-grouphead"><h3 className="b-label b-ice">{r}</h3><span className="b-mono-sm b-faint">{items.length} {items.length === 1 ? 'place' : 'places'}</span></div>
-            <div className="b-grid b-grid--rows">{items.map((e) => <EntryRow key={e.id} entry={e} note={e.place ? `${e.place.region} · ${e.tagline}` : e.tagline} />)}</div>
+          <section key={r} aria-label={r} className="b-stack" style={{ gap: 16 }}>
+            <div className="b-grouphead b-grouphead--land"><h3 className="b-subheading">{r}</h3><span className="b-mono-sm b-muted">{items.length} {items.length === 1 ? 'place' : 'places'}</span></div>
+            <div className="b-grid b-grid--tiles" data-layout="environment">{items.map((e) => <ArchiveTile key={e.id} entry={e} />)}</div>
           </section>
         ))}
       </div>
     );
   }
-  return <div className="b-grid b-grid--rows">{list.map((e) => <EntryRow key={e.id} entry={e} note={layout === 'places' && e.place ? `${e.place.region} · ${e.tagline}` : undefined} />)}</div>;
+  return <div className="b-grid b-grid--tiles">{list.map((e) => <ArchiveTile key={e.id} entry={e} note={layout === 'places' && e.place ? `${e.place.region} · ${e.tagline}` : undefined} />)}</div>;
 }
 
 function FilterLine({ label, any, options, value, onChange }: { label: string; any: string; options: { key: string; label: string }[]; value?: string; onChange: (v: string | undefined) => void }) {

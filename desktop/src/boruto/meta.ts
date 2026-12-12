@@ -23,7 +23,8 @@ export const BORUTO_PRIMARY: NavItem[] = [
   { key: 'b:explore', label: 'Explore', to: b({ screen: 'explore' }), icon: 'explore', digit: 2, hint: 'The encyclopedia: every archive' },
   { key: 'b:abilities', label: 'Abilities', kanji: '能', to: b({ screen: 'abilities' }), digit: 3, hint: 'Power systems and the Power System Explorer' },
   { key: 'b:world', label: 'World', kanji: '界', to: b({ screen: 'world' }), digit: 4, hint: 'Atlas, timeline, factions and history' },
-  { key: 'b:profile', label: 'Profile', icon: 'profile', to: b({ screen: 'profile' }), digit: 5, hint: 'Saved entries, reading history, spoilers' },
+  // The phone's Profile tab. Named for what it holds, so it is never mistaken for the shared account (sidebar foot), which is one account for both worlds.
+  { key: 'b:profile', label: 'My Boruto', kanji: '記', to: b({ screen: 'profile' }), digit: 5, hint: 'Your Boruto record: saved entries, reading history, Boruto spoilers' },
 ];
 
 export const BORUTO_ARCHIVE_NAV: NavItem[] = Object.values(CATEGORY_META).map((m, i) => ({
@@ -100,7 +101,7 @@ export function describeBorutoPage(page: BorutoPage, spoilers: BorutoProgress, n
       return { title: e ? `${e.name} · Boruto` : 'Boruto', crumbs: [HOME, EXPLORE, { label: e?.name ?? 'Beyond your progress' }] };
     }
     case 'search': return one('Search');
-    case 'profile': return one('Profile');
-    case 'spoilers': return { title: 'Boruto spoilers', crumbs: [HOME, { label: 'Profile', to: b({ screen: 'profile' }) }, { label: 'Spoiler protection' }] };
+    case 'profile': return one('My Boruto');
+    case 'spoilers': return { title: 'Boruto spoilers', crumbs: [HOME, { label: 'My Boruto', to: b({ screen: 'profile' }) }, { label: 'Spoiler protection' }] };
   }
 }

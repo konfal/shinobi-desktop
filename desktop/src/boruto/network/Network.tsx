@@ -9,7 +9,7 @@ import { BOND_STYLE, STAGE } from '@/boruto/network/style';
 import { useBoruto } from '@/boruto/store';
 import { getVisibleEntity } from '@/database/repository';
 import { emphasis, paintOrder } from '@/features/relationships/focus';
-import { fitCamera, halfExtents } from '@/features/relationships/layout';
+import { halfExtents } from '@/features/relationships/layout';
 import { useUser } from '@/store/user';
 import { narutoCounterpart } from '@/universe/access';
 
@@ -21,15 +21,23 @@ import { StarField } from '../ui/Celestial';
 import { BEmpty } from '../ui/Kit';
 import { BorutoImage } from '../ui/Picture';
 
+import { stageFit } from './fit';
+
 const b = (page: Extract<Route, { name: 'boruto' }>['page']): Route => ({ name: 'boruto', page });
-const MIN_FIT = 0.6;
 const MIN_ZOOM = 0.45;
-const MAX_ZOOM = 2.5;
+/** Above the opening fit (up to 2.2×), so the reader can still zoom in on a face or a name. */
+const MAX_ZOOM = 4;
 const ARROW = 7;
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-/** Where the reader had walked in each network (keyed by the person it opened on), kept across Back. */
-const walks = new Map<string, { trail: string[]; only?: BondCategory }>();
+/**
+ * Where the reader had walked in each network (keyed by the person it opened
+ * on), kept across Back: the trail, the bond filter, and the camera (zoom and
+ * pan) with the stage size and centre it was set for, so returning from a
+ * profile shows the network exactly as it was left.
+ */
+interface SavedCamera { scale: number; tx: number; ty: number; w: number; h: number; center: string }
+const walks = new Map<string, { trail: string[]; only?: BondCategory; cam?: SavedCamera }>();
 
 /** /boruto/network/:id (phone: NetworkRoute): the network around a visible person or group; honest states otherwise. */
 export function BorutoNetwork({ id }: { id: string }) {
@@ -66,7 +74,7 @@ function Network({ initial, resolve }: { initial: BorutoEntry; resolve: (id: str
   const saved = walks.get(initial.id);
   const [trail, setTrail] = useState<string[]>(saved?.trail ?? [initial.id]);
   const [only, setOnly] = useState<BondCategory | undefined>(saved?.only);
-  useEffect(() => { walks.set(initial.id, { trail, only }); }, [initial.id, trail, only]);
+  useEffect(() => { walks.set(initial.id, { ...walks.get(initial.id), trail, only }); }, [initial.id, trail, only]);
   const path = trail.filter((id) => !!resolve(id));
   const center = resolve(path[path.length - 1] ?? initial.id) ?? initial;
   const naruto = useUser((s) => s.progress);
@@ -75,7 +83,8 @@ function Network({ initial, resolve }: { initial: BorutoEntry; resolve: (id: str
 
   /* stage size */
   const stageRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 900, h: 600 });
+  // Unknown until the stage is measured; the camera is fitted (or restored) only for the real size.
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
@@ -83,11 +92,12 @@ function Network({ initial, resolve }: { initial: BorutoEntry; resolve: (id: str
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const W = size.w;
-  const H = size.h;
+  const W = size?.w ?? 900;
+  const H = size?.h ?? 600;
 
   const graph = useMemo(() => networkGraph(center, spoilers, { aspect: W / H, only }), [center, spoilers, W, H, only]);
-  const camera = useMemo(() => fitCamera(graph.bounds, W, H, MIN_FIT), [graph.bounds, W, H]);
+  // Fitted to the desktop stage (fit.ts): the drawing fills the canvas instead of staying at phone size.
+  const camera = useMemo(() => stageFit(graph.bounds, W, H), [graph.bounds, W, H]);
   const { hw, hh } = halfExtents(graph.bounds);
   const [picked, setPicked] = useState<string | null>(null);
   const centerKey = center.id;
@@ -104,7 +114,20 @@ function Network({ initial, resolve }: { initial: BorutoEntry; resolve: (id: str
   const [animate, setAnimate] = useState(false);
   const camRef = useRef(cam);
   camRef.current = cam;
-  useEffect(() => { setAnimate(!reduced()); setCam(camera); }, [camera]);
+  const restore = useRef(saved?.cam);
+  useEffect(() => {
+    if (!size) return;
+    const r = restore.current;
+    restore.current = undefined;
+    if (r && r.center === center.id && r.w === size.w && r.h === size.h) { setAnimate(false); setCam({ scale: r.scale, tx: r.tx, ty: r.ty }); return; }
+    setAnimate(!reduced());
+    setCam(camera);
+  }, [camera, !!size]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!size) return;
+    const w = walks.get(initial.id);
+    if (w) walks.set(initial.id, { ...w, cam: { ...cam, w: size.w, h: size.h, center: center.id } });
+  }, [cam, size, center.id, initial.id]);
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   useEffect(() => {
     const el = stageRef.current;
@@ -324,7 +347,7 @@ function NodeView({ node, size, center, dense, selected, dim, onClick }: {
   const lit = center || selected;
   return (
     <button type="button" className="b-netnode" data-dim={dim || undefined} data-lit={lit || undefined} data-selected={selected || undefined} data-center={center || undefined}
-      aria-pressed={selected} aria-label={`${node.entry.name}${node.bond ? `, ${node.bond.note}` : center ? ', centre of the network' : ''}`} onClick={onClick}>
+      title={node.entry.name} aria-pressed={selected} aria-label={`${node.entry.name}${node.bond ? `, ${node.bond.note}` : center ? ', centre of the network' : ''}`} onClick={onClick}>
       <span className="b-netnode__disc" style={{ width: size, height: size, borderRadius: r, borderColor: selected ? '#EDF5FF' : center ? 'var(--b-glow)' : tint }}>
         {lit ? <i className="b-netnode__orbit" style={{ borderRadius: node.group ? r + 7 : '50%' }} aria-hidden="true" /> : null}
         <BorutoImage entry={node.entry} placement="thumbnail" framed={false} eager={center} decorative className="b-netnode__art" style={{ borderRadius: Math.max(0, r - 2) }} />

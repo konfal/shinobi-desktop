@@ -4,6 +4,9 @@ import { beginLaunch, useUniverse, type Universe } from '@/universe/store';
 
 import { navigate } from '../router/router';
 import { formatRoute, parseRoute, type Route } from '../router/routes';
+import { opensIn, universeOfRoute } from '../router/universeRoutes';
+
+export { isSharedRoute, shellUniverse, universeOfRoute } from '../router/universeRoutes';
 
 /**
  * Which universe the desktop window shows, built on the shared universe
@@ -13,17 +16,17 @@ import { formatRoute, parseRoute, type Route } from '../router/routes';
  *   and is cleared when the app's root mounts (beginLaunch); `preferred` is
  *   remembered history and never decides where a launch opens.
  * - A route belongs to one universe (`#/boruto/...` is Boruto, everything
- *   else but the selector is Naruto), and the session follows the route the
- *   reader is on, so Back across a cross-universe link restores both the
- *   screen and the universe.
+ *   else is Naruto), except the selector and the shared screens (account,
+ *   Settings, device report; router/universeRoutes.ts), which belong to
+ *   neither and are shown in the universe the reader is already in. The
+ *   session follows the route the reader is on, so Back across a
+ *   cross-universe link restores both the screen and the universe, and
+ *   opening a shared screen never switches world.
  * - Switching universe is a push to the place the reader last was in the
  *   other world (or its Home): nothing is reset, and Back returns to where
  *   the switch was made. The phone pops its stack instead; a desktop window
  *   has browser-style history, where a push keeps both places reachable.
  */
-
-export const universeOfRoute = (route: Route): Universe | null =>
-  route.name === 'universe' ? null : route.name === 'boruto' ? 'boruto' : 'naruto';
 
 export const HOME: Record<Universe, Route> = {
   naruto: { name: 'home' },
@@ -56,7 +59,8 @@ export function useLaunch(route: Route) {
 /** The reader chose a world on the selector: enter it, on the launch deep link if it belongs there. */
 export function enterFromSelector(u: Universe) {
   useUniverse.getState().choose(u);
-  const target = launchRoute && universeOfRoute(launchRoute) === u ? launchRoute : HOME[u];
+  // A shared screen (account, Settings) opened at launch lands in whichever world is chosen.
+  const target = launchRoute && opensIn(launchRoute, u) ? launchRoute : HOME[u];
   launchRoute = undefined;
   navigate(target, { replace: true });
 }
@@ -68,7 +72,10 @@ export function switchUniverse(u: Universe) {
   navigate(place ? parseRoute(place) : HOME[u]);
 }
 
-/** Keeps `session` equal to the universe on screen (Back across worlds, links between them). */
+/** The Home of the universe the reader is in (a shared screen's way back). */
+export const currentHome = (): Route => HOME[useUniverse.getState().session ?? 'naruto'];
+
+/** Keeps `session` equal to the universe on screen (Back across worlds, links between them). A shared screen leaves it alone. */
 export function useUniverseFollowsRoute(route: Route) {
   const u = universeOfRoute(route);
   useEffect(() => {

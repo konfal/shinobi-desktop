@@ -3,10 +3,12 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useContentVersion } from '@/database/contentStore';
 import { useBoruto } from '@/boruto/store';
 import { useUser } from '@/store/user';
+import { useUniverse } from '@/universe/store';
 
 import { useDesktopDiscovery } from '../app/discoveryStore';
 import { BorutoContextPanel } from '../boruto/screens/BorutoContext';
-import { useUniverseFollowsRoute } from '../boruto/universe';
+import { BorutoSky } from '../boruto/ui/Celestial';
+import { shellUniverse, useUniverseFollowsRoute } from '../boruto/universe';
 import { useUi } from '../app/uiStore';
 import { navModeFor, showsContextColumn } from '../lib/layout';
 import { setWindowTitle } from '../platform/window';
@@ -40,7 +42,9 @@ export function AppShell({ children }: { children: (route: ReturnType<typeof use
   const navMode = navModeFor(cls, collapsed);
   const meta = describeRoute(route, progress, spoilers);
   // One shell, two universes: Boruto re-points the shell's colours at its own tokens (boruto/theme.ts).
-  const universe = route.name === 'boruto' ? 'boruto' : 'naruto';
+  // A shared screen (account, Settings) stays in the universe the reader is in: opening it never switches world.
+  const session = useUniverse((s) => s.session);
+  const universe = shellUniverse(route, session);
   useUniverseFollowsRoute(route);
   const key = formatRoute(route);
   const scroller = useRef<HTMLElement>(null);
@@ -56,9 +60,12 @@ export function AppShell({ children }: { children: (route: ReturnType<typeof use
   // Leaving compact mode closes a drawer that is no longer drawn.
   useEffect(() => { if (navMode !== 'drawer') setDrawer(false); }, [navMode, setDrawer]);
 
-  const context = showsContextColumn(cls);
+  // In Boruto the reader's context (spoilers, saved, recent) lives in My Boruto; the column stays only on Home,
+  // so archives, the network and the atlas get the whole width of an ultrawide window.
+  const context = showsContextColumn(cls) && (universe !== 'boruto' || (route.name === 'boruto' && route.page.screen === 'home'));
   return (
     <div className="app" data-nav={navMode} data-wc={cls} data-context={context || undefined} data-universe={universe}>
+      {universe === 'boruto' ? <BorutoSky /> : null}
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); scroller.current?.focus(); }}>Skip to content</a>
       <Sidebar mode={navMode} activeKey={navKeyFor(route)} canCollapse={cls === 'wide' || cls === 'ultra'} universe={universe} />
       <div className="app__main">

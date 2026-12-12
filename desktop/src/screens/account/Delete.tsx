@@ -8,6 +8,7 @@ import {
   DELETION_OTHER_DEVICES_SENTENCE, DELETION_SERVER_SENTENCE, deletionDeviceSentence, deletionDoneMessage, deletionStepLabel,
 } from '@/features/account/ui/deletionModel';
 
+import { currentHome } from '../../boruto/universe';
 import { goBack } from '../../router/router';
 import { Button, LinkButton } from '../../ui/Button';
 import { ConfirmDialog } from '../../ui/Dialog';
@@ -46,7 +47,7 @@ export function DeleteAccountScreen() {
       <AccountPage label="Delete account · 削除" title="Account deleted">
         <Banner kind="notice">{done}</Banner>
         <Note>You are signed out. Everything in SHINOBI keeps working on this computer as a guest.</Note>
-        <div><LinkButton to={{ name: 'home' }}>Back to SHINOBI</LinkButton></div>
+        <div><LinkButton to={currentHome()}>Back to SHINOBI</LinkButton></div>
       </AccountPage>
     );
   }

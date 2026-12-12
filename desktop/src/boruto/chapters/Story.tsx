@@ -1,6 +1,6 @@
-import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { aspectNumber } from '@/boruto/content/chapters/editorial';
+import { momentFrame, storyPictures } from '@/boruto/content/chapters/momentFrame';
 import { FRAME_LABEL, type ChapterStory, type MomentLinkView, type MomentView, type MomentVisualView } from '@/boruto/content/chapters/story';
 import { useContentVersion } from '@/database/contentStore';
 import { isUsable, type ImageRecord } from '@/database/media';
@@ -12,6 +12,8 @@ import { Icon } from '../../ui/Icon';
 import { entryRoute } from '../ui/Cards';
 import { SectionHeader } from '../ui/Kit';
 import { RowArt } from '../ui/Picture';
+
+import { MangaViewer } from './Viewer';
 
 /* ------------------------------------------------------------------ */
 /* Where the reader is in the story                                    */
@@ -64,9 +66,37 @@ export type StoryNavigation = ReturnType<typeof useStoryNavigation>;
 /* The story section                                                   */
 /* ------------------------------------------------------------------ */
 
-/** The chapter's introduction, then its moments in the order the manga shows them (phone: StorySection). */
+/** Opens the focused viewer on one of the chapter's pictures; the element is where focus returns on close. */
+const OpenPicture = createContext<((assetId: string, from: HTMLElement) => void) | null>(null);
+
+/** A picture the page draws: a usable registry record (the same check as hasPicture). */
+const shown = (recordId: string) => { const r = recordById(recordId); return !!r && (r.module != null || isUsable(r)); };
+
+/**
+ * The chapter's introduction, then its moments in the order the manga shows
+ * them (phone: StorySection). Owns the focused picture viewer: it opens over
+ * the page (no navigation, so the scroll position is untouched) and moves
+ * between the chapter's own pictures in story order.
+ */
 export const StorySection = memo(function StorySection({ story, nav }: { story: ChapterStory; nav: StoryNavigation }) {
+  useContentVersion();
+  const pictures = useMemo(() => storyPictures(story.moments, shown), [story]);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const open = useCallback((assetId: string, from: HTMLElement) => {
+    const i = pictures.findIndex((p) => p.assetId === assetId);
+    if (i < 0) return;
+    opener.current = from;
+    setViewing(i);
+  }, [pictures]);
+  const close = useCallback(() => {
+    setViewing(null);
+    // Back to the picture that was opened, without moving the page.
+    requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }));
+  }, []);
   return (
+    <OpenPicture.Provider value={open}>
+    {viewing !== null && pictures[viewing] ? <MangaViewer pictures={pictures} index={viewing} record={recordById} onIndex={setViewing} onClose={close} /> : null}
     <section className="b-story" ref={(el) => { nav.root.current = el; }} aria-labelledby="b-story-h">
       {story.intro ? (
         <div className="b-story__intro">
@@ -86,6 +116,7 @@ export const StorySection = memo(function StorySection({ story, nav }: { story: 
         {story.moments.map((m, i) => <Moment key={m.id} m={m} total={story.moments.length} last={i === story.moments.length - 1} />)}
       </ol>
     </section>
+    </OpenPicture.Provider>
   );
 });
 
@@ -245,32 +276,50 @@ function MomentVisual({ v }: { v: MomentVisualView }) {
 }
 
 /**
- * A moment's picture, drawn as the dashboard previews it: the slot fixes
- * the frame's proportions (space reserved before load), the record's own
- * fit and focus override the slot's. A failure leaves the alt text on the
- * frame's quiet surface, never a broken image.
+ * A moment's picture (phone: MomentVisual). Framed by the shared rule
+ * (content/chapters/momentFrame.ts): a whole-page picture takes its own
+ * proportions, so there is no empty band beside it, and an editor's crop
+ * keeps its slot and focal point. Never taller than most of the window; a
+ * tall page narrows instead, centred. The size is known from the registry
+ * before the file loads, so nothing below moves when it arrives. A failure
+ * leaves the alt text on the frame's quiet surface, never a broken image.
+ *
+ * The whole picture is a button: click (or Enter / Space) opens it in the
+ * focused viewer; a small corner mark says so without covering the art.
  */
 function MomentPicture({ v }: { v: Extract<MomentVisualView, { kind: 'image' }> }) {
   const record = recordById(v.recordId);
+  const openPicture = useContext(OpenPicture);
   const id = record && `${record.id}:${record.uri ?? String(record.module)}`;
   const [state, setState] = useState<{ id?: string; s: 'loading' | 'loaded' | 'failed' }>({ s: 'loading' });
   const s = state.id === id ? state.s : 'loading';
   if (!record || (record.module == null && !isUsable(record))) return null;
   const src = imageSrc(record);
-  const fit = record.fit ?? v.slot.fit;
-  const focus = record.focus ?? { x: 0.5, y: 0.5 };
+  const frame = momentFrame(v.slot, record);
   // The slot's optional alt text, else the editor's own subject line, so the picture is never unlabelled.
   const alt = v.slot.alt ?? v.slot.subject;
+  const canOpen = !!openPicture && !!src && s !== 'failed';
+  const style = { aspectRatio: String(frame.aspect), width: `min(100%, calc(${MAX_VH}vh * ${frame.aspect}))` };
+  const img = src && s !== 'failed' ? (
+    <img src={src} alt={canOpen ? '' : alt} loading="lazy" decoding="async" draggable={false}
+      style={{ objectFit: frame.fit, objectPosition: frame.fit === 'cover' ? `${frame.focus.x * 100}% ${frame.focus.y * 100}%` : 'center' }}
+      onLoad={() => setState({ id, s: 'loaded' })} onError={() => setState({ id, s: 'failed' })} />
+  ) : <p className="b-small b-ice b-mpic__alt">{alt}</p>;
   return (
-    <figure className="b-mpic" style={{ aspectRatio: String(aspectNumber(v.slot.aspect)) }} data-loaded={s === 'loaded' || undefined}>
-      {src && s !== 'failed' ? (
-        <img src={src} alt={alt} loading="lazy" decoding="async" draggable={false}
-          style={{ objectFit: fit, objectPosition: fit === 'cover' ? `${focus.x * 100}% ${focus.y * 100}%` : 'center' }}
-          onLoad={() => setState({ id, s: 'loaded' })} onError={() => setState({ id, s: 'failed' })} />
-      ) : <p className="b-small b-ice b-mpic__alt">{alt}</p>}
+    <figure className="b-mpic" data-fit={frame.fit} style={style} data-loaded={s === 'loaded' || undefined}>
+      {canOpen ? (
+        <button type="button" className="b-mpic__open" data-asset={v.assetId} onClick={(e) => openPicture(v.assetId, e.currentTarget)}
+          aria-label={`${alt}. Open the picture to zoom in${frame.fit === 'cover' ? ' and see the whole page' : ''}.`}>
+          {img}
+          <span className="b-mpic__mark" aria-hidden="true"><Icon name="search" size={14} /><span>{frame.fit === 'cover' ? 'Whole page' : 'Zoom'}</span></span>
+        </button>
+      ) : img}
     </figure>
   );
 }
+
+/** A moment picture is never taller than this share of the window (vh), so a whole page fits on screen with its text around it. */
+const MAX_VH = 80;
 
 function Chain({ title, steps }: { title: string; steps: { label: string; text: string }[] }) {
   return (

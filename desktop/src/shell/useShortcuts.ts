@@ -1,16 +1,18 @@
 import { useEffect } from 'react';
 
+import { useUniverse } from '@/universe/store';
+
 import { useUi } from '../app/uiStore';
 import type { NavMode } from '../lib/layout';
 import { BORUTO_ALL_NAV } from '../boruto/meta';
-import { switchUniverse } from '../boruto/universe';
+import { shellUniverse, switchUniverse } from '../boruto/universe';
 import { goBack, goForward, navigate } from '../router/router';
 import { parseRoute } from '../router/routes';
 
 import { ALL_NAV } from './nav';
 
-/** The Boruto universe is on screen: its own search and its own Ctrl+<n> destinations. */
-const inBoruto = () => parseRoute(window.location.hash).name === 'boruto';
+/** The Boruto universe is on screen (a Boruto page, or a shared screen opened from Boruto): its own search and its own Ctrl+<n> destinations. */
+const inBoruto = () => shellUniverse(parseRoute(window.location.hash), useUniverse.getState().session) === 'boruto';
 /** Search in the universe on screen: Naruto's palette, or Boruto's search page. */
 function openSearch(toggle: boolean) {
   const ui = useUi.getState();
@@ -43,7 +45,7 @@ export function useShortcuts(navMode: NavMode) {
       if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'u') {
         e.preventDefault();
         const route = parseRoute(window.location.hash);
-        if (route.name !== 'universe') switchUniverse(route.name === 'boruto' ? 'naruto' : 'boruto');
+        if (route.name !== 'universe') switchUniverse(inBoruto() ? 'naruto' : 'boruto');
         return;
       }
       if (mod && e.key === ',') { e.preventDefault(); navigate({ name: 'settings' }); return; }

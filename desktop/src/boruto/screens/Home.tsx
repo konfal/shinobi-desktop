@@ -15,7 +15,7 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { AbilityCard, BannerCard, CharacterCard, EditorialCard, entryRoute, FeatureCard, GroupCard } from '../ui/Cards';
 import { Emblem, StarField } from '../ui/Celestial';
 import { BLinkButton, LockedCard, MonoTag, SectionHeader } from '../ui/Kit';
-import { BorutoImage } from '../ui/Picture';
+import { borutoCover, BorutoImage } from '../ui/Picture';
 
 /**
  * Boruto Home on the desktop: every section of the phone's Home, in the
@@ -314,29 +314,45 @@ function ContinueExploring() {
   );
 }
 
-/** The turning points in story order on one axis: numbered, with when they happen. Locked events keep their place, not their name. */
+/**
+ * Important Events: the phone's five curated events, in story order, as a
+ * chronology a desktop reader can scan: one row per event on a lit timeline,
+ * the event's own approved hero picture beside its title when it has one
+ * (nothing is drawn in place of a picture it does not have), when it
+ * happens, what it is, and the era. Locked events keep their place in the
+ * order with an unlock hint, never their name.
+ */
 function EventsAxis({ items }: { items: Lockable[] }) {
   const ordered = [...items].sort((a, b) => (a.entry.chronology?.order ?? 0) - (b.entry.chronology?.order ?? 0));
   return (
-    <ol className="b-axis">
-      {ordered.map((it, i) => (
-        <li key={it.entry.id} className="b-axis__col" data-open={it.kind === 'open' || undefined}>
-          <span className="b-axis__mark" aria-hidden="true">
-            <span className="b-mono-sm">{String(i + 1).padStart(2, '0')}</span>
-            <i className="b-axis__node" />
-          </span>
-          {it.kind === 'open' ? (
-            <Link to={entryRoute(it.entry.id)} className="b-axis__card" aria-label={`Event ${i + 1}: ${it.entry.name}. ${it.entry.chronology?.when ?? ''}. ${it.entry.tagline}`}>
-              <span className="b-mono-sm b-accent b-clamp1">{it.entry.chronology?.when ?? (it.entry.era ? ERA_LABEL[it.entry.era] : 'Event')}</span>
-              <span className="b-subheading b-clamp2">{it.entry.name}</span>
-              <span className="b-small b-muted b-clamp3">{it.entry.tagline}</span>
-              {it.entry.era ? <span className="b-mono-sm b-faint b-axis__era">{ERA_LABEL[it.entry.era]}</span> : null}
-            </Link>
-          ) : (
-            <div className="b-axis__card b-axis__card--locked"><LockedCard compact hint={unlockHint(it.entry.gate)} /></div>
-          )}
-        </li>
-      ))}
+    <ol className="b-events">
+      {ordered.map((it, i) => {
+        const open = it.kind === 'open';
+        const art = open && borutoCover(it.entry, 'hero');
+        return (
+          <li key={it.entry.id} className="b-events__item" data-open={open || undefined}>
+            <span className="b-events__rail" aria-hidden="true">
+              <span className="b-mono b-events__n">{String(i + 1).padStart(2, '0')}</span>
+              <i className="b-events__node" />
+            </span>
+            {open ? (
+              <Link to={entryRoute(it.entry.id)} className="b-events__card" data-art={art ? true : undefined}
+                aria-label={`Event ${i + 1}: ${it.entry.name}. ${it.entry.chronology?.when ?? ''}. ${it.entry.tagline}`}>
+                {art ? <BorutoImage entry={it.entry} placement="hero" frame={16 / 9} framed={false} className="b-events__art" decorative /> : null}
+                <span className="b-events__text">
+                  <span className="b-mono b-accent b-clamp1">{it.entry.chronology?.when ?? (it.entry.era ? ERA_LABEL[it.entry.era] : 'Event')}</span>
+                  <span className="b-heading b-clamp2">{it.entry.name}</span>
+                  <span className="b-body b-ice b-clamp2">{it.entry.tagline}</span>
+                  {it.entry.era ? <span className="b-mono-sm b-muted">{ERA_LABEL[it.entry.era]}</span> : null}
+                </span>
+                <Icon name="arrow" size={18} className="b-events__go" />
+              </Link>
+            ) : (
+              <div className="b-events__card b-events__card--locked"><LockedCard compact hint={unlockHint(it.entry.gate)} /></div>
+            )}
+          </li>
+        );
+      })}
     </ol>
   );
 }

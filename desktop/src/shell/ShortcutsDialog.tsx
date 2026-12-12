@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 
+import { useUniverse } from '@/universe/store';
+
 import { useUi } from '../app/uiStore';
 import { BORUTO_ALL_NAV } from '../boruto/meta';
+import { shellUniverse } from '../boruto/universe';
 import { modKey } from '../platform/window';
 import { useRoute } from '../router/router';
 
@@ -12,7 +15,7 @@ export function ShortcutsDialog() {
   const open = useUi((s) => s.shortcutsOpen);
   const setShortcuts = useUi((s) => s.setShortcuts);
   const closeBtn = useRef<HTMLButtonElement>(null);
-  const boruto = useRoute().name === 'boruto';
+  const boruto = shellUniverse(useRoute(), useUniverse((s) => s.session)) === 'boruto';
   useEffect(() => { if (open) closeBtn.current?.focus(); }, [open]);
   if (!open) return null;
   const m = modKey();

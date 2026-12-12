@@ -278,6 +278,7 @@ src/boruto/content/chapters/citations.ts
 src/boruto/content/chapters/editorial.generated.ts
 src/boruto/content/chapters/editorial.ts
 src/boruto/content/chapters/index.ts
+src/boruto/content/chapters/momentFrame.ts
 src/boruto/content/chapters/schema.ts
 src/boruto/content/chapters/story.ts
 src/boruto/content/characters.ts

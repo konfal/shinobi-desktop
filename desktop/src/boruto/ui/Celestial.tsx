@@ -1,4 +1,4 @@
-import { memo, useId, useMemo } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { c } from '@/boruto/design/tokens';
 
@@ -38,6 +38,48 @@ export const StarField = memo(function StarField({ width = 1200, height = 700, s
     </svg>
   );
 });
+
+/**
+ * The page atmosphere every Boruto screen sits on (phone: PageBackdrop in
+ * src/boruto/ui/Celestial.tsx, drawn behind each BorutoScroll): the page
+ * gradient (void → obsidian at 40% → void), a soft deep-blue glow at the top
+ * (an ellipse 75% of the width across and 360 px down, 0.55 → 0), and a
+ * static star field over the top 900 px at the phone's density. Here it is
+ * one layer behind the whole window (sidebar, page bar and page), so the
+ * sky is continuous and does not scroll, as on the phone where the backdrop
+ * stays put behind the scrolling page.
+ *
+ * Stars are drawn in real pixels of the measured layer (never a stretched
+ * box), so a widescreen window gets more stars at the same size and density
+ * rather than larger ones. Redrawn only when the window size changes.
+ */
+export const BorutoSky = memo(function BorutoSky() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let frame = 0;
+    const ro = new ResizeObserver(([e]) => {
+      cancelAnimationFrame(frame);
+      // Rounded to 40 px so a drag-resize does not redraw the sky on every pixel.
+      frame = requestAnimationFrame(() => setSize({ w: Math.ceil(e!.contentRect.width / 40) * 40, h: Math.ceil(e!.contentRect.height / 40) * 40 }));
+    });
+    ro.observe(el);
+    return () => { cancelAnimationFrame(frame); ro.disconnect(); };
+  }, []);
+  const h = Math.min(size.h, SKY_STARS_HEIGHT);
+  return (
+    <div className="b-sky" ref={ref} aria-hidden="true">
+      <i className="b-sky__glow" />
+      {size.w && h ? <StarField className="b-sky__stars" width={size.w} height={h} seed={7} density={SKY_DENSITY} /> : null}
+    </div>
+  );
+});
+
+/** The phone's PageBackdrop star field: density per square point, over at most the top 900 points. */
+export const SKY_DENSITY = 0.00012;
+export const SKY_STARS_HEIGHT = 900;
 
 export type EmblemShape = 'rings' | 'diamond' | 'hex' | 'orbit';
 

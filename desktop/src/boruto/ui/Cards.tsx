@@ -3,6 +3,7 @@ import { memo, type ReactNode } from 'react';
 import { ABILITY_LABEL, ERA_LABEL, KIND_LABEL, membersOf } from '@/boruto/content/repository';
 import type { BorutoEntry } from '@/boruto/content/schema';
 import { useBoruto } from '@/boruto/store';
+import { ROW_LAYOUT } from '@/boruto/ui/artPresentation';
 
 import { Link } from '../../router/router';
 import type { Route } from '../../router/routes';
@@ -150,6 +151,38 @@ export const RosterRow = memo(function RosterRow({ entry }: { entry: BorutoEntry
         {members.length ? <span className="b-mono-sm b-faint b-clamp1">{members.length} known {members.length === 1 ? 'member' : 'members'}{leader ? ` · led by ${leader.entry.name}` : ''}</span> : null}
       </span>
       <Icon name="arrow" size={16} className="b-row__go" />
+    </Link>
+  );
+});
+
+/**
+ * The desktop archive tile (teams, organisations, clans, places, abilities,
+ * artifacts). The picture leads: it is the same record the phone's archive
+ * row shows (borutoRowImage), at the row's own proportions (2:1 for a group,
+ * 16:9 for a place, 4:3 for a technique or object) and with the same fit and
+ * focal rules (rowPresentation), so a team shot that would lose members is
+ * shown whole rather than cropped. Only the size changes: a monitor has room
+ * to show who is in the picture. Text sits below the picture, never on it.
+ */
+export const ArchiveTile = memo(function ArchiveTile({ entry, note }: { entry: BorutoEntry; note?: string }) {
+  const spoilers = useBoruto((s) => s.spoilers);
+  const layout = ROW_LAYOUT[entry.kind];
+  const group = layout === 'group';
+  const members = group ? membersOf(entry, spoilers) : [];
+  const leader = members.find((m) => m.type === 'leader');
+  const spec = entry.ability?.profile?.find((f) => !f.gate)?.value;
+  const fact = group && members.length
+    ? `${members.length} known ${members.length === 1 ? 'member' : 'members'}${leader ? ` · led by ${leader.entry.name}` : ''}`
+    : spec;
+  return (
+    <Link to={entryRoute(entry.id)} className="b-card b-tile" data-layout={layout} aria-label={`${entry.name}, ${labelOf(entry)}. ${note ?? entry.tagline}${fact ? `. ${fact}` : ''}`}>
+      <span className="b-tile__art"><RowArt entry={entry} fill /></span>
+      <span className="b-tile__text">
+        <span className="b-mono-sm"><span className="b-accent">{labelOf(entry)}</span>{entry.era ? <span className="b-muted"> · {ERA_LABEL[entry.era]}</span> : null}</span>
+        <span className="b-heading b-clamp2">{entry.name}</span>
+        <span className="b-small b-ice b-clamp3">{note ?? entry.tagline}</span>
+        {fact ? <span className="b-tile__fact b-small b-muted b-clamp2">{fact}</span> : null}
+      </span>
     </Link>
   );
 });
