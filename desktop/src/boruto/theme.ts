@@ -60,12 +60,20 @@ export function borutoVariables(): Record<string, string> {
   return vars;
 }
 
-/** Installs the scoped rule once (main.tsx, next to applyTheme). */
+let installed: CSSStyleSheet | undefined;
+
+/**
+ * Installs the scoped rule once (main.tsx, next to applyTheme).
+ *
+ * As a constructed stylesheet, not a <style> element: the release build's
+ * CSP gets hashes added by Tauri, which makes the browser ignore
+ * 'unsafe-inline', so a runtime <style> is blocked there (dev has no CSP).
+ * Desktop 0.2.12–0.2.16 shipped Boruto without these variables.
+ */
 export function applyBorutoTheme(doc: Document = document) {
-  if (doc.getElementById('boruto-theme')) return;
-  const style = doc.createElement('style');
-  style.id = 'boruto-theme';
+  if (installed && doc.adoptedStyleSheets.includes(installed)) return;
   const body = Object.entries(borutoVariables()).map(([k, v]) => `  ${k}: ${v};`).join('\n');
-  style.textContent = `[data-universe="boruto"] {\n${body}\n}\n`;
-  doc.head.appendChild(style);
+  installed = new CSSStyleSheet();
+  installed.replaceSync(`[data-universe="boruto"] {\n${body}\n}\n`);
+  doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, installed];
 }
