@@ -16,12 +16,13 @@
 import { editorialChapters, type SnapshotLike } from '../../../database/manga/archive.ts';
 import type { ChapterEvent } from '../../../database/manga/schema.ts';
 import type { Character, ReaderProgress } from '../../../database/types.ts';
-import { normalize } from '../../search/search.ts';
+import { editDistance, normalize } from '../../search/search.ts';
 import { isFactRevealed } from '../../spoilers/spoilers.ts';
 
 import { allDocuments, readerDocuments, type SearchDocument } from '../finder/documents.ts';
 import type { FinderContext } from '../finder/finder.ts';
-import { tokens } from '../finder/text.ts';
+import type { Understanding } from '../finder/understand.ts';
+import { STOPWORDS, stem, tokens } from '../finder/text.ts';
 import type { Lexicon } from '../finder/vocabulary.ts';
 
 export interface QaContext extends FinderContext {
@@ -415,10 +416,15 @@ export function firstMeeting(ctx: QaContext, a: string, b: string, progress: Rea
   const both = idx.events.filter((e) => e.event.eventType !== 'flashback' && e.event.eventRole !== 'referenced'
     && ka.some((k) => e.doc.entities.includes(k)) && kb.some((k) => e.doc.entities.includes(k)) && onPage(e, ka) && onPage(e, kb));
   const typed = both.find((e) => e.event.eventType === 'first-meeting');
-
-
   const principal = (e: EventRec, keys: string[]) => e.event.characterIds.slice(0, 3).some((id) => keys.includes(`character:${id}`));
-  return typed ?? both.find((e) => principal(e, ka) && principal(e, kb)) ?? both[0] ?? null;
+  const lead = both.find((e) => principal(e, ka) && principal(e, kb));
+  // A "first-meeting" record can be a later reunion (Naruto and Itachi, 365): an earlier
+  // scene comes first when both are principals, it is an encounter (not a decision or a
+  // council about someone), and one sentence of it names both (not "Elsewhere, B …").
+  const together = (e: EventRec) => e.event.description.split(/(?<=[.!?])\s+/).some((s) => mentions(ctx.lexicon, s, a) && mentions(ctx.lexicon, s, b));
+  const encounter = both.find((e) => principal(e, ka) && principal(e, kb) && ['arrival', 'battle', 'conversation', 'introduction', 'revelation'].includes(e.event.eventType) && together(e));
+  if (typed && encounter && encounter.chapter < typed.chapter) return encounter;
+  return typed ?? lead ?? both[0] ?? null;
 }
 
 /**
@@ -480,4 +486,431 @@ export function milestoneMatch(ctx: QaContext, key: string, words: string[], pro
   const keys = [key, key.replace('character:', 'mask:')];
   const events = (idx.byChapter.get(best.fact.chapter) ?? []).filter((r) => keys.some((k) => r.doc.entities.includes(k)));
   return { fact: best.fact, kind: best.kind, events };
+}
+
+/**
+ * Extra search vocabulary for events that share a cast or have sparse
+ * descriptions. Each field describes a different facet of the scene.
+ * These are retrieval hints only. Display and cite the original record.
+ */
+export const sceneFacets: Record<string, string[]> = {
+  'ch1-clones': ['Naruto loud kid', 'Mizuki traitor teacher Iruka', 'headband protector graduates graduation earns gets receives stops'],
+  'ch4-bells': ['bell', 'test challenge training', 'new teacher first original introductions team seven Kakashi'],
+  'ch5-thousand-years': ['Kakashi teacher sensei', 'poke jab fingers butt backside thousand years', 'Naruto death'],
+  'ch17-deduction': ['Kakashi', 'suspects realizes deduction hunter fake', 'Zabuza death body needles senbon'],
+  'ch25-dream': ['Zabuza', 'bridge Waves', 'Kakashi Naruto Sasuke team fight Haku'],
+  'ch33-farewell': ['Zabuza huge sword swordsman', 'snow beside next Haku boy protected', 'dies dying burial laid rest'],
+  'ch41-trick': ['Sasuke examinees', 'cheating cheat caught information figures point', 'written test exam answers'],
+  'ch49-mark': ['Orochimaru snake', 'Sasuke neck', 'mark curse cursed seal bite bites'],
+  'ch85-assault': ['green boy Lee', 'gates open lotus', 'Gaara sand kid'],
+  'ch95-fox': ['Naruto', 'fox Kurama Nine Tails', 'fall falling cliff ravine', 'asks help chakra saves'],
+  'ch122-attack': ['Hiruzen third Sarutobi Hokage', 'Orochimaru', 'fight rooftop barrier battle'],
+  'ch135-fox': ['toad Gamabunta giant', 'fox Kurama', 'transform turns becomes fight sand monster Shukaku'],
+  'ch136-headbutt': ['Naruto', 'Gaara sand', 'headbutt forehead head butt end wake'],
+  'ch137-death': ['old man third Hokage Hiruzen Sarutobi', 'seal reaper sacrifice life costs arms', 'snake Orochimaru stop'],
+  'ch159-bet': ['Tsunade princess slug', 'bet wager necklace week', 'Naruto Rasengan master learning'],
+  'ch167-rasengan': ['Naruto', 'Rasengan', 'first completed lands hits Kabuto'],
+  'ch182-mission': ['Tsunade', 'Shikamaru', 'leader leads puts charge appoints assigns', 'squad team genin mission'],
+  'ch192-neji': ['Hyuga genius Neji', 'Kidomaru spider six arms', 'fight web cocoon'],
+  'ch234-carry': ['Kakashi', 'carry carries carried rain home retrieves', 'Naruto Sasuke leaves valley after'],
+  'ch246-spoiler': ['Sakura Naruto', 'Kakashi', 'train rematch second spoiler book ending Gaara rescue before'],
+  'ch265-smash': ['Sakura', 'Hiruko', 'punch smash break destroy puppet Sasori'],
+  'ch270-poison': ['Sakura', 'third Kazekage', 'puppet punch smash destroy Sasori'],
+  'ch272-punch': ['Sakura', 'Sasori', 'punch smash shatter pieces', 'puppet body'],
+  'ch283-lion': ['Sai', 'attack ambush ink lion', 'Naruto first meet Shikamaru Choji'],
+  'ch339-buried': ['scythe Hidan immortal', 'buried bury burial pit', 'alive forest Shikamaru'],
+  'ch343-attack': ['Sasuke', 'Orochimaru', 'fight hideout sick bed turns betrays attacks'],
+  'ch346-suigetsu': ['Sasuke', 'Suigetsu', 'tank frees release laboratory captive'],
+  'ch362-c0': ['Deidara clay artist', 'explodes blows himself suicide blast C0', 'Sasuke take explosion'],
+  'ch366-talk': ['Itachi', 'Naruto', 'conversation talk encounter forest', 'before prewar Sasuke'],
+  'ch368-capture': ['Jiraiya', 'Rain village Amegakure', 'sneak sneaks infiltrate enters intruder captures interrogation'],
+  'ch400-the-order': ['Sasuke', 'Itachi', 'truth discovers finds learns order massacre clan Uchiha'],
+  'ch403-gift': ['Itachi', 'Naruto', 'crow power', 'gives gave gift shares'],
+  'ch418-sage': ['Naruto', 'sage', 'mode', 'first enters achieves masters training himself'],
+  'ch429-destroyed': ['Pain Rain Nagato', 'Konoha leaf village', 'push almighty flatten destroy wipes shinra tensei'],
+  'ch430-asura': ['Naruto', 'Pain', 'fight arrival arrives attack Asura'],
+  'ch437-six-tails': ['six 6', 'tails tailed form transformation', 'Naruto Pain Hinata'],
+  'ch440-son': ['Fourth Hokage Minato', 'Naruto', 'son father dad parent tells reveals'],
+  'ch448-book': ['Naruto', 'Nagato', 'book novel Jiraiya words talk hatred gutsy'],
+  'ch458-table': ['five 5', 'Kage', 'summit meeting', 'begins opens starts table'],
+  'ch462-jugo': ['Raikage', 'Jugo', 'beats defeats overpowers'],
+  'ch475-arm': ['Danzo old man bandages', 'arm right', 'eyes Sharingan full reveals shows'],
+  'ch496-tug': ['Killer Bee B', 'Naruto', 'train teaches control chakra Nine Tails Kurama tug'],
+  'ch504-farewell': ['Minato Fourth Hokage', 'Naruto baby newborn', 'seal seals sealing', 'Kurama Nine Tails fox'],
+  'ch508-death': ['Kisame shark', 'man cannot suicide himself secrets information', 'dies kills read memories'],
+  'ch510-body': ['Obito Tobi masked', 'Nagato', 'body corpse steals takes retrieves Rinnegan'],
+  'ch523-haku': ['Zabuza demon hidden mist fight', 'Kakashi copy ninja', 'reanimated revived war swordsmen'],
+  'ch533-vow': ['Ino Choji Shikamaru', 'Asuma teacher', 'fight reanimated war team'],
+  'ch546-one-tail': ['Rasa fourth Kazekage', 'Gaara son', 'meets dead reanimated revived war father back'],
+  'ch548-meet': ['Itachi', 'Nagato', 'together reanimated'],
+  'ch589-children': ['Itachi', 'reanimation reanimated Edo Tensei', 'ends stops releases undoes cancels jutsu Kabuto'],
+  'ch599-unmasked': ['Obito', 'mask unmasked identity face reveal', 'Tobi Kakashi Naruto'],
+  'ch615-hinata': ['Hinata', 'Naruto', 'Neji dies death after helps slap encourages hand'],
+  'ch626-final': ['Hashirama', 'Madara', 'valley final battle fight end statues'],
+  'ch629-rin': ['Obito masked man', 'Rin', 'explains tells died friend truth how'],
+  'ch631-barrier': ['Hashirama', 'Madara', 'war fourth great ninja battlefield alliance', 'meet sees reunite reunion waiting arrives'],
+  'ch636-kamui-duel': ['Kakashi', 'Obito', 'fight duel Kamui dimension battle war clash'],
+  'ch651-combined': ['Naruto', 'Sasuke', 'Susanoo', 'covers wraps armor armour fox Kurama'],
+  'ch662-heal': ['Hinata', 'Naruto', 'collapse collapses exhaustion runs heartbeat trying reach'],
+  'ch677-tsukuyomi': ['moon Infinite Tsukuyomi', 'everyone world people', 'trapped dream asleep sleeps lights'],
+  'ch693-promise': ['Naruto', 'Kakashi', 'Sakura', 'promise reminds old'],
+  'ch699-pardon': ['Sasuke', 'Sakura', 'forehead poke tap goodbye farewell leaving before'],
+  'ch699-reconciliation': ['Naruto', 'Sasuke', 'reconcile reconciliation make peace friends forgive'],
+};
+
+// Keep names and distinctive details separate from broad concept expansions
+// (e.g. "fall" and "kill" both expand to death). Only equivalent actions fold.
+const sceneTerms = (text: string) => [...new Set(tokens(text
+  .replace(/['’]s\b/g, '')
+  .replace(/\b(?:features?|between|during|bit|part|sannin|use[sd]?|using|time|great|ninja|shinobi|again|someone)\b/gi, ' ')
+  .replace(/\bat the (?:very )?end[?.!]*$/i, '')
+  .replace(/\bmake(?:s)? up\b/gi, 'reconcile')
+  .replace(/\bgets?\b(?! inside)/gi, ' ')
+  .replace(/\b(?:before|after)\b/gi, word => word.toLowerCase() === 'before' ? 'prior' : 'subsequent')
+  .replace(/\b(?:discovers?|discovered|finds? out|learns?|learned)\b/gi, 'discover')
+  .replace(/\b(?:vs|versus|against|battles?|fought|fighting|duels?)\b/gi, 'fight')
+  .replace(/\b(?:says?|tells?|told|said)\b/gi, 'say')
+  .replace(/\b(?:gets? inside|enters?|entered)\b/gi, 'enter')
+  .replace(/\b(?:talks?|conversation|speaks?|chat)\b/gi, 'talk')
+  .replace(/\b(?:reanimated|reanimation|revived|resurrected)\b/gi, 'reanimate')
+).filter(t => t.length > 1 && !t.startsWith('~')))];
+
+interface SceneIndex {
+  postings: Map<string, EventRec[]>;
+  phrases: Map<string, EventRec | null>;
+  facets: { rec: EventRec; fields: string[][]; terms: Set<string> }[];
+}
+const scenes = new WeakMap<Index, SceneIndex>();
+
+function sceneIndex(idx: Index): SceneIndex {
+  const cached = scenes.get(idx);
+  if (cached) return cached;
+  const index: SceneIndex = { postings: new Map(), phrases: new Map(), facets: [] };
+  for (const rec of idx.events) {
+    if (rec.event.eventRole === 'referenced' || rec.doc.entities.some(k => k.startsWith('mask:'))) continue;
+    const phrases = [rec.event.title, ...rec.event.keywords];
+    for (const phrase of phrases) {
+      const words = sceneTerms(phrase);
+      if (words.length < 3) continue;
+      const key = words.join(' ');
+      const prior = index.phrases.get(key);
+      index.phrases.set(key, prior === undefined || prior === rec ? rec : null);
+    }
+    // Only the event's own words count here. Chapter keywords can refer
+    // to other scenes, even when they are attached to this document.
+    for (const word of sceneTerms(rec.event.description)) {
+      const bucket = index.postings.get(word);
+      if (bucket) bucket.push(rec);
+      else index.postings.set(word, [rec]);
+    }
+    const fields = sceneFacets[rec.event.id]?.map(sceneTerms);
+    if (fields) index.facets.push({ rec, fields, terms: new Set([...fields.flat(), ...phrases.flatMap(sceneTerms)]) });
+  }
+  scenes.set(idx, index);
+  return index;
+}
+
+/** Require corroborating details within a single visible event. Fall back
+ * to normal ranking for ties, vague requests and conflicting descriptions. */
+export function matchScene(q: string, ctx: QaContext, progress: ReaderProgress): EventRec | null {
+  if (/\b(?:part (?:i|ii|1|2)|before or after|after or before|rather than|instead of|first (?:met|meet|fight))\b/i.test(q)) return null;
+  if (/\b(?:becomes?|joins?|marries|born|ever|first time they|murdered|defeated by)\b/i.test(q)) return null;
+  if (!/^(?:when|where|(?:in )?(?:which|what) chapter)\b/i.test(q)
+    || /\b(?:not|never|instead|except|or|earlier|later|first appears?|first appearance|why|what happens)\b/i.test(q)
+    || /\b(?:kills?|killed|murders?)\b(?!\s+himself)/i.test(q)) return null;
+  const words = sceneTerms(q);
+  if (words.length < 3 || words.length > 16) return null;
+  const index = sceneIndex(readerIndex(ctx, progress));
+  const exact = index.phrases.get(words.join(' '));
+
+  let best: EventRec | null = null;
+  let high = 0;
+  for (const { rec, fields, terms } of index.facets) {
+    const matched = new Set(words.filter(w => terms.has(w)));
+    if (!matched.size || words.some(w => (w === 'prior' || w === 'subsequent') && !matched.has(w))) continue;
+    // Allow a single edit in a detail when another word already agrees.
+    for (const w of words) {
+      if (w.length < 3 || matched.has(w)) continue;
+      for (const t of terms) {
+        if (t[0] === w[0] && t.length >= 4 && editDistance(t, w, 1) <= 1) { matched.add(t); break; }
+      }
+    }
+    if (matched.size < 3 || matched.size / words.length < 0.8 || fields.some(f => !f.some(t => matched.has(t)))) continue;
+    const score = matched.size + fields.length / 10;
+    if (score === high) best = null;
+    if (score > high) { best = rec; high = score; }
+  }
+  if (high) return best;
+  if (exact) return exact;
+
+  // Require a unique event with all the details, including at least one
+  // uncommon word. Shorter or ambiguous queries stay with normal ranking.
+  if (words.length < 4 || /\b(?:first|last|before|after)\b/i.test(q)) return null;
+  const lists = words.map(w => index.postings.get(w) ?? []).sort((a, b) => a.length - b.length);
+  if (!lists[0].length || lists[0].length > 20) return null;
+  const common = lists[0].filter(rec => lists.every(list => list.includes(rec)));
+  return common.length === 1 ? common[0] : null;
+}
+// Event-local retrieval for descriptions. Chapter-wide tags are useful for
+// finding an arc, but can make different scenes in that arc look identical.
+// Keep the original stems and give related words partial credit once per clue.
+const detailFamilies = [
+  'marionette puppet puppeteer', 'suigetsu liquid', 'wager bet gamble gambling', 'shrine temple',
+  'young youth children kid boy', 'imprisoned jail prison prisoner captive', 'imitation mimic impersonate disguise pretend',
+  'archer arrow bow', 'blade weapon sword', 'location whereabouts place', 'meet meeting rendezvous encounter', 'eye contact gaze look',
+  'swaps switches trade exchange replace replacement', 'recover retrieval return rescue', 'slumber sleep sleeping asleep', 'alcohol drunk drunken liquor sake',
+  'hostage kidnap capture abduct', 'ritual ceremony rite', 'tree trunk branch wood wooden forest', 'spar practice training', 'training lesson exercise drill',
+  'gift present presents', 'magic illusion trick genjutsu', 'drink drug drugged poison', 'memory remember forget recall', 'outsider intruder infiltrate spy',
+  'parents parent father mother', 'surprise ambush ambushed sneak', 'throwing shuriken star', 'curse mark', 'fake forged lie false lies', 'intelligence intel information secrets',
+  'overwhelm beat defeat', 'carve carved stone monument statue rock', 'novel book reading read', 'bully threaten pick', 'builder bridge tazuna',
+  'needle senbon ice', 'inari grandson', 'trap cage prison bubble', 'mouth teeth jaw', 'bandage wrap cover conceal',
+  'chasm cliff pit gorge ravine', 'turtle tortoise ningame', 'dog dogs akamaru', 'cats cat tora', 'beast monster spirit demon',
+  'rooftop roof hospital', 'zabuza swordsman', 'blade executioner sword', 'crystal mirrors reflection ice frozen',
+  'ban disqualify forbidden forbid expel', 'surrender giveup quit', 'examinee candidate applicant contestant', 'draw pairing match matchups',
+  'split divide separate group', 'surgery operation surgeon operate', 'love crush affection like', 'same alike similar',
+  'barrel coffin container box', 'earth ground soil dirt rock', 'jailer warden prison', 'sound oto orochimaru', 'jiraya jiraiya sage',
+  'advice advise tip suggest recommend', 'resolve determination promise vow swear swears', 'cost price pay paid afford',
+  'support help aid assist reinforcements backup rescue', 'woman female girl lady', 'whirlwind tornado wind', 'cries cried weep cry',
+  'pursuit chase catch track intercept', 'paralyze immobile immobilise move', 'attack assault rush charge strike',
+  'team squad unit platoon group', 'leader chief boss commander captain', 'teach train coach instruct tutor lesson training',
+  'teacher sensei instructor master mentor tutor', 'student pupil apprentice disciple protege', 'children child kid boy youngster',
+  'brother sibling', 'parents mother father mom dad', 'father dad papa', 'mother mom mum mama', 'grandfather grandpa',
+  'rival opponent enemy foe adversary', 'friend comrade ally teammate companion', 'friendship bond ties relationship',
+  'elder elderly old aged granny', 'kage hokage leader', 'medic medical healer doctor surgeon', 'spy agent informant contact mole',
+  'body corpse remains', 'host vessel jinchuriki container', 'brothers twins', 'animal beast creature monster',
+  'wounded injured hurt injury damage', 'medicine drug antidote', 'heal cure treat treatment surgery operation repair recover',
+  'protect defend save shield guard rescue cover intervention intervene help', 'quit forfeit withdraw surrender abandon resigned',
+  'run flee escape retreat withdraw getaway', 'free release unseal liberate rescue', 'lose lost loss losing', 'survive alive live',
+  'kill murder execute slay slain kills killed', 'die died dead death dying perish fallen', 'dying final last farewell goodbye',
+  'win won beat defeat overpower victory', 'return back home rejoin', 'reappear return arrive arrival reaches enters entrance',
+  'revive resurrect restore reanimate reanimation revived resurrection reincarnation', 'travel journey trip leave head set depart departure',
+  'search look seek find locate hunt track follow pursue chase pursuit trail', 'steal stolen snatch rob take took',
+  'force make makes compel', 'offer propose bargain deal agreement', 'agree accept decide choose choice decision',
+  'ask want request begs plead', 'deny reject refuse decline turn', 'admit confess reveal truth disclosure',
+  'warn warning threaten threat', 'call summon summoning summons', 'stop prevent interrupt block halt', 'trap caught catch bind pin restrain immobilize',
+  'sense detect notice spot recognize recognise realize realise discover learn understand figure deduce suspect',
+  'know knew learn learned discover information intel knowledge', 'plan scheme strategy tactic trick idea', 'power strength strong powerful strongest stronger',
+  'tell told say said speak speech talk explain describes explanation discussion discuss advice', 'remember recalls flashback memory memories past childhood',
+  'angry anger rage furious fury', 'fear scared afraid panic terror', 'cry tears weep mourn grief', 'hate hatred grudge revenge avenge vengeance',
+  'friendship friend love affection feelings', 'walk run rush charge lunges jump leap', 'carry carried bring brought take takes',
+  'build make made create form invent', 'change transform transformation become turns disguise', 'unconscious collapse faint sleep asleep',
+  'injure wound pain damage', 'vandalize paint graffiti deface', 'book novel story picture drawing sketchbook', 'climb climbing tree trunk',
+  'home house town', 'hospital medic medical', 'waterfall falls valley', 'tower building', 'stone rock boulder statue monument',
+  'chess shogi game', 'food chips snack meal eating eat bite', 'arena stadium roof rooftop', 'jewelry necklace jewel pendant',
+  'clothes clothing outfit uniform', 'headband protector forehead', 'shirt coat jacket', 'gate entrance exit', 'barrier wall dome',
+  'clone copy copies double duplicate', 'doll puppet puppeteer', 'mark seal curse cursed tattoo', 'curse cursed', 'seal sealing sealed',
+  'giant huge massive enormous large gigantic big colossal', 'small tiny little miniature mini', 'fast speed quick faster', 'slow delay stall',
+  'attack strike blow hit punch hits struck kick', 'fight fighting battle clash fought duel face faces vs versus against', 'bomb explosive explosion blast explode',
+  'break broke broken shatter snap crush smash damage destroy crack', 'blade sword swordsman knife kunai', 'throw thrown throwing toss launch fire',
+  'arm hand fist', 'head face forehead', 'mouth teeth bite', 'ice frozen freeze mirror reflection', 'snake serpent reptile', 'dog dogs hound ninken canine',
+  'frog toad', 'insect bug swarm', 'spider silk web thread', 'paper tag explosive', 'fire flame burn burning', 'heat hot molten lava',
+  'armor armour shell shield defense defence', 'earth dirt mud ground soil underground', 'ocean sea water lake', 'lightning electricity electric',
+  'rope string wire thread', 'hair haired', 'mask masked', 'black dark darkness', 'sight blind vision eye see seeing eyes',
+  'secret hidden hide hiding invisible', 'impostor imposter fake false disguise pretend', 'exam examination test preliminaries preliminary trial',
+  'match fight contest round tournament', 'village villager people residents townspeople', 'council elder elders', 'crowd audience spectators',
+  'army alliance allied forces troops soldiers coalition', 'battlefield war front', 'contract summon scroll', 'message letter code clue cipher',
+  'leaf konoha konohagakure', 'sand suna sunagakure', 'rain ame amegakure', 'mist kiri kirigakure', 'cloud kumo kumogakure',
+  'stone iwa iwagakure', 'sound oto otogakure', 'hawk taka', 'hebi snake', 'sage senjutsu hermit', 'beast monster biju tailed',
+  'chakra energy power', 'kurama fox kyubi kyuubi', 'bee rapper octopus', 'shukaku tanuki', 'gyuki ox octopus', 'susanoo susano spectral',
+  'rasengan spiral', 'chidori lightning raikiri', 'amaterasu flames', 'shuriken star', 'genjutsu illusion hallucination',
+  'akatsuki cloaked cloak', 'naruto blond blonde', 'jiraiya hermit',
+  'deidara bomber artist clay', 'sasori puppeteer', 'kisame shark', 'hidan scythe immortal', 'kakuzu bounty hearts',
+  'kankuro puppet', 'tazuna builder', 'kiba dog', 'shino insect', 'chiyo granny', 'orochimaru snake', 'kimimaro bone',
+  'minato flash', 'anko proctor', 'ibiki examiner', 'neji genius', 'karin sensor',
+];
+const noiseWords = new Set('also already before after really actually something anything someone thing stuff wants tries trying gets get got goes going still finally just using use scene chapter happens time first last way did does ever girl man woman ninja shinobi jutsu part one two other even takes turn now big little name another start character instead comes right only back during'.split(' ').map(w => stem(normalize(w))));
+const familyOf = new Map<string, number[]>();
+for (const [i, family] of detailFamilies.entries()) {
+  for (const word of new Set(family.split(' ').map(w => stem(normalize(w))))) {
+    familyOf.set(word, [...(familyOf.get(word) ?? []), i]);
+  }
+}
+
+// Translate idioms before stemming, so e.g. "under the knife" describes
+// medical treatment without contributing a literal blade match.
+const phrases: [RegExp, string][] = [
+  [/\b(?:copy ninja|silver haired teacher)\b/gi, 'Kakashi'],
+  [/\b(?:cloud|lightning) (?:chief|boss|leader)\b/gi, 'Raikage'],
+  [/\b(?:sand (?:kid|boy|leader|jinchuriki))\b/gi, 'Kazekage'],
+  [/\b(?:snake (?:sannin|master)|snake man)\b/gi, 'Orochimaru'],
+  [/\b(?:insect user|bug user)\b/gi, 'Shino'],
+  [/\b(?:fox boy|blond (?:boy|kid|host))\b/gi, 'Naruto'],
+  [/\b(?:go(?:es)?|went|going) under the knife\b/gi, 'surgery'],
+  [/\b(?:pass(?:es|ed)? out|knock(?:s|ed)? out|lose[sd]? consciousness)\b/gi, 'unconscious'],
+  [/\b(?:out of time|can(?:not|'t) wait|no time left)\b/gi, 'cannot wait'],
+  [/\b(?:look(?:s|ing)? after|take(?:s)? care of)\b/gi, 'protect'],
+  [/\b(?:off guard|by surprise)\b/gi, 'ambush'],
+  [/\b(?:take|takes|taking|took) on\b/gi, 'fight'],
+  [/\b(?:calls? in|calls? forth|calls? up)\b/gi, 'summon'],
+  [/\b(?:gives?|gave|giving) (?:his|her|their) (?:own )?li(?:fe|ves)\b/gi, 'sacrifice'],
+  [/\b(?:fake|false|phony) (?:smile|grin)\b/gi, 'fake smile'],
+  [/\b(?:take(?:s)?|took|taking) (?:his|her|their) (?:own )?life\b/gi, 'kill'],
+  [/\b(?:side[sd]? with|chooses? to support)\b/gi, 'support'],
+  [/\b(?:older|big|elder) brother\b/gi, 'older brother'],
+  [/\b(?:hidden (leaf|mist|cloud|sand|stone|rain|sound)) village\b/gi, '$1'],
+  [/\b(?:land of waves|waves country)\b/gi, 'Waves'],
+  [/\b(?:three|3) (?:legendary )?(?:ninja|sannin)\b/gi, 'sannin'],
+  [/\b(?:tailed beast|bijuu?) bomb\b/gi, 'tailed beast ball'],
+  [/\b(?:death god|reaper|dead demon consuming)\b/gi, 'reaper'],
+  [/\b(?:body transfer|switch(?:es|ing)? (?:bodies|hosts))\b/gi, 'body transfer'],
+  [/\b(?:clay|explosive) (?:artist|master)\b/gi, 'Deidara'],
+  [/\b(?:water|liquid) swordsman\b/gi, 'Suigetsu'],
+  [/\b(?:ink (?:artist|user)|artist of root)\b/gi, 'Sai'],
+  [/\b(?:paper (?:woman|lady|angel)|angel of the rain)\b/gi, 'Konan'],
+  [/\b(?:green (?:jumpsuit|suit)|bushy brows)\b/gi, 'taijutsu'],
+  [/\b(?:the five kage|five village (?:heads|leaders))\b/gi, 'five kage'],
+  [/\b(?:wind (?:blade|shuriken)|wind style rasengan)\b/gi, 'rasenshuriken'],
+  [/\b(?:red haired|redheaded) (?:medic|sensor)\b/gi, 'Karin'],
+  [/\b(?:snake spy|medical spy|silver haired spy)\b/gi, 'Kabuto'],
+  [/\b(?:toad sage|pervy sage|toad hermit|perverted hermit)\b/gi, 'Jiraiya'],
+  [/\b(?:yellow flash|fourth hokage)\b/gi, 'Minato'],
+  [/\b(?:first hokage|god of shinobi)\b/gi, 'Hashirama'],
+  [/\b(?:second hokage)\b/gi, 'Tobirama'],
+  [/\b(?:third hokage|old hokage)\b/gi, 'Hiruzen'],
+  [/\b(?:fifth hokage|slug princess)\b/gi, 'Tsunade'],
+  [/\b(?:nine[- ]tails?|nine[- ]tailed fox|nine[- ]tails fox)\b/gi, 'Kurama'],
+  [/\b(?:eight[- ]tails?|eight[- ]tailed ox)\b/gi, 'Gyuki'],
+  [/\b(?:one[- ]tail|sand (?:spirit|beast|monster))\b/gi, 'Shukaku'],
+];
+
+function detailWords(text: string, expand = false) {
+  if (expand) for (const [pattern, replacement] of phrases) text = text.replace(pattern, replacement);
+  return new Set(normalize(text.replace(/['’]s\b/g, ' ')
+    .replace(/\bteam (seven|ten|eight)\b/gi, (_, n: string) => 'team' + n.toLowerCase())
+    .replace(/\bteam (7|10|8)\b/gi, (_, n: string) => n === '7' ? 'teamseven' : n === '8' ? 'teameight' : 'teamten')
+    .replace(/\b(?:give|gives|gave|giving) up\b/gi, 'giveup')).split(' ')
+    .filter(w => w.length > 1 && !STOPWORDS.has(w)).map(stem).filter(w => !noiseWords.has(w)));
+}
+
+type Posting = { record: EventRec; weight: number };
+interface Details {
+  words: Map<string, Posting[]>;
+  families: Map<number, Posting[]>;
+  spellings: Map<string, string[]>;
+}
+const detailCache = new WeakMap<Index, Details>();
+function addPosting<K>(map: Map<K, Posting[]>, key: K, record: EventRec, weight: number) {
+  const list = map.get(key);
+  if (!list) map.set(key, [{ record, weight }]);
+  else {
+    const last = list[list.length - 1];
+    if (last.record === record) last.weight = Math.max(last.weight, weight);
+    else list.push({ record, weight });
+  }
+}
+function buildDetails(index: Index) {
+  const cached = detailCache.get(index);
+  if (cached) return cached;
+  const data: Details = { words: new Map(), families: new Map(), spellings: new Map() };
+  for (const rec of index.events) {
+    // Never use a hidden name or ungated raw keywords to find a masked event.
+    if (rec.doc.entities.some(k => k.startsWith('mask:'))) continue;
+    const topic = detailWords([rec.event.title, ...rec.event.keywords].join(' '));
+    const text = detailWords(rec.doc.text);
+    for (const w of new Set([...text, ...topic])) {
+      const weight = topic.has(w) ? 1.3 : 1;
+      addPosting(data.words, w, rec, weight);
+      for (const f of familyOf.get(w) ?? []) addPosting(data.families, f, rec, weight);
+    }
+    for (const key of rec.doc.entities) addPosting(data.words, key, rec, 1);
+  }
+  for (const word of data.words.keys()) {
+    if (word.length < 5 || word.includes(':')) continue;
+    const k = word[0] + word.length;
+    const bucket = data.spellings.get(k);
+    if (bucket) bucket.push(word);
+    else data.spellings.set(k, [word]);
+  }
+  detailCache.set(index, data);
+  return data;
+}
+
+function correction(word: string, data: Details) {
+  if (word.length < 4 || data.words.has(word) || familyOf.has(word)) return word;
+  let best = word;
+  let frequency = 0;
+  for (const len of [word.length, word.length - 1, word.length + 1]) {
+    for (const candidate of data.spellings.get(word[0] + len) ?? []) {
+      const count = data.words.get(candidate)!.length;
+      if (count > frequency && editDistance(word, candidate, 1) <= 1) {
+        best = candidate;
+        frequency = count;
+      }
+    }
+  }
+  return best;
+}
+
+interface DetailScore {
+  rec: EventRec;
+  score: number;
+  matched: number;
+  exact: number;
+  coverage: number;
+}
+
+/** One vote per clue per event, even when both synonyms and literal text
+ * agree. A tight cluster of details beats a chapter of disconnected hits. */
+export function rankDetails(query: string, ctx: QaContext, progress: ReaderProgress, u: Understanding): DetailScore[] {
+  const idx = readerIndex(ctx, progress);
+  const data = buildDetails(idx);
+  const terms = new Set([...detailWords(query, progress.mode === 'full')].map(w => correction(w, data)));
+  const entities = new Map<string, string>();
+  for (const e of u.entities) {
+    if (e.fuzzy && !e.corrected) continue;
+    const name = [...detailWords(e.corrected ?? e.matched)];
+    if (!name.length || !data.words.has(e.key)) continue;
+    // Aliases and names are alternative forms of one clue.
+    if (e.fuzzy) for (const w of detailWords(e.matched)) terms.delete(correction(w, data));
+    terms.add(name[0]);
+    entities.set(name[0], e.key);
+  }
+  if (terms.size < 2 || terms.size > 24) return [];
+  let available = 0;
+  const totals = new Map<number, number>();
+  const scores = new Map<EventRec, DetailScore>();
+  for (const w of terms) {
+    const direct = data.words.get(w);
+    const alias = data.words.get(entities.get(w) ?? '');
+    const groups = (familyOf.get(w) ?? []).map(f => data.families.get(f) ?? []);
+    const freq = direct?.length ?? alias?.length ?? groups[0]?.length;
+    if (!freq) continue;
+    available++;
+    const rarity = (size: number) => Math.min(6.5, Math.max(2.2, Math.log(1 + idx.events.length / size)));
+    const idf = Math.max(entities.has(w) ? 3.2 : 0, rarity(freq));
+    const hits = new Map<EventRec, number>();
+    const vote = (list: Posting[] | undefined, factor: number) => {
+      for (const { record, weight } of list ?? []) {
+        const value = factor * weight;
+        if (value > (hits.get(record) ?? 0)) hits.set(record, value);
+      }
+    };
+    vote(direct, 1);
+    vote(alias, 0.94);
+    for (const g of groups) vote(g, 0.78 * Math.min(1, rarity(g.length) / idf));
+    const support = new Map<number, number>();
+    for (const [rec, strength] of hits) {
+      support.set(rec.chapter, Math.max(support.get(rec.chapter) ?? 0, strength));
+      let row = scores.get(rec);
+      if (!row) {
+        row = { rec, score: 0, matched: 0, exact: 0, coverage: 0 };
+        scores.set(rec, row);
+      }
+      row.score += strength * idf;
+      row.matched++;
+      if (strength >= 0.9) row.exact++;
+    }
+    for (const [n, strength] of support) totals.set(n, (totals.get(n) ?? 0) + strength * idf);
+  }
+  const chapters = new Map<number, DetailScore>();
+  for (const row of scores.values()) {
+    if (row.matched < 2) continue;
+    const n = row.rec.chapter;
+    row.coverage = row.matched / Math.max(available, terms.size * 0.75);
+    row.score = (row.score + 0.4 * (totals.get(n) ?? 0)) * (1 + 0.45 * row.coverage) / Math.pow(0.7 + row.rec.doc.text.length / 800, 0.4);
+    if (row.rec.event.eventRole === 'referenced') row.score *= 0.75;
+    if (u.period) row.score *= n >= u.period.from && n <= u.period.to ? 1.24 : 0.8;
+    if ((chapters.get(n)?.score ?? 0) < row.score) chapters.set(n, row);
+  }
+  return [...chapters.values()].sort((a, b) => b.score - a.score).slice(0, 8);
 }

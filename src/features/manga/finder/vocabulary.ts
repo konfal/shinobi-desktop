@@ -82,7 +82,8 @@ const CURATED: { terms: string[]; key: EntityKey; label: string; from?: number }
   { terms: ['guy sensei', 'gai', 'might gai', 'green beast'], key: 'character:might-guy', label: 'Might Guy' },
   { terms: ['kakashi sensei', 'copy ninja', 'copy ninja kakashi', 'kakashi of the sharingan', 'sharingan kakashi'], key: 'character:kakashi', label: 'Kakashi' },
   { terms: ['granny tsunade', 'fifth hokage', 'lady tsunade'], key: 'character:tsunade', label: 'Tsunade' },
-  { terms: ['pain', 'pein', 'six paths of pain'], key: 'character:nagato', label: 'Pain', from: 363 },
+  // Pain's bodies: the records say "the Human Path kills Shizune"; that is Pain (Nagato).
+  { terms: ['pain', 'pein', 'six paths of pain', 'deva path', 'asura path', 'human path', 'animal path', 'preta path', 'naraka path', 'paths of pain'], key: 'character:nagato', label: 'Pain', from: 363 },
   { terms: ['goddess', 'rabbit goddess', 'kaguya'], key: 'character:kaguya-otsutsuki', label: 'Kaguya', from: 679 },
   // Hidden identity: always available as a masked key; the true name only after the reveal.
   { terms: ['masked man', 'masked guy', 'mask guy', 'masked character', 'man in the mask', 'tobi', 'orange mask', 'masked ninja'], key: 'mask:obito-uchiha', label: 'the masked man' },
@@ -94,6 +95,9 @@ const CURATED: { terms: string[]; key: EntityKey; label: string; from?: number }
  * likely to be the word than the character, so they never become a
  * first-name shortcut. The full name still matches.
  */
+/** Second words that name a kind, not a person: "Ten-Tails", "Human Path", "White/Black Zetsu". */
+const SHARED_SECOND_WORDS = new Set(['tails', 'path', 'daimyo', 'zetsu', 'clam', 'hokage', 'kazekage', 'mizukage', 'raikage', 'tsuchikage']);
+
 const COMMON_FIRST_WORDS = new Set([
   'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'one', 'two', 'three', 'four', 'five', 'six',
   'seven', 'eight', 'nine', 'ten', 'human', 'animal', 'white', 'black', 'blue', 'red', 'green', 'giant', 'head', 'king', 'lady', 'lord', 'madam',
@@ -145,6 +149,63 @@ const DESCRIPTIVE: { terms: string[]; key: EntityKey; from?: number }[] = [
   { terms: ['medic spy', 'medical spy', 'spy medic', 'medic ninja spy', 'orochimaru s spy', 'orochimaru s right hand'], key: 'character:kabuto-yakushi', from: 92 },
   { terms: ['spinning ball', 'spinning chakra ball', 'spiral ball', 'spiralling ball', 'spiraling ball', 'chakra ball', 'spiral sphere'], key: 'jutsu:rasengan', from: 150 },
   { terms: ['old man with bandages', 'bandaged old man', 'old man in bandages', 'bandaged elder'], key: 'character:danzo-shimura', from: 281 },
+  // Added 13 Dec 2026: the descriptions fans use for one character each. Gated by that
+  // character's own first appearance unless a later chapter is given.
+  { terms: ['the one tails', 'the one tail', 'ichibi'], key: 'character:shukaku' },
+  { terms: ['the two tails', 'two tailed cat', 'two tailed beast', 'nibi'], key: 'character:matatabi' },
+  { terms: ['the three tails', 'three tailed turtle', 'three tailed beast', 'sanbi'], key: 'character:isobu' },
+  { terms: ['the four tails', 'four tailed monkey', 'four tailed beast', 'yonbi'], key: 'character:son-goku' },
+  { terms: ['the five tails', 'five tailed horse', 'five tailed beast', 'gobi'], key: 'character:kokuo' },
+  { terms: ['the six tails', 'six tailed slug', 'six tailed beast', 'rokubi'], key: 'character:saiken' },
+  { terms: ['the seven tails', 'seven tailed beetle', 'seven tailed beast', 'nanabi'], key: 'character:chomei' },
+  { terms: ['the eight tails', 'eight tailed ox', 'eight tailed beast', 'hachibi', 'ox octopus', 'octopus ox'], key: 'character:gyuki' },
+  { terms: ['the ten tails', 'ten tailed beast', 'juubi', 'jubi'], key: 'character:ten-tails' },
+  { terms: ['fox boy', 'fox kid', 'nine tails host', 'nine tails jinchuriki', 'jinchuriki of the nine tails', 'knucklehead'], key: 'character:naruto' },
+  { terms: ['octopus host', 'octopus guy', 'rapping ninja', 'rap guy', 'rapper ninja'], key: 'character:killer-b' },
+  { terms: ['one tails host', 'shukaku host', 'host of the one tail', 'jinchuriki of the one tail'], key: 'character:gaara' },
+  { terms: ['shark ninja', 'shark faced guy', 'samehada guy'], key: 'character:kisame' },
+  { terms: ['plant spy', 'plant ninja', 'plant guy'], key: 'character:white-zetsu' },
+  { terms: ['cultist', 'jashinist', 'scythe wielder', 'scythe user', 'religious zealot', 'immortal cultist'], key: 'character:hidan' },
+  { terms: ['bounty hunter', 'money guy', 'thread monster', 'stitched bounty hunter'], key: 'character:kakuzu' },
+  { terms: ['bone user', 'bone guy', 'bone ninja', 'bone kid', 'pale bone user'], key: 'character:kimimaro' },
+  { terms: ['flute girl', 'flute player', 'girl with the flute'], key: 'character:tayuya' },
+  { terms: ['two headed guy', 'two headed ninja', 'conjoined twins'], key: 'character:sakon-and-ukon' },
+  { terms: ['the archer', 'six armed guy', 'six armed ninja'], key: 'character:kidomaru' },
+  { terms: ['snake master', 'snake user', 'snake ninja'], key: 'character:orochimaru' },
+  { terms: ['glasses guy', 'guy with glasses', 'four eyes'], key: 'character:kabuto-yakushi' },
+  { terms: ['head of root', 'root boss', 'bandaged guy'], key: 'character:danzo-shimura', from: 281 },
+  { terms: ['ink user', 'ink guy', 'ink ninja'], key: 'character:sai' },
+  { terms: ['bomber', 'explosion guy', 'clay artist'], key: 'character:deidara' },
+  { terms: ['fan girl', 'girl with the fan', 'gaara s sister'], key: 'character:temari' },
+  { terms: ['face paint guy', 'gaara s brother'], key: 'character:kankuro' },
+  { terms: ['pink haired girl', 'pink haired medic', 'pink haired ninja', 'forehead girl', 'billboard brow', 'billboard brows'], key: 'character:sakura' },
+  { terms: ['ino pig'], key: 'character:ino-yamanaka' },
+  { terms: ['hyuga heiress', 'shy hyuga girl'], key: 'character:hinata' },
+  { terms: ['hyuga prodigy', 'hyuga genius', 'branch house prodigy'], key: 'character:neji' },
+  { terms: ['head of the hyuga', 'hyuga head', 'hyuga clan head'], key: 'character:hiashi-hyuga' },
+  { terms: ['paper ninja', 'paper woman', 'paper lady'], key: 'character:konan' },
+  { terms: ['wood captain', 'wood style captain'], key: 'character:yamato' },
+  { terms: ['water guy', 'water boy', 'liquid guy'], key: 'character:suigetsu-hozuki' },
+  { terms: ['sensor girl', 'red haired sensor'], key: 'character:karin' },
+  { terms: ['samurai general', 'samurai leader'], key: 'character:mifune' },
+  { terms: ['salamander hanzo', 'hanzo of the salamander'], key: 'character:hanzo' },
+  { terms: ['private tutor', 'elite tutor', 'konohamaru s tutor', 'closet pervert'], key: 'character:ebisu' },
+  { terms: ['academy teacher', 'academy instructor', 'iruka sensei'], key: 'character:iruka-umino' },
+  { terms: ['bridge builder', 'old bridge builder', 'drunk bridge builder'], key: 'character:tazuna' },
+  { terms: ['shipping tycoon', 'business tycoon', 'shipping magnate'], key: 'character:gato' },
+  { terms: ['snake lady', 'snake woman'], key: 'character:anko-mitarashi' },
+  { terms: ['interrogator', 'torture expert', 'interrogation expert'], key: 'character:ibiki-morino' },
+  { terms: ['tsunade s lover', 'tsunade s boyfriend'], key: 'character:dan-kato' },
+  { terms: ['tsunade s little brother', 'tsunade s brother'], key: 'character:nawaki' },
+  { terms: ['boss toad', 'chief toad'], key: 'character:gamabunta' },
+  { terms: ['tiny toad', 'little toad', 'small toad'], key: 'character:gamakichi' },
+  { terms: ['giant slug', 'slug summon'], key: 'character:katsuyu' },
+  { terms: ['boss snake', 'snake boss'], key: 'character:manda' },
+  { terms: ['kiba s dog', 'ninja puppy'], key: 'character:akamaru' },
+  { terms: ['hokage s grandson', 'third s grandson'], key: 'character:konohamaru-sarutobi' },
+  { terms: ['weapons girl', 'weapon specialist', 'weapons specialist'], key: 'character:tenten' },
+  { terms: ['chain smoker', 'smoking sensei'], key: 'character:asuma-sarutobi' },
+  { terms: ['demon brothers', 'demon brother'], key: 'character:meizu' },
 ];
 
 export function buildLexicon(snapshot: { characters: Character[]; jutsu: Jutsu[]; archive: ArchiveEntry[] }): Lexicon {
@@ -179,6 +240,12 @@ export function buildLexicon(snapshot: { characters: Character[]; jutsu: Jutsu[]
     const first = parts[0];
     if (first && first.length >= 3 && first !== normalize(c.name) && !COMMON_FIRST_WORDS.has(first) && !clanNames.has(first)) {
       firstNames.set(first, [...(firstNames.get(first) ?? []), { key, label: c.name, p: prominence(c), from }]);
+    }
+    // "Rock Lee", "Metal Lee": when the first word is an ordinary word, readers use the second
+    // ("Lee"); the most prominent bearer takes it, as with first names.
+    const second = parts[1];
+    if (parts.length === 2 && first && COMMON_FIRST_WORDS.has(first) && second.length >= 3 && !COMMON_FIRST_WORDS.has(second) && !SHARED_SECOND_WORDS.has(second) && !clanNames.has(second) && !(c.clan && normalize(c.clan.value.replace(/-clan$/, '')) === second)) {
+      firstNames.set(second, [...(firstNames.get(second) ?? []), { key, label: c.name, p: prominence(c), from }]);
     }
     // Family names come from clan membership, never from a second word like "Kiri Ninja".
     if (parts.length === 2 && c.clan && normalize(c.clan.value.replace(/-clan$/, '')) === parts[1]) {
@@ -224,9 +291,12 @@ export function buildLexicon(snapshot: { characters: Character[]; jutsu: Jutsu[]
     labels.set(c.key, labels.get(c.key) ?? c.label);
     for (const t of c.terms) put(t, { key: c.key, label: c.label, from: c.from, strength: 2 });
   }
+  const debut = new Map(snapshot.characters.map((c) => [`character:${c.id}`, c.gate?.manga]));
   for (const d of DESCRIPTIVE) {
     if (!labels.has(d.key)) continue; // only for characters SHINOBI has a record of
-    for (const t of d.terms) put(t, { key: d.key, label: labels.get(d.key)!, from: d.from, strength: 1, descriptive: true });
+    // A description never names someone before the reader has met them.
+    const from = Math.max(d.from ?? 0, debut.get(d.key) ?? 0) || undefined;
+    for (const t of d.terms) put(t, { key: d.key, label: labels.get(d.key)!, from, strength: 1, descriptive: true });
   }
   labels.set('mask:obito-uchiha', 'the masked man');
 

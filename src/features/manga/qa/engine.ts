@@ -32,7 +32,7 @@ import { findChaptersMemo, prepare, type FinderResult } from '../finder/finder.t
 import { understand } from '../finder/understand.ts';
 import { detectEntities, type EntityMatch } from '../finder/vocabulary.ts';
 import {
-  deathOf, eventCredits, eventText, eventUsesJutsu, fightThread, firstAppearance, firstMeeting, lastBattle, mentions, milestoneMatch, readerIndex, relatives, RELATION_WORDS,
+  deathOf, eventCredits, eventText, eventUsesJutsu, fightThread, firstAppearance, firstMeeting, lastBattle, matchScene, mentions, milestoneMatch, readerIndex, relatives, RELATION_WORDS,
   type EventRec, type QaContext, type RecordFact, type Relation,
 } from './knowledge.ts';
 import { outOfCanon, unanswerableKind } from './scope.ts';
@@ -74,6 +74,8 @@ export interface Understood {
 
 export interface ArchiveAnswer {
   question: string;
+  /** The citations locate a related scene without establishing the claimed outcome. */
+  uncertain?: boolean;
   kind: AnswerKind;
   headline: string;
   statements: Statement[];
@@ -154,7 +156,9 @@ class Session {
   short(key: string): string {
     const l = this.label(key);
     if (key.startsWith('mask:') || /^the /i.test(l) || /\(/.test(l)) return l.replace(/^A \((.+)\)$/, 'the $1');
-    return l.split(' ')[0];
+    // "Rock Lee" is Lee, "Might Guy" is Guy: a first word that is an ordinary word is not the short name.
+    const [first, second] = l.split(' ');
+    return second && /^(rock|might|metal|killer)$/i.test(first) && first !== 'Killer' ? second : first;
   }
 
   detect(text: string) {
@@ -228,6 +232,17 @@ export async function askArchive(question: string, progress: ReaderProgress, ctx
   if (why) { s.via = 'scope'; }
   if (why) return done({ kind: 'refuse', headline: why, statements: [], alternatives: ['Which chapter is this moment in?', 'Who is involved in it?'] }, q);
 
+  const scene = matchScene(q, ctx, progress);
+  if (scene) {
+    s.detect(q).matches.forEach(m => s.note(m));
+    const premise = await checkPremises(q, simp(q), s);
+    if (premise?.kind === 'premise') return done(premise, q);
+    return done({
+      kind: 'answer', primary: scene.chapter,
+      headline: `${scene.event.title} — ${chLabel(scene.chapter)}.`,
+      statements: [{ text: scene.event.description, basis: 'canon', cites: [citeEvent(scene)] }],
+    }, q);
+  }
   const out = await answerQuestion(q, s);
   return done(out, out.resolved ?? q);
 }
@@ -372,17 +387,21 @@ async function answerQuestion(q: string, s: Session): Promise<Partial> {
   const text = chain.q;
 
   // Ambiguous names: a bare title ("the Hokage") or a shared family name.
-  const amb = await disambiguate(text, s);
+  // An office being sought is not another participant. Disambiguating
+  // "become the Mizukage" as "become Mei" destroys the predicate.
+  const appointment = /\b(?:becomes?|becoming|became|named|appointed|elected|promoted to|takes? over as|made) (?:the )?(?:(?:first|second|third|fourth|fifth|sixth|seventh) )?(?:ho|kaze|rai|mizu|tsuchi)kage\b/i.test(text);
+  const amb = appointment ? { q: text, answer: undefined } : await disambiguate(text, s);
   if (amb.answer) return amb.answer;
   const qq = amb.q;
   const nn = simp(qq);
 
   // False premise: "X becomes the Fifth Hokage".
-  const titleClaim = nn.match(/\b(\w+) (?:become|becomes|became|named|made) (?:the )?(first|second|third|fourth|fifth|sixth|seventh) hokage\b/);
+  const titleClaim = nn.match(/\b(\w+) (?:become|becomes|became|named|made|appointed|elected|promoted to) (?:the )?(first|second|third|fourth|fifth|sixth|seventh) hokage\b/);
   if (titleClaim) {
-    const who = s.detect(titleClaim[1]).matches[0];
+    const who = s.detect(qq).matches.find(m => m.key.startsWith('character:') && m.matched.split(' ').at(-1) === titleClaim[1]);
     const holder = TITLE_HOLDERS.hokage[ORDINALS.indexOf(titleClaim[2])];
     if (who && holder && who.key !== `character:${holder}`) {
+      if (s.progress.mode !== 'full') return { kind: 'premise', headline: 'The available chapters do not show that appointment.', statements: [], resolved: qq };
       const real = TITLE_HOLDERS.hokage.indexOf(who.key.replace('character:', ''));
       const own = real >= 0 ? await s.find(`${s.short(who.key)} becomes Hokage`) : null;
       const ev = own ? s.eventOf(own) : null;
@@ -406,6 +425,34 @@ async function answerQuestion(q: string, s: Session): Promise<Partial> {
   const after = nn.match(/^what (happens|happened) (right |just |immediately |soon )?(after|before) (.+)$/);
   if (after) return { ...(await answerNeighbour(after[4], after[3] as 'after' | 'before', s)), resolved: qq };
 
+  // "B is killed by A" is "A kills B", not B killing A.
+  const killedBy = nn.match(/^(?:(?:when|which chapter|in which chapter|what chapter) (?:is|was|does|did|do) )?(.+?) (?:is |was |gets |got |being )?(?:killed|murdered|slain) by (.+)$/);
+  if (killedBy) {
+    const r = await answerKill(killedBy[2], killedBy[1], s);
+    if (r) return { ...r, resolved: qq };
+  }
+  // "B dies fighting A": the same premise as "A kills B" (A is the killer or the one B dies fighting).
+  const diesTo = nn.match(/^(?:(?:when|which chapter|in which chapter|what chapter) (?:is|was|does|did|do) )?(.+?) (?:dies?|died|dying|gets killed|is killed) (?:while )?(?:fighting|fighting against|against|at the hands of|in (?:the|a|his|her) fight (?:with|against)) (.+)$/);
+  if (diesTo) {
+    const r = await answerKill(diesTo[2], diesTo[1], s);
+    // Dying in a fight against A does not need A to land the blow (Neji, in the battle against
+    // Obito): when A takes part in a battle on the pages around the death, it is not a false premise.
+    const a = s.detect(diesTo[2]).matches.find((m) => m.key.startsWith('character:') || m.key.startsWith('mask:'));
+    const b = s.detect(diesTo[1]).matches.find((m) => m.key.startsWith('character:') || m.key.startsWith('mask:'));
+    const death = b ? deathOf(s.ctx, b.key, s.progress) : null;
+    if (r?.kind === 'premise' && a && b && death?.events.length) {
+      const at = death.events.map((e) => e.chapter);
+      const keys = [a.key, a.key.replace('character:', 'mask:')];
+      const fight = readerIndex(s.ctx, s.progress).events.filter((e) => e.chapter >= Math.min(...at) - 3 && e.chapter <= Math.max(...at)
+        && e.event.eventType === 'battle' && e.event.eventRole !== 'referenced' && keys.some((k) => e.doc.entities.includes(k)));
+      if (fight.length) {
+        return { kind: 'answer', resolved: qq, headline: `${s.short(b.key)} dies in ${chList(at)}, during the battle in which ${s.short(a.key)} also fights.`,
+          statements: [...death.events, ...fight.slice(-2)].map((e) => ({ text: e.event.description, basis: 'canon' as const, cites: [citeEvent(e)] })) };
+      }
+    }
+    if (r?.kind === 'premise' && a && b && r.headline) r.headline = r.headline.replace(`${s.short(a.key)} does not kill ${s.short(b.key)}`, `${s.short(b.key)} does not die fighting ${s.short(a.key)}`);
+    if (r) return { ...r, resolved: qq };
+  }
   // "When does A kill B?" — check the premise against B's death.
   const kill = nn.match(/^(?:(?:when|which chapter|in which chapter|what chapter) (?:does|did|do) )?(.+?) (?:kill|kills|killed|murder|murders|slay|slays) (.+)$/);
   if (kill) {
@@ -441,9 +488,14 @@ async function answerQuestion(q: string, s: Session): Promise<Partial> {
   // Single-character life events: death, revival, first appearance.
   const u = understand(qq, s.ctx.lexicon, s.progress, s.vocab());
   u.entities.forEach((e) => s.note(e));
-  const people = u.entities.filter((e) => e.key.startsWith('character:') || e.key.startsWith('mask:'));
+  const people = u.entities.filter((e) => e.key.startsWith('character:') || e.key.startsWith('mask:')).sort((a, b) => a.start - b.start);
   const isWhen = /^(when|which chapter|what chapter|in which chapter|in what chapter|at what point|where in the manga)\b/.test(nn) || /\bwhich chapter\b/.test(nn);
-  const deathQ = /\b(die|dies|died|death|dying|killed|perish|perishes)\b/.test(nn) && !/\b(kill|kills)\b/.test(nn);
+  // Not a death: a negated one ("why the cultist won't die"), an intention ("arranged to die by his
+  // hand"), or someone else's ("Sasuke accepts his brother arranged to die": the relative dies).
+  const deathQ = /\b(die|dies|died|death|dying|killed|perish|perishes)\b/.test(nn) && !/\b(kill|kills)\b/.test(nn)
+    && !/\b(?:won ?t|wont|will not|doesn ?t|does not|didn ?t|did not|can ?t|cannot|can not|never|not|refuses? to|unable to|couldn ?t|wouldn ?t|n ?t) (?:\w+ )?(?:die|dies|died|perish)\b/.test(nn)
+    && !/\b(?:arranged|arranges|planned|plans|wanted|wants|chose|chooses|ready|willing|prepared|meant|means) to die\b/.test(nn)
+    && !/\b(?:his|her|their) (?:\w+ )?(?:brother|sister|father|mother|dad|mom|son|daughter|teacher|master|student|friend|wife|husband|uncle|grandfather)\b.*\b(?:die|dies|died|dying)\b/.test(nn);
   // A reanimation is its own question, unless it is ruled out ("back to life for real, not as a reanimation").
   const reviveQ = /\b(revive[sd]?|revival|brought back|comes? back|back to life|resurrect\w*|saved|rescued)\b/.test(nn) && !/\breanimat/.test(nn.replace(/\b(?:not|rather than|instead of)(?: as)?(?: a| an)? reanimat\w*/g, ''));
   // "When do Minato and Kushina die?" — each death, side by side.
@@ -457,8 +509,15 @@ async function answerQuestion(q: string, s: Session): Promise<Partial> {
       };
     }
   }
-  // "When does A first meet B?" — the first scene the records show them together.
-  if (people.length === 2 && /\b(meet|meets|met|meeting|first see|encounter|encounters)\b/.test(nn)) {
+  // Don't interpret "A meets someone to help B" as A meeting B.
+  const meeting = nn.match(/\b(?:meet|meets|met|meeting|first see|encounter|encounters)\b/);
+  const objectStarts = meeting && meeting.index !== undefined
+    ? nn.slice(0, meeting.index + meeting[0].length).split(' ').length : -1;
+  const directMeeting = people.length === 2 && meeting && (
+    people[1].end < objectStarts || (people[1].start >= objectStarts &&
+      !/\b(?:to|after|before|while|against|for)\b/.test(nn.split(' ').slice(objectStarts, people[1].start).join(' ')))
+  );
+  if (directMeeting) {
     const m = firstMeeting(s.ctx, people[0].key, people[1].key, s.progress);
     if (m) {
       return {
@@ -471,13 +530,25 @@ async function answerQuestion(q: string, s: Session): Promise<Partial> {
       };
     }
   }
+  // A fight thread establishes a date. Verify the winner separately.
   // "When does Shikamaru beat Hidan?" — the decisive blow at the end of their fight.
   if (people.length === 2 && /\b(beat|beats|beaten|defeat|defeats|defeated|wins against|win against|overpowers)\b/.test(nn)) {
+    if (/\b(?:defeated|beaten) by\b/.test(nn)) people.reverse();
     const t = fightThread(s.ctx, people[0].key, people[1].key, s.progress);
     const loser = people[1].key;
     if (t.length) {
       const last = [...t].reverse().find((e) => e.event.eventRole === 'resolved') ?? t.at(-1)!;
       const seq = defeatSequence(last, loser, s);
+      const victory = /\b(?:beats?|defeats?|overpowers?|defeated|knocks? out|wins? against)\b/;
+      const credited = seq.some(e => !/\b(?:would|could|might|tries to|wants to|defeated by|beaten by)\b/i.test(e.event.description) && eventCredits(s.ctx.lexicon, e.event, people[0].key.slice('character:'.length), loser, victory));
+      if (!credited) {
+        s.via = 'records';
+        return {
+          kind: 'answer', resolved: qq, uncertain: true,
+          headline: `The records show ${s.label(people[0].key)} and ${s.label(loser)} fighting in ${chList(seq.map(e => e.chapter))}. They do not confirm that result.`,
+          statements: seq.map(e => ({ text: e.event.description, basis: 'canon' as const, cites: [citeEvent(e)] })),
+        };
+      }
       return {
         kind: 'answer', resolved: qq, primary: seq[0].chapter,
         headline: `${s.label(people[0].key)} defeats ${s.label(loser)} in ${chList(seq.map((e) => e.chapter))}, at the end of their fight (from chapter ${t[0].chapter}).`,
@@ -577,7 +648,9 @@ async function resolveRelations(q: string, s: Session): Promise<{ q: string; ans
     }
   }
   // "X's father", "his mother" (X from the same clause)
-  const rx = /\b([A-Z][\w-]*(?: [A-Z][\w-]*)?|his|her)['’]?s? (father|dad|mother|mom|mum|brother|sister|son|daughter|wife|husband|cousin|uncle|aunt|grandfather|grandmother|godfather|teacher|sensei|mentor|master|student|pupil|partner|rival)\b/;
+  // A named owner needs the possessive ("Lee's teacher", also typed in lower case); "Kakashi
+  // sensei" is a way of saying Kakashi, not a relation.
+  const rx = /\b(?:([A-Za-z][\w-]*)['’]s|(his|her)) (father|dad|mother|mom|mum|brother|sister|son|daughter|wife|husband|cousin|uncle|aunt|grandfather|grandmother|godfather|teacher|sensei|mentor|master|student|pupil|partner|rival)\b/i;
   // "He is his son", "she was her teacher": the relation is what someone is said to be, not a
   // reference to a third person — "tells Naruto he is his son" is not about Naruto's son.
   const PREDICATE = /\b(he|she|they|i|you|we|it) (is|was|are|am|were|'s|’s)\s*$/i;
@@ -586,25 +659,27 @@ async function resolveRelations(q: string, s: Session): Promise<{ q: string; ans
     const m = nextRelation(text);
     if (!m) break;
     let ownerKey: string | undefined;
-    if (/^(his|her)$/i.test(m[1])) {
+    const owner = m[1] ?? m[2];
+    const relWord = m[3].toLowerCase();
+    if (!m[1]) {
       // "Naruto meeting his father": the owner is the person named before it.
       const before = s.detect(text.slice(0, m.index)).matches.filter((x) => x.key.startsWith('character:'));
       ownerKey = before.at(-1)?.key;
     } else {
-      ownerKey = s.detect(m[1]).matches.find((x) => x.key.startsWith('character:'))?.key;
+      ownerKey = s.detect(owner).matches.filter((x) => x.key.startsWith('character:')).at(-1)?.key;
     }
     if (!ownerKey) break;
-    const rel = RELATION_WORDS[m[2].toLowerCase()] as Relation;
+    const rel = RELATION_WORDS[relWord] as Relation;
     const found = relatives(s.ctx, ownerKey, rel, s.progress);
     const phrase = m[0];
     if (!found.length) {
-      return { q, answer: { kind: 'refuse', headline: `SHINOBI's records do not name ${s.short(ownerKey)}'s ${m[2].toLowerCase()} at your spoiler setting.`, statements: [], alternatives: [`Who is ${s.short(ownerKey)}?`] } };
+      return { q, answer: { kind: 'refuse', headline: `SHINOBI's records do not name ${s.short(ownerKey)}'s ${relWord} at your spoiler setting.`, statements: [], alternatives: [`Who is ${s.short(ownerKey)}?`] } };
     }
     if (found.length > 1) {
-      return { q, answer: clarifyAmong(found.map((f) => f.key), s, `${s.short(ownerKey)} has more than one ${m[2].toLowerCase()} in the records. Which one do you mean?`, (lab) => text.replace(phrase, lab)) };
+      return { q, answer: clarifyAmong(found.map((f) => f.key), s, `${s.short(ownerKey)} has more than one ${relWord} in the records. Which one do you mean?`, (lab) => text.replace(phrase, lab)) };
     }
     const r = found[0];
-    s.steps.push(`${s.short(ownerKey)}'s ${m[2].toLowerCase()} → ${s.label(r.key)} (relationship record: “${r.fact.quote}”)`);
+    s.steps.push(`${s.short(ownerKey)}'s ${relWord} → ${s.label(r.key)} (relationship record: “${r.fact.quote}”)`);
     s.note({ key: r.key, label: s.label(r.key), matched: phrase, fuzzy: false, start: 0, end: 0 });
     // "Naruto meeting his father" → keep the owner, swap the relation.
     text = text.replace(phrase, s.label(r.key));
@@ -711,9 +786,19 @@ function noDeath(key: string, s: Session): Partial {
 
 /* ---------------- killers and agents ---------------- */
 
-function killersOf(victim: string, s: Session): { keys: string[]; how: string; cites: Citation[]; death: ReturnType<typeof deathOf> } {
+function killersOf(victim: string, s: Session): { explicit?: boolean; keys: string[]; how: string; cites: Citation[]; death: ReturnType<typeof deathOf> } {
   const death = deathOf(s.ctx, victim, s.progress);
   if (!death) return { keys: [], how: '', cites: [], death };
+  // A subject-verb-object keyword is stronger than co-occurrence in the
+  // same battle. Only credit unambiguous, named actors in the death record.
+  for (const e of death.events) {
+    for (const phrase of e.event.keywords) {
+      const parts = phrase.split(/\s+(?:kills|slays|finishes(?: off)?)\s+/i);
+      if (parts.length !== 2 || !mentions(s.ctx.lexicon, parts[1], victim)) continue;
+      const actors = e.doc.entities.filter(k => k.startsWith('character:') && k !== victim && mentions(s.ctx.lexicon, parts[0], k));
+      if (actors.length === 1) return { keys: actors, explicit: true, how: 'named in the death event', cites: [citeEvent(e)], death };
+    }
+  }
   // 1. The death milestone names the killer ("Killed by Hidan").
   if (death.record) {
     const by = death.record.quote.match(/\b(?:killed|defeated|murdered|slain|sealed|struck down) by (.+)$/i)?.[1] ?? death.record.quote.match(/\bby ([\w ]+?)['’]s hand\b/i)?.[1];
@@ -764,7 +849,7 @@ async function answerKill(aText: string, bText: string, s: Session): Promise<Par
   const idx = readerIndex(s.ctx, s.progress);
   const firstDeath = Math.min(...(deathCh.length ? deathCh : [k.death.record!.chapter]));
   const fight = idx.events.filter((e) => e.chapter >= firstDeath - 3 && e.chapter <= firstDeath && e.doc.entities.includes(b.key) && e.doc.entities.includes(a.key) && ['battle', 'death', 'technique'].includes(e.event.eventType) && mentions(s.ctx.lexicon, eventText(e.event), a.key));
-  if (fight.length) {
+  if (fight.length && !k.explicit) {
     const st = [...evStatements];
     for (const e of fight) if (!st.some((x) => x.cites[0]?.quote === e.event.description)) st.push({ text: e.event.description, basis: 'canon', cites: [citeEvent(e)] });
     return { kind: 'answer', headline: `${s.short(b.key)} dies in ${chList(deathCh.length ? deathCh : [k.death.record!.chapter])}, in the fight against ${s.short(a.key)}. The records below show how.`, statements: st };
@@ -1066,15 +1151,36 @@ function defeatSequence(last: EventRec, key: string, s: Session): EventRec[] {
  * a missing record is not a refutation.
  */
 async function checkPremises(qq: string, nn: string, s: Session): Promise<Partial | null> {
-  const ents = s.detect(qq).matches;
+  const ents = s.detect(qq).matches.slice().sort((a, b) => a.start - b.start);
   const people = ents.filter((e) => e.key.startsWith('character:'));
   const jutsu = ents.filter((e) => e.key.startsWith('jutsu:'));
   const snap = s.ctx.snapshot;
   const characterOf = (key: string) => snap?.characters.find((c) => `character:${c.id}` === key);
   const idx = readerIndex(s.ctx, s.progress);
 
+  // A named opponent doesn't make a technique a joint action. Check the
+  // subject before the verb, keeping the opponent for retrieval if valid.
+  if (people.length === 2 && jutsu.length === 1) {
+    const action = nn.match(/\b(?:uses?|used|using|casts?|performs?)\b/);
+    const verbAt = action ? nn.slice(0, action.index).trim().split(' ').length : -1;
+    if (people[0].end === verbAt && jutsu[0].start > verbAt && people[1].start >= jutsu[0].end) {
+      const user = characterOf(people[0].key);
+      const ability = jutsu[0].key;
+      if (user && !user.techniques.some(t => t.value === ability.slice('jutsu:'.length) && isRevealed(t, s))
+        && !idx.events.some(e => eventUsesJutsu(s.ctx.lexicon, e.event, user.id, ability))) {
+        return { kind: 'premise', headline: `No available record shows ${s.label(people[0].key)} using ${s.label(ability)}.`, statements: [] };
+      }
+    }
+  }
+
   // "Rock Lee uses Rasengan", "When does Naruto learn Chidori?"
   if (people.length === 1 && jutsu.length === 1 && /\b(use|uses|used|using|learn|learns|learned|learnt|master|masters|mastered|perform|performs|performed|cast|casts|awaken|awakens|awakened|awakening|activate|activates|activated|unlock|unlocks|unlocked|gain|gains|gained|obtain|obtains|obtained)\b/.test(nn)) {
+    // A name following the technique in "X uses Y against Z" is the
+    // target. Unknown or masked actors cannot be replaced with that target.
+    if (people[0].start >= jutsu[0].end && /\b(?:against|on|to (?:kill|stop|attack|defeat|hit))\b/.test(nn)) {
+      s.via = 'scope';
+      return { kind: 'refuse', headline: 'I could not identify who performed that technique in the available records.', statements: [] };
+    }
     const c = characterOf(people[0].key);
     const jid = jutsu[0].key.slice('jutsu:'.length);
     const known = c?.techniques.some((t) => t.value === jid && isRevealed(t, s));
@@ -1111,6 +1217,10 @@ async function checkPremises(qq: string, nn: string, s: Session): Promise<Partia
       return { kind: 'premise', headline: `The records never show ${s.label(who.key)} summoning ${s.label(summoned.key)}; ${list(others.slice(0, 3).map((o) => s.label(o)))} ${others.length > 1 ? 'do' : 'does'}.`, statements: [{ text: ev.event.description, basis: 'canon', cites: [citeEvent(ev)] }] };
     }
   }
+  // Do not turn a fight into proof of a death. A single named subject
+  // followed by "dies fighting" must have a death in the visible records.
+  if (people.length === 2 && /\b(?:die|dies|died) (?:while )?(?:fighting|against|battling)\b/.test(nn)
+      && !deathOf(s.ctx, people[0].key, s.progress)) return noDeath(people[0].key, s);
   // "Naruto marries Sakura"
   if (people.length === 2 && /\b(marry|marries|married|marrying|wedding|wife|husband)\b/.test(nn)) {
     const spouses = relatives(s.ctx, people[0].key, 'spouse', s.progress);
@@ -1119,9 +1229,16 @@ async function checkPremises(qq: string, nn: string, s: Session): Promise<Partia
       return { kind: 'premise', headline: `That premise is mistaken: in the records ${s.label(people[0].key)}'s spouse is ${s.label(sp.key)}, not ${s.short(people[1].key)}.`, statements: [{ text: `SHINOBI's character record: “${sp.fact.quote}”.`, basis: 'derived', cites: [citeRecord(sp.fact, s.label(sp.key))] }] };
     }
   }
+  // An unverified wedding is not a dated event, even if both people appear together.
+  if (people.length === 2 && /\b(?:marry|marries|marrying|wedding)\b/.test(nn)
+    && !relatives(s.ctx, people[0].key, 'spouse', s.progress).some(r => r.key === people[1].key)
+    && !idx.events.some(e => people.every(p => e.doc.entities.includes(p.key)) && /\b(?:marry|marries|married|wedding)\b/i.test(e.event.description))) {
+    s.via = 'scope';
+    return { kind: 'refuse', headline: 'I could not verify a marriage between those characters in the available records.', statements: [] };
+  }
   // "Sasuke becomes Hokage", "Shikamaru becomes Kazekage"
   // Not the Raikage, Mizukage or Tsuchikage: TITLE_HOLDERS lacks their epilogue successors (ch. 700), so a "never" would be wrong.
-  const hk = nn.match(/\b(?:become|becomes|became|named|made) (?:the )?(hokage|kazekage)\b/);
+  const hk = nn.match(/\b(?:become|becomes|becoming|became|named|made|appointed|elected|promoted to|takes? over as) (?:the )?(hokage|kazekage)\b/);
   // The title word itself may resolve to its holder ("Kazekage" → Gaara): that is not a person being asked about.
   const claimants = hk ? people.filter((p) => simp(p.matched) !== hk[1]) : [];
   if (hk && claimants.length === 1 && !/\b(first|second|third|fourth|fifth|sixth|seventh)\b/.test(nn) && !TITLE_HOLDERS[hk[1]].includes(claimants[0].key.slice('character:'.length))) {
@@ -1130,6 +1247,19 @@ async function checkPremises(qq: string, nn: string, s: Session): Promise<Partia
     // includes the story's ending (the Sixth and Seventh Hokage): listed only for a reader who has finished.
     const holders = s.progress.mode === 'full' && hk[1] === 'hokage' ? TITLE_HOLDERS[hk[1]].map((id) => `character:${id}`).filter((k) => s.ctx.lexicon.labels.has(k)) : [];
     return { kind: 'premise', headline: `That premise is mistaken: ${s.label(claimants[0].key)} never becomes ${title} in the manga.${holders.length ? ` The ${title} ${holders.length > 1 ? 'are' : 'is'} ${list(holders.map((k) => s.label(k)))}.` : ''}`, statements: [] };
+  }
+  // Other villages have incomplete succession lists. Require evidence
+  // for the title without claiming we know all of its holders.
+  const promotion = nn.match(/\b(?:becomes?|becoming|became|named|appointed|elected|promoted to|takes? over as) (?:the )?(raikage|mizukage|tsuchikage)\b/);
+  if (promotion && promotion.index !== undefined) {
+    const subjects = people.filter(p => p.end <= nn.slice(0, promotion.index).trim().split(' ').length);
+    if (subjects.length === 1 && !TITLE_HOLDERS[promotion[1]].includes(subjects[0].key.slice('character:'.length))
+      && !idx.events.some(e => e.doc.entities.includes(subjects[0].key)
+        && e.event.description.toLowerCase().includes(promotion[1])
+        && /\b(?:becomes?|named|appointed|successor|new|succeeds?)\b/i.test(e.event.description))) {
+      s.via = 'scope';
+      return { kind: 'refuse', headline: `I could not verify that appointment as ${cap(promotion[1])} in the available records.`, statements: [] };
+    }
   }
   // "Gaara joins the Akatsuki"
   const join = nn.match(/\b(?:join|joins|joined|becomes a member of)\b(?: the)? (.+)$/);

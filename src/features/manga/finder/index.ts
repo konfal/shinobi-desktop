@@ -11,6 +11,7 @@ import { setNameLookup } from '../ask.ts';
 import type { ReaderProgress } from '../../../database/types.ts';
 import { readerIndex, type QaContext } from '../qa/knowledge.ts';
 import { allDocuments, readerDocuments } from './documents.ts';
+import { warmSemantic } from './localSemantic.ts';
 import { prepare } from './finder.ts';
 import { defaultSemanticProvider } from './semantic.ts';
 import { buildLexicon } from './vocabulary.ts';
@@ -47,10 +48,13 @@ export const semanticConfigured = () => !!finderContext().semantic;
  * everything it builds is cached per content snapshot and spoiler setting.
  */
 export function warmFinder(progress: ReaderProgress): () => void {
+  let cancelled = false;
   const timer = setTimeout(() => {
     const ctx = finderContext();
     prepare(readerDocuments(allDocuments(ctx.evidence), progress));
     readerIndex(ctx, progress);
+    // Meaning vectors for the reader's documents, in small batches after the index.
+    void warmSemantic(progress, ctx.evidence, () => cancelled);
   }, 0);
-  return () => clearTimeout(timer);
+  return () => { cancelled = true; clearTimeout(timer); };
 }

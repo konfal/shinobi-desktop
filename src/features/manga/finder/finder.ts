@@ -315,6 +315,10 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
     if (u.excluded.length && u.excluded.some((t) => d.tokens.includes(t))) s *= 0.6;
     if (d.importance === 'critical') s *= 1.08;
     else if (d.importance === 'minor') s *= 0.92;
+    // An official start is the formal declaration, even if the forces
+    // only mobilise later. Ordinary "begins" queries retain their ranking.
+    if (d.kind === 'event' && u.terms.includes('officially') && u.terms.includes('~begin')
+      && /\b(?:declare[ds]?|declaration)\b/i.test(d.heading) && lex > 0) s *= 1.65;
     if (ROLE_IN_QUERY && d.role === 'referenced') s *= 0.7;
     scored.push({ doc: d, lexical: lex, semantic: sem, entities: ent, type: typ, total: s });
   }
