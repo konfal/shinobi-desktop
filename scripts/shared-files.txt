@@ -133,7 +133,9 @@ src/features/manga/browse.ts
 src/features/manga/finder/documents.ts
 src/features/manga/finder/finder.ts
 src/features/manga/finder/index.ts
+src/features/manga/finder/localSemantic.ts
 src/features/manga/finder/semantic.ts
+src/features/manga/finder/semanticTable.generated.ts
 src/features/manga/finder/text.ts
 src/features/manga/finder/understand.ts
 src/features/manga/finder/vocabulary.ts
