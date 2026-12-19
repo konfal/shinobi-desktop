@@ -8,6 +8,7 @@ import { CATEGORIES, childrenOf, experiences, featuresIn, getFeature, type Featu
 import { suggestions } from '@/features/home/discover';
 import { useUser } from '@/store/user';
 
+import { HomeNews } from './News';
 import { useDesktopDiscovery } from '../app/discoveryStore';
 import { elementStyle } from '../design/theme';
 import { blurbOf, KIND_SINGULAR, keyOf, markOf } from '../lib/entities';
@@ -47,6 +48,7 @@ export function HomeScreen() {
       <Hero />
       <div className="home-grid" data-aside={!showsContextColumn(cls) || undefined}>
         <div className="home-main">
+          <HomeNews world="naruto" />
           <ArchiveOverview />
           <Continue />
           <PickedForYou />

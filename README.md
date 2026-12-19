@@ -145,13 +145,13 @@ Always run npm commands from the **repository root**. Dependencies are installed
 
 ## 5. Environment configuration
 
-No configuration is required. Without it SHINOBI runs entirely on the bundled archive.
+Development and browser previews work with the bundled archive alone. For a Windows installer, use the same public Supabase project as the mobile app. The standalone desktop repository has its own root. Copy `.env.example` to `.env.local` **beside this README** and fill in the two account settings. Rebuilding the shared code does not transfer environment files.
 
-To enable online archive updates, copy `.env.example` to `.env.local` **in the repository root** and fill in:
+A release installer checks both values during the Tauri build. To deliberately package a guest-only build, leave both empty and set `SHINOBI_ALLOW_GUEST_ONLY=1` for that command. Keep this option unset for normal installs and releases.
 
 | Variable | Purpose |
 |---|---|
-| `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL used for archive updates (`content_snapshots`) |
+| `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL for accounts, sync and archive updates (`content_snapshots`) |
 | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | That project's publishable key (`sb_publishable_…`); replaces the retired `EXPO_PUBLIC_SUPABASE_ANON_KEY` |
 | `EXPO_PUBLIC_MANGA_SEMANTIC` | `1` lets the Chapter Finder call the `manga-search` Edge Function |
 

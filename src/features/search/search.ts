@@ -73,23 +73,41 @@ export function editDistance(a: string, b: string, max = 3): number {
 }
 
 export function scoreTerm(query: string, term: string): number {
-  return scoreWords(query, term, term.split(' '));
+  if (!query || !term) return 0;
+  const words = term.split(' ');
+  return directScore(query,term,words) || typoScore(query,term,words);
 }
 
 /** `scoreTerm` with the term's words already split. */
-function scoreWords(query: string, term: string, words: readonly string[]): number {
+function directScore(query: string, term: string, words: readonly string[]): number {
   if (!query || !term) return 0;
   if (term === query) return 100;
   if (term.startsWith(query)) return 90 - Math.min(20, term.length - query.length);
   if (words.some((w) => w.startsWith(query))) return 75;
-  if (term.includes(query)) return 60;
-  // Typo tolerance on whole term and individual words.
+  return term.includes(query) ? 60 : 0;
+}
+
+// Names and aliases repeat many of the same words. Share one bounded distance
+// per distinct candidate within a query, then let the cache go.
+function typoScore(query:string, term:string, words:readonly string[], cache?:Map<string,number>) {
+  if (!term) return 0;
   const tolerance = query.length <= 4 ? 1 : query.length <= 8 ? 2 : 3;
-  let best = Infinity;
-  for (const candidate of [term, ...words]) {
-    const sameLength = candidate.slice(0, query.length + 1);
-    best = Math.min(best, editDistance(query, candidate, tolerance), editDistance(query, sameLength, tolerance));
-    if (best === 0) break;
+  let best = tolerance + 1;
+  function compare(word:string) {
+    if (Math.abs(query.length-word.length) >= best) return;
+    let distance = cache?.get(word);
+    if (distance === undefined) {
+      distance = editDistance(query,word,tolerance);
+      cache?.set(word,distance);
+    }
+    if (distance < best) best = distance;
+  }
+  for (let i=-1; i < (words.length>1 ? words.length : 0); i++) {
+    const candidate = i===-1 ? term : words[i]!;
+    if (candidate.length>query.length+1) compare(candidate.slice(0,query.length+1));
+    compare(candidate);
+    // Exact and prefix matches were handled in directScore.
+    if (best <= 1) break;
   }
   return best <= tolerance ? 50 - best * 10 : 0;
 }
@@ -112,12 +130,18 @@ function prepare(docs: readonly SearchDoc[]): PreparedTerm[][] {
   return out;
 }
 
+/** Prepare normalised terms while the empty search page is idle. */
+export function prepareSearch(docs: readonly SearchDoc[]) {
+  prepare(docs);
+}
+
 export function search(docs: SearchDoc[], rawQuery: string, progress: ReaderProgress, limit = 30): SearchHit[] {
   const query = normalize(rawQuery);
   if (!query) return [];
   const raw = rawQuery.trim();
   const terms = prepare(docs);
   const hits: SearchHit[] = [];
+  const unmatched: number[] = [];
   for (let d = 0; d < docs.length; d++) {
     const doc = docs[d]!;
     if (!isFactRevealed(doc, progress)) continue;
@@ -129,10 +153,29 @@ export function search(docs: SearchDoc[], rawQuery: string, progress: ReaderProg
       if (!isFactRevealed(t, progress)) continue;
       const p = prep[i]!;
       // Non-Latin names (kanji/kana) are matched as-is.
-      const s = p.nonLatin ? (p.raw.includes(raw) ? 95 : 0) : scoreWords(query, p.norm, p.words);
+      const s = p.nonLatin ? (p.raw.includes(raw) ? 95 : 0) : directScore(query, p.norm, p.words);
       if (s > best) { best = s; matched = t.value; }
     }
     if (best > 0) hits.push({ doc, score: best, matched });
+    else unmatched.push(d);
+  }
+  // Even the weakest direct match outranks a typo, so there is no need to
+  // scan fuzzy candidates if they could never reach the displayed page.
+  if (hits.length < limit) {
+    const cache = new Map<string,number>();
+    for (const d of unmatched) {
+      const doc = docs[d]!;
+      let best = 0;
+      let matched = doc.title;
+      for (let i = 0; i < doc.terms.length; i++) {
+        const p = terms[d]![i]!;
+        if (p.nonLatin || !isFactRevealed(doc.terms[i]!,progress)) continue;
+        const score = typoScore(query,p.norm,p.words,cache);
+        if (score > best) { best=score; matched=p.raw; }
+        if (best === 40) break;
+      }
+      if (best > 0) hits.push({doc,score:best,matched});
+    }
   }
   return hits.sort((a, b) => b.score - a.score || compareText(a.doc.title, b.doc.title)).slice(0, limit);
 }

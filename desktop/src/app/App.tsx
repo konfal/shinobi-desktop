@@ -10,6 +10,8 @@ import { navigate } from '../router/router';
 import type { Route } from '../router/routes';
 import { ArchivesScreen } from '../screens/Archives';
 import { DiscoverScreen } from '../screens/Discover';
+import { PressRuntime } from '../screens/PressControls';
+import { NewsScreen } from '../screens/News';
 import { HomeScreen } from '../screens/Home';
 import { MangaArcScreen } from '../screens/manga/Arc';
 import { MangaArchiveScreen } from '../screens/manga/Archive';
@@ -90,6 +92,7 @@ function AppUpdates() {
 function screenFor(route: Route) {
   switch (route.name) {
     case 'home': return <HomeScreen />;
+    case 'news': return <NewsScreen id={route.id} />;
     case 'discover': return <DiscoverScreen category={route.category} />;
     case 'archives': return <ArchivesScreen section={route.section} />;
     case 'record': return <RecordScreen key={`${route.ref.kind}:${route.ref.id}`} entityRef={route.ref} />;
@@ -169,6 +172,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ContentSync />
+      <PressRuntime />
       <AccountRuntime />
       <Universes />
       <AppUpdates />

@@ -40,11 +40,12 @@ export function AppShell({ children }: { children: (route: ReturnType<typeof use
   const visitPath = useDesktopDiscovery((s) => s.visitPath);
   useContentVersion();
   const navMode = navModeFor(cls, collapsed);
-  const meta = describeRoute(route, progress, spoilers);
+  const described = describeRoute(route, progress, spoilers);
   // One shell, two universes: Boruto re-points the shell's colours at its own tokens (boruto/theme.ts).
   // A shared screen (account, Settings) stays in the universe the reader is in: opening it never switches world.
   const session = useUniverse((s) => s.session);
   const universe = shellUniverse(route, session);
+  const meta = route.name === 'news' && universe === 'boruto' ? { ...described, title:'Boruto Press' } : described;
   useUniverseFollowsRoute(route);
   const key = formatRoute(route);
   const scroller = useRef<HTMLElement>(null);
@@ -63,7 +64,7 @@ export function AppShell({ children }: { children: (route: ReturnType<typeof use
   // In Boruto the reader's context (spoilers, saved, recent) lives in My Boruto; the column stays only on Home,
   // so archives, the network and the atlas get the whole width of an ultrawide window.
   // Battle Intelligence is a reading surface: its pages take the whole width (spoiler setting stays in the top bar).
-  const focused = route.name === 'battles' || route.name === 'battle';
+  const focused = route.name === 'news' || route.name === 'battles' || route.name === 'battle';
   const context = showsContextColumn(cls) && !focused && (universe !== 'boruto' || (route.name === 'boruto' && route.page.screen === 'home'));
   return (
     <div className="app" data-nav={navMode} data-wc={cls} data-context={context || undefined} data-universe={universe}>

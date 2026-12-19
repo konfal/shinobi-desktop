@@ -142,8 +142,8 @@ export const type = {
 export type BType = keyof typeof type;
 
 export const motion = {
-  /** Main universe transition. Brief: 600–900 ms. */
-  universe: 760,
+  /** Keep the selector responsive while the destination draws behind the veil. */
+  universe: 520,
   enter: 420,
   quick: 180,
   spring: { damping: 20, stiffness: 210, mass: 0.9 },

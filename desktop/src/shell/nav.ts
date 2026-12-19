@@ -21,6 +21,7 @@ export interface NavItem {
 
 export const PRIMARY_NAV: NavItem[] = [
   { key: 'home', label: 'Home', to: { name: 'home' }, icon: 'home', digit: 1, hint: 'Dashboard' },
+  { key: 'news', label: 'News', to: { name: 'news' }, icon: 'news', hint: 'SHINOBI Press and release calendar' },
   { key: 'discover', label: 'Discover', to: { name: 'discover' }, icon: 'explore', digit: 2, hint: 'Every SHINOBI experience' },
 ];
 

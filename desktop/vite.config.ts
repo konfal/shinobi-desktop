@@ -22,7 +22,7 @@ const shared = fileURLToPath(new URL('../src', import.meta.url));
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
 /** Only these values may reach the bundle. Never add a server-side secret here. */
-const PUBLIC_ENV = ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'EXPO_PUBLIC_MANGA_SEMANTIC'] as const;
+const PUBLIC_ENV = ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'EXPO_PUBLIC_MANGA_SEMANTIC', 'EXPO_PUBLIC_PRESS_ENABLED', 'EXPO_PUBLIC_PRESS_PREVIEW_URL'] as const;
 
 /** The `role` claim of a JWT-shaped value, or null. Never logs the value. */
 function jwtRole(value: string): string | null {
@@ -81,12 +81,32 @@ function metroAssetRequires(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
-  // The desktop app reads the same .env / .env.local as the mobile app (repo root).
-  const env = loadEnv(mode, repoRoot, 'EXPO_PUBLIC_');
+// The mobile project and the standalone Windows export have different roots.
+// Check the actual Vite inputs in Tauri's pre-build step, including overrides
+// from the shell. An empty template must never silently disable Account & sync.
+export function desktopDefines(env: Record<string, string>, installer: boolean, allowGuestOnly = false) {
   checkPublicEnv(env);
+  const url = env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '';
+  const key = env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
+  if (installer && !(allowGuestOnly && !url && !key)) {
+    if (!/^https:\/\/[a-z\d.-]+(?::\d+)?\/?$/i.test(url) || !/^sb_publishable_[a-z\d_-]+$/i.test(key)) {
+      throw new Error(
+        'Account & sync requires EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY. ' +
+        'Set both in this repository’s root .env.local or the build environment. ' +
+        'For a deliberate guest-only installer, leave both empty and set SHINOBI_ALLOW_GUEST_ONLY=1.',
+      );
+    }
+    console.info('[shinobi] Account & sync project and publishable key present.');
+  }
   const define: Record<string, string> = {};
   for (const key of PUBLIC_ENV) define[`process.env.${key}`] = env[key] ? JSON.stringify(env[key]) : 'undefined';
+  return define;
+}
+
+export default defineConfig(({ mode, command }) => {
+  const env = loadEnv(mode, repoRoot, 'EXPO_PUBLIC_');
+  const installer = command === 'build' && !!process.env.TAURI_ENV_PLATFORM && process.env.TAURI_ENV_DEBUG !== 'true';
+  const define = desktopDefines(env, installer, process.env.SHINOBI_ALLOW_GUEST_ONLY === '1');
 
   return {
     root: here,

@@ -83,6 +83,7 @@ export type Route =
   | { name: 'network'; id: string }
   | { name: 'world'; focus?: string; bench?: boolean }
   | { name: 'diagnostics' }
+  | { name: 'news'; id?: string }
   | { name: 'discover'; category?: CategoryId }
   | { name: 'archives'; section: ArchiveSection }
   | { name: 'record'; ref: EntityRef }
@@ -132,6 +133,7 @@ export function parseRoute(hash: string): Route {
     const page = parseBorutoPage(parts.slice(1) as string[], params);
     if (page) return { name: 'boruto', page };
   }
+  if (a === 'news' && !c) return b ? { name: 'news', id: b } : { name: 'news' };
   if (a === 'discover' && !b) {
     const category = params.get('category');
     return category && isCategory(category) ? { name: 'discover', category } : { name: 'discover' };
@@ -273,6 +275,7 @@ export function formatRoute(route: Route): string {
     case 'home': return '#/';
     case 'universe': return '#/universe';
     case 'boruto': return formatBorutoPage(route.page);
+    case 'news': return route.id ? `#/news/${encodeURIComponent(route.id)}` : '#/news';
     case 'discover': return route.category ? `#/discover?category=${route.category}` : '#/discover';
     case 'archives': return `#/archives/${route.section}`;
     case 'record': return `#/record/${route.ref.kind}/${encodeURIComponent(route.ref.id)}`;
@@ -414,6 +417,7 @@ export function registryPathFor(route: Route): string | undefined {
     }
     case 'settings': return '/profile';
     case 'appearances': return '/appearances';
+    case 'news': return '/news';
     case 'discover': return '/discover';
     case 'manga': case 'manga-browse': case 'manga-finder': case 'manga-arc': case 'manga-chapter':
     case 'mysteries': case 'mystery': case 'assistant': case 'academy': case 'academy-quiz': case 'academy-identity':

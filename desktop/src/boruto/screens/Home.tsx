@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { HomeNews } from '../../screens/News';
 import { borutoEntry } from '@/boruto/content/catalogue';
 import { dayIndex, DISCOVER_MAX, discoverSection, SPOTLIGHT, type Discovery } from '@/boruto/content/discover';
 import { HERO_IDS, heroLabel, START_HERE } from '@/boruto/content/featured';
@@ -81,6 +82,7 @@ export function BorutoHome() {
         </Link>
       ) : null}
 
+      <HomeNews world="boruto" />
       <DiscoverSomethingNew />
 
       <ContinueExploring />

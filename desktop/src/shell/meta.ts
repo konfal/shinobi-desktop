@@ -36,6 +36,9 @@ export function describeRoute(route: Route, progress: ReaderProgress, spoilers: 
     case 'universe': return { title: 'Choose your world', crumbs: [{ label: 'Choose your world' }] };
     case 'boruto': return describeBorutoPage(route.page, spoilers, progress);
     case 'home': return { title: 'Home', crumbs: [{ label: 'Home' }] };
+    case 'news': return route.id
+      ? { title: 'SHINOBI Press', crumbs: [{ label: 'News', to: { name: 'news' } }, { label: 'Story' }] }
+      : { title: 'SHINOBI Press', crumbs: [{ label: 'News' }] };
     case 'discover': return {
       title: route.category ? `Discover · ${getCategory(route.category).title}` : 'Discover',
       crumbs: route.category ? [{ label: 'Discover', to: { name: 'discover' } }, { label: getCategory(route.category).title }] : [{ label: 'Discover' }],

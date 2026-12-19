@@ -20,6 +20,14 @@ export interface FeatureHit {
 /** A one-letter typo (score 40) is allowed from five characters up; shorter queries must prefix-match. */
 const minScore = (query: string) => (query.length >= 5 ? 40 : 50);
 
+// The vocabulary comes from the fixed feature registry.
+const vocabulary = new Map<string,string>();
+function normalized(term:string) {
+  let n = vocabulary.get(term);
+  if (n===undefined) { n=normalize(term); vocabulary.set(term,n); }
+  return n;
+}
+
 export function searchFeatures(rawQuery: string, limit = 5, features: readonly Feature[] = FEATURES): FeatureHit[] {
   const query = normalize(rawQuery);
   if (query.length < 2) return [];
@@ -29,7 +37,7 @@ export function searchFeatures(rawQuery: string, limit = 5, features: readonly F
     let matched = f.name;
     let action = false;
     const consider = (term: string, isAction: boolean, weight = 0) => {
-      const s = scoreTerm(query, normalize(term));
+      const s = scoreTerm(query, normalized(term));
       // A short query may only prefix-match ("at" → atlas), never typo-match.
       const ok = query.length >= 4 || s >= 75;
       if (ok && s + weight > best) { best = s + weight; matched = term; action = isAction; }
@@ -39,7 +47,7 @@ export function searchFeatures(rawQuery: string, limit = 5, features: readonly F
     for (const i of f.intents ?? []) {
       consider(i, true);
       // "i want to write an essay" — the intent appears inside a longer query.
-      const n = normalize(i);
+      const n = normalized(i);
       if (n.length >= 6 && query.includes(n) && 70 > best) { best = 70; matched = i; action = true; }
     }
     if (best >= minScore(query)) hits.push({ feature: f, score: best - (f.parent ? 1 : 0), matched, action });

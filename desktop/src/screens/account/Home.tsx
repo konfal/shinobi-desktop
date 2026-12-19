@@ -32,8 +32,8 @@ export function AccountHomeScreen() {
 
   if (phase === 'unavailable') {
     return (
-      <AccountPage label="Account · 身元" title="Account" intro="Accounts are not available in this version of SHINOBI.">
-        <Note title="Nothing is missing">{reason ?? 'Accounts are unavailable in this build.'} Everything else works as before, on this computer.</Note>
+      <AccountPage label="Account · 身元" title="Account" intro="You’re using SHINOBI as a guest. Your progress and Journal stay on this computer.">
+        <Note title="Sign-in and sync are unavailable">{reason ?? 'This installation does not include account access.'}</Note>
       </AccountPage>
     );
   }

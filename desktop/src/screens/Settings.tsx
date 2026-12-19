@@ -9,10 +9,12 @@ import { updateActions, useUpdates } from '@/features/updates/store';
 import { remoteConfigured } from '@/services/content/sync';
 import { useUser } from '@/store/user';
 import { narutoProtected } from '@/universe/access';
+import { useUniverse } from '@/universe/store';
 
 import { keyOf } from '../lib/entities';
 import { statusLine } from '../lib/updateView';
 import { inTauri } from '../platform/window';
+import { PreferencesButton, StudioConnection } from './PressControls';
 import { Button } from '../ui/Button';
 import { Link } from '../router/router';
 import { EditorialLabel, SectionHeader } from '../ui/Editorial';
@@ -25,6 +27,7 @@ const EPISODES: Record<AnimeSeries, number> = { naruto: 220, shippuden: 500 };
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n)));
 
 export function SettingsScreen() {
+  const boruto = useUniverse(s => s.session === 'boruto');
   return (
     <div className="page page--narrow">
       <header className="page-head">
@@ -36,6 +39,14 @@ export function SettingsScreen() {
         </p>
       </header>
       <SpoilerEditor />
+      <section className="settings-card" aria-labelledby="press-settings">
+        <div>
+          <h2 className="subheading" id="press-settings">{boruto ? 'Boruto Press' : 'SHINOBI Press'}</h2>
+          <p className="small secondary">Choose news alerts, release reminders and quiet hours for this computer.</p>
+        </div>
+        <PreferencesButton />
+      </section>
+      <StudioConnection />
       <SavedList />
       <AppUpdatesCard />
       <About />

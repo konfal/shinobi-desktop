@@ -2066,3 +2066,13 @@ assets/images/villages/bor-kumogakure/environment.json
 assets/images/villages/bor-kumogakure/environment.webp
 assets/images/villages/bor-sunagakure/environment.json
 assets/images/villages/bor-sunagakure/environment.webp
+assets/news/anniversary.webp
+assets/news/english.webp
+assets/news/figure.webp
+assets/news/vortex.webp
+assets/news/cards.webp
+assets/news/festa.webp
+assets/news/stage.webp
+assets/news/team-seven.webp
+assets/news/volume.webp
+assets/news/README.md

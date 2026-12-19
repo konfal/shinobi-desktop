@@ -16,7 +16,7 @@ import type { Route } from './routes.ts';
 export type RouteUniverse = 'naruto' | 'boruto';
 
 export function isSharedRoute(route: Route): boolean {
-  return route.name === 'settings' || route.name === 'diagnostics' || route.name === 'account' || route.name.startsWith('account-');
+  return route.name === 'news' || route.name === 'settings' || route.name === 'diagnostics' || route.name === 'account' || route.name.startsWith('account-');
 }
 
 /** The universe a route is part of; `null` for the selector and for shared screens. */

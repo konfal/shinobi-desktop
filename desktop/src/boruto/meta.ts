@@ -20,6 +20,7 @@ const b = (page: BorutoPage): Route => ({ name: 'boruto', page });
 
 export const BORUTO_PRIMARY: NavItem[] = [
   { key: 'b:home', label: 'Home', to: b({ screen: 'home' }), icon: 'home', digit: 1, hint: 'The Boruto universe' },
+  { key: 'news', label: 'News', to: { name: 'news' }, icon: 'news', hint: 'Boruto Press and release calendar' },
   { key: 'b:explore', label: 'Explore', to: b({ screen: 'explore' }), icon: 'explore', digit: 2, hint: 'The encyclopedia: every archive' },
   { key: 'b:abilities', label: 'Abilities', kanji: '能', to: b({ screen: 'abilities' }), digit: 3, hint: 'Power systems and the Power System Explorer' },
   { key: 'b:world', label: 'World', kanji: '界', to: b({ screen: 'world' }), digit: 4, hint: 'Atlas, timeline, factions and history' },

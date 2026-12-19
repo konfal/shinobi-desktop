@@ -8,6 +8,7 @@ import type { CSSProperties } from 'react';
  * desktop additions, drawn on the same grid.
  */
 export type IconName =
+  | 'news' | 'calendar' | 'bell'
   | 'home' | 'explore' | 'archives' | 'battle' | 'academy' | 'profile'
   | 'search' | 'back' | 'arrow' | 'close' | 'bookmark' | 'bookmarkFilled'
   | 'info' | 'lock' | 'eye' | 'clock' | 'spark'
@@ -38,6 +39,12 @@ type P = { stroke: string; strokeWidth: number; fill: string; strokeLinecap: 'sq
 
 function glyph(name: IconName, p: P, tint: string) {
   switch (name) {
+    case 'news':
+      return <path {...p} d="M5 5h16v13a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9h3m0-4v12M9 9h4v4H9zM16 9h2m-2 4h2m-9 3h9" />;
+    case 'calendar':
+      return <path {...p} d="M3 5h18v16H3zM3 10h18M8 3v4m8-4v4" />;
+    case 'bell':
+      return <path {...p} d="M4 17q2-3 2-8a6 6 0 0 1 12 0q0 5 2 8zM10 20q2 3 4 0" />;
     case 'home': // torii-like gate
       return (<>
         <path d="M3 6.5h18" {...p} />

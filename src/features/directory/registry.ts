@@ -105,6 +105,12 @@ export const FEATURES: readonly Feature[] = [
     aliases: ['villages', 'locations', 'places', 'nations', 'lands', 'history archive'],
   },
   {
+    id: 'news', name: 'SHINOBI Press', kanji: '報', category: 'knowledge', priority: 2, element: 'lightning', status: 'available',
+    tagline: 'News and release calendar',
+    description: 'Read official announcements, follow stories and track upcoming Naruto and Boruto releases.',
+    href: '/news', paths: ['/news'], aliases: ['news', 'press', 'latest', 'release dates', 'calendar', 'announcements', 'Jump Festa'],
+  },
+  {
     id: 'manga', name: 'Manga Archive', kanji: '漫画', category: 'knowledge', priority: 1, featured: true, element: 'lightning', status: 'available',
     tagline: 'All 700 chapters, explained',
     description: 'Every chapter of the manga with a summary, the characters and places in it, and where it sits in its arc. Bookmark chapters and track what you have explored.',

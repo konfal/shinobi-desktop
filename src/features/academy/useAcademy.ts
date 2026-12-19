@@ -22,9 +22,7 @@ function sharedPool(snapshot: ContentSnapshot, progress: ReaderProgress): Questi
 }
 
 /** Everything the Academy shows, derived from the user store and the active content. */
-export function useAcademy() {
-  const version = useContentVersion();
-  const progress = useUser((s) => s.progress);
+export function useAcademySummary() {
   const discovered = useUser((s) => s.discovered);
   const mastered = useUser((s) => s.mastered);
   const missed = useUser((s) => s.missed);
@@ -33,8 +31,6 @@ export function useAcademy() {
   const regions = useUser((s) => s.regions);
   const identity = useUser((s) => s.identity);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt when the snapshot version changes
-  const pool = useMemo(() => sharedPool(content().snapshot, progress), [progress, version]);
   const points = pointsFor(discovered.length, mastered.length);
   const rank = rankFor(points);
   const state: AchievementState = useMemo(() => ({
@@ -44,5 +40,19 @@ export function useAcademy() {
   const achievements = useMemo(() => unlocked(state), [state]);
   const titles = useMemo(() => availableTitles(rank.index, state), [rank.index, state]);
 
-  return { pool, points, rank, state, achievements, titles, identity, mastered, missed };
+  return { points, rank, state, achievements, titles, identity, mastered, missed };
+}
+
+// The question pool walks the entire archive. The visible identity and
+// rank challenges don't need it, so defer it with the lower quiz section.
+export function useQuestionPool() {
+  const version = useContentVersion();
+  const progress = useUser((s) => s.progress);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt when the snapshot version changes
+  return useMemo(() => sharedPool(content().snapshot,progress), [progress,version]);
+}
+export function useAcademy() {
+  const summary=useAcademySummary();
+  const pool=useQuestionPool();
+  return { ...summary,pool };
 }

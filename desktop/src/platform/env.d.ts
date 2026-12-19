@@ -10,6 +10,8 @@ declare const process: {
     readonly EXPO_PUBLIC_SUPABASE_URL?: string;
     readonly EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?: string;
     readonly EXPO_PUBLIC_MANGA_SEMANTIC?: string;
+    readonly EXPO_PUBLIC_PRESS_PREVIEW_URL?: string;
+    readonly EXPO_PUBLIC_PRESS_ENABLED?: string;
   };
 };
 

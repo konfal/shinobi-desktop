@@ -53,6 +53,7 @@ function JourneyCard() {
   const mastered = useUser((s) => s.mastered.length);
   const points = pointsFor(discovered, mastered);
   const { rank, next, progress } = rankFor(points);
+  const remaining = next ? next.min - points : 0;
   return (
     <section className="panel" aria-labelledby="ctx-journey">
       <div className="panel__head"><span className="label muted" id="ctx-journey">Your shinobi journey</span></div>
@@ -66,7 +67,7 @@ function JourneyCard() {
       <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label={`Progress to ${next?.title ?? 'the highest rank'}`}>
         <span className="meter__fill" style={{ width: `${Math.round(progress * 100)}%` }} />
       </div>
-      <p className="caption secondary">{next ? `${next.min - points} more points to ${next.title}` : 'Highest rank reached'}</p>
+      <p className="caption secondary">{next ? `${remaining} more ${remaining === 1 ? 'point' : 'points'} to ${next.title}` : 'Highest rank reached'}</p>
       <div className="chips">
         <Chip>{`${discovered} / ${totalEntities()} discovered`}</Chip>
         <Chip>{`${saved} saved`}</Chip>
