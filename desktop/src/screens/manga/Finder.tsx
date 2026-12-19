@@ -54,7 +54,10 @@ export function MangaFinderScreen({ initialQuery }: { initialQuery?: string }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const searches = viewTrail(trail, progress, () => true).recentSearches;
   // Build the reader's index in the background so the first question is as fast as the rest.
-  useEffect(() => warmFinder(progress), [progress, version]);
+  useEffect(() => {
+    const stop = (task: (() => void) | { cancel: () => void }) => typeof task === 'function' ? task : task.cancel;
+    return stop(warmFinder(progress));
+  }, [progress, version]);
 
   const run = async (text: string) => {
     const v = text.trim();
@@ -153,7 +156,7 @@ function Results({ r, trail, onToggle, onReset, onAsk, followUp }: {
         </div>
       ) : null}
       <article className="best-match">
-        <Link to={chapterRoute(best.chapter)} className="best-match__head">
+        <Link to={chapterRoute(best.chapter, best.eventId)} className="best-match__head">
           <span className="numeral" data-size="hero">{best.chapter}</span>
           <span><span className="heading">{best.title ?? 'Untitled'}</span><span className="caption muted">{best.arcTitle}</span></span>
         </Link>
@@ -164,7 +167,7 @@ function Results({ r, trail, onToggle, onReset, onAsk, followUp }: {
         </div>
         <p className="small">{best.why}</p>
         <div className="row-actions">
-          <Button onClick={() => navigate(chapterRoute(best.chapter))} iconAfter="arrow">Open chapter</Button>
+          <Button onClick={() => navigate(chapterRoute(best.chapter, best.eventId))} iconAfter="arrow">Open chapter</Button>
           <Button variant="ghost" aria-pressed={saved} onClick={() => onToggle(best)}>{saved ? <><SealMark /> Saved</> : 'Save result'}</Button>
         </div>
       </article>
@@ -181,7 +184,7 @@ function MatchGroup({ title, items }: { title: string; items: MatchItem[] }) {
     <section className="match-group">
       <h2 className="subheading">{title}</h2>
       {items.map((m) => (
-        <Link key={m.chapter} to={chapterRoute(m.chapter)} className="match-item">
+        <Link key={m.chapter} to={chapterRoute(m.chapter, m.eventId)} className="match-item">
           <Numeral n={m.chapter} />
           <span className="match-item__text">
             <span className="bodyStrong">{m.title ?? 'Untitled'}</span>
@@ -214,7 +217,7 @@ function AnswerPanel({ a, onAsk }: { a: ArchiveAnswer; onAsk: (q: string) => voi
             <div className="archive-answer__cites">
               {st.cites.map((c, j) => c.record
                 ? <span key={j} className="chip">{citeLabel(c)}</span>
-                : <Link key={j} to={chapterRoute(c.chapter)} className="chip chip--link">{citeLabel(c)}</Link>)}
+                : <Link key={j} to={chapterRoute(c.chapter, c.eventId)} className="chip chip--link">{citeLabel(c)}</Link>)}
             </div>
           ) : null}
         </div>

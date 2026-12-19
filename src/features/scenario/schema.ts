@@ -319,3 +319,10 @@ export function defineInvestigation(input: InvestigationInput): Investigation {
 export function defineTrial(input: TrialInput): Trial {
   return trialSchema.parse(input);
 }
+
+export const MOBILE_DIFFICULTY_META: typeof DIFFICULTY_META = {
+  genin: { ...DIFFICULTY_META.genin, reasoning: 'Cite a discovery and recommend a response. One retry.' },
+  chunin: { ...DIFFICULTY_META.chunin, reasoning: 'Prove direction and purpose separately.' },
+  jonin: { ...DIFFICULTY_META.jonin, reasoning: 'Prove direction and purpose. Rebut a misleading inference with another clue.' },
+  anbu: { ...DIFFICULTY_META.anbu, reasoning: 'Record a prediction before following a lead. Use a third source to test it, rebut a rival account and qualify your conclusion.' },
+};

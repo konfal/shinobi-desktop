@@ -167,7 +167,7 @@ export function Figure({ person, element, size }: { person: PersonView; element:
   }
   return (
     <span className="bi-figure" style={style} aria-hidden="true">
-      <Art entity={person.ref} placement="portrait" element={element} eager={size > 80} className="bi-figure__art" />
+      <Art entity={person.ref} placement={person.ref.kind === 'village' ? 'environment' : 'portrait'} element={element} eager={size > 80} className="bi-figure__art" />
     </span>
   );
 }

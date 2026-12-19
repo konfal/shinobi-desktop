@@ -63,10 +63,11 @@ export function historyIndex(): HistoryIndex {
       if (!(byEntity.get(k) ?? []).some((x) => x.event === e)) push(byEntity, k, { event: e, how: 'related' as const, fact: r });
     }
   }
+  const eventById = new Map(events.map((e) => [e.id, e]));
   // Characters list the events they took part in; those count too.
   for (const c of snap.characters) {
     for (const ev of c.events) {
-      const e = events.find((x) => x.id === ev.value);
+      const e = eventById.get(ev.value);
       const k = `character:${c.id}`;
       if (e && !(byEntity.get(k) ?? []).some((x) => x.event === e)) push(byEntity, k, { event: e, how: 'participant' as const, fact: ev });
     }
@@ -74,7 +75,7 @@ export function historyIndex(): HistoryIndex {
   const out: HistoryIndex = {
     eras, events, chronology, incoming, byEntity,
     eraById: new Map(eras.map((e) => [e.id, e])),
-    eventById: new Map(events.map((e) => [e.id, e])),
+    eventById,
   };
   cache.set(snap, out);
   return out;

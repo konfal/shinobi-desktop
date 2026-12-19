@@ -122,13 +122,13 @@ export function MangaViewer({ pictures, index, record, onIndex, onClose }: {
   };
 
   const pct = zoomPercent(view, base, nat.w ? nat : { w: base.w, h: base.h });
-  const label = `${pic.alt}. Picture ${index + 1} of ${pictures.length}, moment ${pic.momentIndex}: ${pic.momentTitle}.`;
+  const label = `${pic.alt}. Picture ${index + 1} of ${pictures.length}, ${pic.momentIndex ? 'moment ' + pic.momentIndex + ', ' : ''}${pic.momentTitle}.`;
 
   return createPortal(
     <div className="b-viewer" data-universe="boruto" ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Picture viewer: ${pic.momentTitle}`} onKeyDown={onKeyDown}>
       <div className="b-viewer__bar">
         <div className="b-viewer__title">
-          <span className="b-mono-sm b-accent">Moment {String(pic.momentIndex).padStart(2, '0')}{pictures.length > 1 ? ` · picture ${index + 1} of ${pictures.length}` : ''}</span>
+          <span className="b-mono-sm b-accent">{pic.momentIndex ? "Moment " + String(pic.momentIndex).padStart(2, '0') : "Chapter artwork"}{pictures.length > 1 ? ` · picture ${index + 1} of ${pictures.length}` : ''}</span>
           <span className="b-strong b-clamp1">{pic.momentTitle}</span>
         </div>
         <div className="b-viewer__tools" role="toolbar" aria-label="Zoom">

@@ -84,7 +84,7 @@ const wordConcepts = new Map<string, string[]>();
 for (const [concept, words] of Object.entries(CONCEPTS)) {
   for (const w of words) {
     const n = normalize(w);
-    if (n.includes(' ')) phraseConcepts.push({ phrase: n, concept });
+    if (n.includes(' ')) phraseConcepts.push({ phrase: ` ${n} `, concept });
     else {
       const k = stem(n);
       wordConcepts.set(k, [...(wordConcepts.get(k) ?? []), concept]);
@@ -121,6 +121,9 @@ export function tokens(text: string, keepStopwords = false): string[] {
     out.push(s);
     for (const c of wordConcepts.get(s) ?? []) out.push(c);
   }
-  for (const { phrase, concept } of phraseConcepts) if (` ${n} `.includes(` ${phrase} `)) out.push(concept);
+  if (n.includes(' ')) {
+    const padded = ` ${n} `;
+    for (const { phrase, concept } of phraseConcepts) if (padded.includes(phrase)) out.push(concept);
+  }
   return out;
 }

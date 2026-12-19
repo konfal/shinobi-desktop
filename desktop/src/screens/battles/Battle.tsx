@@ -137,7 +137,7 @@ export function BattleScreen({ id, section: raw }: { id: string; section?: strin
           <Kicker kanji={battle.kanji}>Battle analysis</Kicker>
           <h1 className="bi-battle__h1">{view.title}</h1>
           <p className="bi-battle__meta">
-            <span>{view.card.series}</span><span>{view.card.arc}</span><span>{end ? `Chapters ${battle.span.from}–${end}` : `From chapter ${battle.span.from}`}</span>
+            <span>{view.card.series}</span><span>{view.card.arc}</span><span>{end === battle.span.from ? `Chapter ${end}` : end ? `Chapters ${battle.span.from}–${end}` : `From chapter ${battle.span.from}`}</span>
           </p>
           <div className="bi-tags">{battle.types.map((t) => <span key={t} className="bi-tag">{TYPE_LABEL[t]}</span>)}</div>
           <p className="bi-battle__premise">{view.card.teaser}</p>
@@ -595,7 +595,7 @@ function Abilities({ v }: { v: BattleView }) {
             <div className="bi-matchup__versus">
               <div className="bi-plateau" data-side="a">
                 <span className="bi-meta">{`${x.user.name} uses`}</span>
-                <EntityChip to={x.ability.ref} label={x.ability.name} />
+                {x.unlisted ? <span className="bi-chip" data-plain><span className="bi-chip__label">{x.ability.name}</span></span> : <EntityChip to={x.ability.ref} label={x.ability.name} />}
               </div>
               <div className="bi-matchup__link">
                 {x.diagram ? <Diagram kind={x.diagram} left={x.user.name} right={right} /> : <span className="bi-matchup__arrow" aria-hidden="true"><i /><Icon name="arrow" size={18} /></span>}

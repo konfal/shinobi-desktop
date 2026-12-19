@@ -36,6 +36,7 @@ import {
   type EventRec, type QaContext, type RecordFact, type Relation,
 } from './knowledge.ts';
 import { outOfCanon, unanswerableKind } from './scope.ts';
+import { readIntent, requestsOutcome } from './intent.ts';
 
 export type { QaContext } from './knowledge.ts';
 
@@ -95,7 +96,7 @@ export interface ArchiveAnswer {
   ms: number;
 }
 
-export interface AskOptions { history?: string[]; signal?: AbortSignal }
+export interface AskOptions { sceneSearch?: boolean; history?: string[]; signal?: AbortSignal }
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
@@ -125,6 +126,7 @@ function citeRecord(f: RecordFact, name: string): Citation {
 /* ------------------------------------------------------------------ */
 
 class Session {
+  sceneSearch = false;
   readonly steps: string[] = [];
   readonly notices: string[] = [];
   readonly entities = new Map<string, Understood['entities'][number]>();
@@ -201,6 +203,7 @@ const vocabFor = (ctx: QaContext, p: ReaderProgress) => prepare(readerDocuments(
 export async function askArchive(question: string, progress: ReaderProgress, ctx: QaContext, opts: AskOptions = {}): Promise<ArchiveAnswer> {
   const t0 = Date.now();
   const s = new Session(ctx, progress, opts.signal);
+  s.sceneSearch = !!opts.sceneSearch;
   const q0 = question.trim();
   const done = (a: Omit<ArchiveAnswer, 'question' | 'understood' | 'related' | 'ms' | 'notices' | 'alternatives' | 'via'> & { alternatives?: string[] }, resolved = q0): ArchiveAnswer => {
     for (const st of a.statements) for (const c of st.cites) if (c.chapter) s.chapters.add(c.chapter);
@@ -427,13 +430,14 @@ async function answerQuestion(q: string, s: Session): Promise<Partial> {
 
   // "B is killed by A" is "A kills B", not B killing A.
   const killedBy = nn.match(/^(?:(?:when|which chapter|in which chapter|what chapter) (?:is|was|does|did|do) )?(.+?) (?:is |was |gets |got |being )?(?:killed|murdered|slain) by (.+)$/);
-  if (killedBy) {
+  const dateDeath = !s.sceneSearch || requestsOutcome(readIntent(qq, s.detect(qq).matches));
+  if (killedBy && dateDeath) {
     const r = await answerKill(killedBy[2], killedBy[1], s);
     if (r) return { ...r, resolved: qq };
   }
   // "B dies fighting A": the same premise as "A kills B" (A is the killer or the one B dies fighting).
   const diesTo = nn.match(/^(?:(?:when|which chapter|in which chapter|what chapter) (?:is|was|does|did|do) )?(.+?) (?:dies?|died|dying|gets killed|is killed) (?:while )?(?:fighting|fighting against|against|at the hands of|in (?:the|a|his|her) fight (?:with|against)) (.+)$/);
-  if (diesTo) {
+  if (diesTo && dateDeath) {
     const r = await answerKill(diesTo[2], diesTo[1], s);
     // Dying in a fight against A does not need A to land the blow (Neji, in the battle against
     // Obito): when A takes part in a battle on the pages around the death, it is not a false premise.
@@ -455,7 +459,8 @@ async function answerQuestion(q: string, s: Session): Promise<Partial> {
   }
   // "When does A kill B?" — check the premise against B's death.
   const kill = nn.match(/^(?:(?:when|which chapter|in which chapter|what chapter) (?:does|did|do) )?(.+?) (?:kill|kills|killed|murder|murders|slay|slays) (.+)$/);
-  if (kill) {
+  // An attempt, threat, purpose or counterfactual is not a recorded death.
+  if (kill && dateDeath) {
     const r = await answerKill(kill[1], kill[2], s);
     if (r) return { ...r, resolved: qq };
   }
@@ -492,12 +497,17 @@ async function answerQuestion(q: string, s: Session): Promise<Partial> {
   const isWhen = /^(when|which chapter|what chapter|in which chapter|in what chapter|at what point|where in the manga)\b/.test(nn) || /\bwhich chapter\b/.test(nn);
   // Not a death: a negated one ("why the cultist won't die"), an intention ("arranged to die by his
   // hand"), or someone else's ("Sasuke accepts his brother arranged to die": the relative dies).
-  const deathQ = /\b(die|dies|died|death|dying|killed|perish|perishes)\b/.test(nn) && !/\b(kill|kills)\b/.test(nn)
+  const deathQ = dateDeath && /\b(die|dies|died|death|dying|killed|perish|perishes)\b/.test(nn) && !/\b(kill|kills)\b/.test(nn)
     && !/\b(?:won ?t|wont|will not|doesn ?t|does not|didn ?t|did not|can ?t|cannot|can not|never|not|refuses? to|unable to|couldn ?t|wouldn ?t|n ?t) (?:\w+ )?(?:die|dies|died|perish)\b/.test(nn)
     && !/\b(?:arranged|arranges|planned|plans|wanted|wants|chose|chooses|ready|willing|prepared|meant|means) to die\b/.test(nn)
-    && !/\b(?:his|her|their) (?:\w+ )?(?:brother|sister|father|mother|dad|mom|son|daughter|teacher|master|student|friend|wife|husband|uncle|grandfather)\b.*\b(?:die|dies|died|dying)\b/.test(nn);
+    && !/\b(?:his|her|their) (?:\w+ )?(?:brother|sister|father|mother|dad|mom|son|daughter|teacher|master|student|friend|wife|husband|uncle|grandfather)\b.*\b(?:die|dies|died|dying)\b/.test(nn)
+    // A technique's name ("the Reaper Death Seal"), or a death that is told or felt ("tells Kakashi how Rin's death changed him").
+    && !/\bdeath (?:seal|god|reaper|gate|wave|blade|technique)\b/.test(nn)
+    && !/\b(?:tell|tells|told|explain|explains|explained|remember|remembers|recall|recalls|mourn|mourns|grieve|grieves|avenge|avenges)\b.*\b\w+ s death\b|\b\w+ s death (?:changed|changes|affected|affects|haunts|haunted)\b/.test(nn);
   // A reanimation is its own question, unless it is ruled out ("back to life for real, not as a reanimation").
-  const reviveQ = /\b(revive[sd]?|revival|brought back|comes? back|back to life|resurrect\w*|saved|rescued)\b/.test(nn) && !/\breanimat/.test(nn.replace(/\b(?:not|rather than|instead of)(?: as)?(?: a| an)? reanimat\w*/g, ''));
+  const reviveQ = /\b(revive[sd]?|revival|brought back|comes? back|back to life|resurrect\w*|saved|rescued)\b/.test(nn) && !/\breanimat/.test(nn.replace(/\b(?:not|rather than|instead of)(?: as)?(?: a| an)? reanimat\w*/g, ''))
+    // "Orochimaru revives the four Hokage": the subject brings others back.
+    && !/\b(?:revives|revive|resurrects|resurrect|brings back|bring back) (?!him|her|them|himself|herself)\w+/.test(nn);
   // "When do Minato and Kushina die?" — each death, side by side.
   if (people.length >= 2 && deathQ && !/\b(after|before|first|later|or)\b/.test(nn)) {
     const parts = people.map((p) => lifeEvent(p.key, 'death', s)).filter((x): x is Partial => !!x);
@@ -513,7 +523,8 @@ async function answerQuestion(q: string, s: Session): Promise<Partial> {
   const meeting = nn.match(/\b(?:meet|meets|met|meeting|first see|encounter|encounters)\b/);
   const objectStarts = meeting && meeting.index !== undefined
     ? nn.slice(0, meeting.index + meeting[0].length).split(' ').length : -1;
-  const directMeeting = people.length === 2 && meeting && (
+  const placed = u.entities.some((e) => e.key.startsWith('place:')) || /\b(?:face to face|again|disguise|disguised)\b/.test(nn) || /\b(?:meet|meets|met|meeting) .*\b(?:in|at) the \w+ (?:hideout|base|bridge|hospital|village|summit|forest|valley)\b/.test(nn);
+  const directMeeting = people.length === 2 && meeting && !placed && (
     people[1].end < objectStarts || (people[1].start >= objectStarts &&
       !/\b(?:to|after|before|while|against|for)\b/.test(nn.split(' ').slice(objectStarts, people[1].start).join(' ')))
   );
@@ -1193,7 +1204,9 @@ async function checkPremises(qq: string, nn: string, s: Session): Promise<Partia
     if (c && !known && !shown.length) {
       return { kind: 'premise', headline: `The records never show ${s.label(people[0].key)} using ${s.label(jutsu[0].key)}.`, statements: [{ text: `${s.label(people[0].key)}'s technique record does not list it, and no chapter record has them use it.`, basis: 'note', cites: [] }] };
     }
-    if (shown.length) {
+    // "learns the Rasengan by popping water balloons" is the training, not its first use.
+    const trained = learning && /\b(?:by|from|with|while|during|through)\b/.test(nn.slice(jutsu[0].end));
+    if (shown.length && !trained) {
       const first = shown[0];
       return { kind: 'answer', headline: `${s.label(people[0].key)} first uses ${s.label(jutsu[0].key)} in ${chLabel(first.chapter)}.`, statements: [{ text: first.event.description, basis: 'canon', cites: [citeEvent(first)] }] };
     }

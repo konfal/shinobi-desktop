@@ -19,9 +19,11 @@ export interface Narration {
   meters?: Record<string, number>;
 }
 
-export interface ReportDraft { theory?: string; supports: string[]; misled?: string; recommendation?: string }
+export interface ReportDraft { rebuttal?:string; reason?:string; limit?:string;  theory?: string; supports: string[]; misled?: string; recommendation?: string }
 
 export interface Play {
+  proofVersion?:2;
+  desk?:import('../investigation/desk.ts').Desk;
   scenarioId: string;
   kind: Scenario['kind'];
   /** Investigations only — chosen before starting, never changed during the case. */
@@ -86,8 +88,10 @@ export function interactionById(sc: Scenario, id: string): { scene: Scene; inter
 
 export const clueById = (sc: Scenario, id: string): Clue | undefined => sc.clues.find((c) => c.id === id);
 
-export function rulesOf(sc: Investigation, p: Pick<Play, 'difficulty'>): DifficultyRules {
-  return sc.rules[p.difficulty ?? 'genin'];
+export function rulesOf(sc: Investigation, p: Pick<Play, 'difficulty'|'proofVersion'>): DifficultyRules {
+  const r=sc.rules[p.difficulty ?? 'genin'];
+  if(p.proofVersion!==2&&r.supports>0&&(!p.difficulty||p.difficulty==='genin'||p.difficulty==='chunin'))return {...r,supports:r.supports-1};
+  return r;
 }
 
 export function met(p: Play, c: Condition): boolean {
@@ -163,7 +167,7 @@ export function isLead(sc: Scenario, p: Play, i: Interaction): boolean {
 
 export function newPlay(sc: Scenario, difficulty: Difficulty | undefined, now: number): Play {
   return {
-    scenarioId: sc.id, kind: sc.kind, difficulty: sc.kind === 'investigation' ? difficulty ?? 'genin' : undefined,
+    proofVersion:2,scenarioId: sc.id, kind: sc.kind, difficulty: sc.kind === 'investigation' ? difficulty ?? 'genin' : undefined,
     phase: 'briefing', scene: sc.start, visited: [], done: [], choices: [], clues: [], flags: [],
     meters: sc.kind === 'trial' ? Object.fromEntries(sc.meters.map((m) => [m.id, m.start])) : {},
     spent: 0, tipsUsed: [], draft: { supports: [] }, attempts: 0, startedAt: now, updatedAt: now,

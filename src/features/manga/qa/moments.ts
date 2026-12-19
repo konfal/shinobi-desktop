@@ -15,22 +15,130 @@ import type { ReaderProgress } from '../../../database/types.ts';
 
 import { findChaptersMemo, type FinderResult, type MatchItem } from '../finder/finder.ts';
 import { semanticChapters } from '../finder/localSemantic.ts';
+import { traceResult, type SearchTrace } from '../finder/trace.ts';
 import { askArchive, type ArchiveAnswer, type QaContext } from './engine.ts';
 import { eventCredits, eventUsesJutsu, mentions, rankDetails, readerIndex } from './knowledge.ts';
+import { refine, type Experiment } from './private.ts';
+import { collectSceneEvidence, combineEvidence } from './sceneSearch.ts';
+import { chooseScene } from './focus.ts';
 import { outOfCanon } from './scope.ts';
+import { repairTranspositions, sceneText } from './request.ts';
+import { readIntent, requestsOutcome } from './intent.ts';
+import { reviewScenes, type Shortlist } from './review.ts';
 
 export interface MomentResult extends FinderResult {
   /** The archive's structured reading of the query, when it had one. */
   archive?: ArchiveAnswer;
+  /** Distinguish an attempted or unconfirmed action from a verified outcome. */
+  actionStatus?: 'attempt' | 'unconfirmed';
+  interpretedAs?: string;
+  verification?: import('./review.ts').ReviewDecision;
 }
 
 const QUESTION = /^(when|which|what|who|where|in which|how|why|does|did|is|was)\b/i;
 
-export async function findMoment(query: string, progress: ReaderProgress, ctx: QaContext, opts: { signal?: AbortSignal; history?: string[]; meaning?: boolean } = {}): Promise<MomentResult> {
-  const result = await initialMoment(query, progress, ctx, opts);
+export interface MomentOptions {
+  sceneSearch?: boolean;
+  signal?: AbortSignal;
+  history?: string[];
+  meaning?: boolean;
+  experiment?: Experiment;
+  /** Opt-in benchmark observer. The app supplies no observer. */
+  trace?: SearchTrace;
+}
+
+export async function findMoment(query: string, progress: ReaderProgress, ctx: QaContext, opts: MomentOptions = {}): Promise<MomentResult> {
+  if (!opts.sceneSearch) return searchMoment(query, progress, ctx, opts);
+  // A chapter-search wrapper changes presentation, not what the evidence supports.
+  const start = opts.trace ? Date.now() : 0;
+  const rawScene = sceneText(query);
+  const cleaned = repairTranspositions(rawScene, readerIndex(ctx, progress));
+  opts.trace?.({ stage: 'normalize', details: { cleaned, progress } });
+  const shortlist: Shortlist = { focus: [], scenes: [] };
+  const initial = await searchMoment(cleaned, progress, ctx, opts, shortlist);
+  const result = opts.signal?.aborted || opts.meaning === false || (opts.experiment && opts.experiment !== 'E')
+    ? initial : await reviewScenes(initial, ctx, progress, shortlist, opts.trace, opts.signal);
+  opts.trace?.({ stage: 'intent', details: readIntent(cleaned, result.understood.entities) });
+  traceResult(opts.trace, 'final', result, start, undefined, result.best?.why ?? result.archive?.headline);
+  return cleaned === query ? result : { ...result, query, interpretedAs: rawScene !== cleaned ? cleaned : undefined };
+}
+
+async function searchMoment(query: string, progress: ReaderProgress, ctx: QaContext, opts: MomentOptions,
+  shortlist?: Shortlist): Promise<MomentResult> {
+  const { trace } = opts;
+  const collect = shortlist ? (ns: number[]) => { shortlist.focus = ns; } : undefined;
+  const tick = () => trace ? Date.now() : 0;
+  let at = tick();
+  const experiment = opts.experiment ?? 'E';
+  // Start both sources before seeing a public winner. The private branch returns no display text.
+  const search = experiment === 'E' && opts.meaning !== false && !opts.signal?.aborted
+    && !outOfCanon(query) && !OUTCOME.test(query) && !claims.some(re => re.test(query));
+  const [result, evidence] = await Promise.all([
+    initialMoment(query, progress, ctx, opts),
+    search ? collectSceneEvidence(query, progress, opts.signal) : undefined,
+  ]);
+  traceResult(trace, 'initial', result, at, undefined, result.archive?.kind === 'premise' ? 'premise' : result.best?.why);
+  if (shortlist && evidence) shortlist.scenes = evidence.candidates.slice(0, 50).map(c => c.chapter);
+  trace?.({ stage: 'scenes', reason: !search ? 'bypassed' : !evidence ? 'no-eligible-clues' : 'ranked',
+    rows: evidence?.candidates.slice(0, 50).map(c => ({ chapter: c.chapter, id: c.facts[0].scene, score: c.score,
+      source: c.facts[0].scene.startsWith('source-') ? 'secondary' : 'private', coverage: c.coverage, exact: c.exact, similarity: c.similarity })) });
   if (opts.signal?.aborted || opts.history?.length && /\b(?:he|she|they|him|her|them|that|it)\b/i.test(query)) return result;
-  const detailed = withEventDetails(result, progress, ctx);
-  return opts.meaning === false ? detailed : withMeaning(detailed, progress, ctx);
+  at = tick();
+  const detailed = withEventDetails(result, progress, ctx, trace);
+  traceResult(trace, 'details', detailed, at, result);
+  if (opts.meaning === false) return detailed;
+  at = tick();
+  const blended = await withMeaning(detailed, progress, ctx, trace);
+  traceResult(trace, 'meaning', blended, at, detailed);
+  if (opts.signal?.aborted || outOfCanon(query)) return blended;
+  if (OUTCOME.test(query) || claims.some(re => re.test(query))) {
+    trace?.({ stage: 'refine', reason: 'outcome-bypass' });
+    return opts.sceneSearch && experiment === 'E' ? chooseScene(blended, ctx, progress, trace, collect) : blended;
+  }
+  at = tick();
+  const publicResult = refine(blended, progress, ctx, experiment === 'E' ? 'D' : experiment, trace);
+  traceResult(trace, 'refine', publicResult, at, blended);
+  at = tick();
+  const final = evidence ? combineEvidence(publicResult, evidence, ctx, progress) : publicResult;
+  traceResult(trace, 'combine', final, at, publicResult);
+  if (experiment !== 'E') return final;
+  at = tick();
+  const checked = apart(final, progress, ctx);
+  traceResult(trace, 'apart', checked, at, final);
+  return opts.sceneSearch ? chooseScene(checked, ctx, progress, trace, collect) : checked;
+}
+
+/**
+ * A confident match for a description of two people together needs one record of that chapter
+ * that has both of them in it. "Minato fights Kaguya" lands on a chapter where both appear, but
+ * never in the same event: the chapter stays first, as a possible match only.
+ */
+const ORDINAL_WORDS = ['second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+const NUMBERED = new RegExp(`\\b(${ORDINAL_WORDS.join('|')}) ([a-z]{3,})\\b`, 'g');
+
+function apart(r: MomentResult, progress: ReaderProgress, ctx: QaContext): MomentResult {
+  if (!r.best || (r.confidence !== 'high' && r.confidence !== 'good') || r.mode === 'jump') return r;
+  if (r.archive?.kind === 'answer' && r.archive.via === 'records') return r;
+  const records = readerIndex(ctx, progress);
+  // "Lee opens the eighth gate" where the chapter only has a sixth gate: the number is wrong.
+  const text = [...(records.byChapter.get(r.best.chapter) ?? []).map(e => e.doc.text),
+    records.summaries.get(r.best.chapter)?.text ?? ''].join(' ').toLowerCase();
+  for (const [, n, noun] of r.query.toLowerCase().matchAll(NUMBERED)) {
+    const thing = noun.replace(/s$/, '');
+    const said = new RegExp(`\\b${n} ${thing}s?\\b`).test(text);
+    const other = ORDINAL_WORDS.some(o => o !== n && new RegExp(`\\b${o} ${thing}s?\\b`).test(text));
+    if (!said && other) return { ...r, confidence: 'possible', archive: undefined,
+      best: { ...r.best, why: 'Related scene. The records of this chapter number it differently.' } };
+  }
+  const people = [...new Set(r.understood.entities
+    .filter(e => e.key.startsWith('character:') && !e.fuzzy && !e.descriptive).map(e => e.key))];
+  if (people.length !== 2) return r;
+  const has = (keys: string[], k: string) => keys.includes(k) || keys.includes(k.replace('character:', 'mask:'));
+  const together = (records.byChapter.get(r.best.chapter) ?? [])
+    .some(e => people.every(k => has(e.doc.entities, k)));
+  if (together) return r;
+  return { ...r, confidence: 'possible', archive: undefined,
+    best: { ...r.best, why: 'Related scene. No record of this chapter shows them together as described.' } };
 }
 
 /**
@@ -44,7 +152,7 @@ export async function findMoment(query: string, progress: ReaderProgress, ctx: Q
  */
 const OUTCOME = /\b(?:back (?:from the dead|to life)|reanimated|resurrected|revived|revives?|dies?|died|death|kills?|killed|uses?|casts?|awakens?|unlocks?|learns?)\b/i;
 
-async function withMeaning(r: MomentResult, progress: ReaderProgress, ctx: QaContext): Promise<MomentResult> {
+async function withMeaning(r: MomentResult, progress: ReaderProgress, ctx: QaContext, trace?: SearchTrace): Promise<MomentResult> {
   const a = r.archive;
   const u = r.understood;
   if (r.mode === 'jump' || !r.query.trim() || u.wantsAll || u.unknownNames.length || u.excluded.length) return r;
@@ -59,6 +167,7 @@ async function withMeaning(r: MomentResult, progress: ReaderProgress, ctx: QaCon
   // similar-sounding scene is no evidence that it happens.
   if (!listed.length && (!a || OUTCOME.test(r.query) || claims.some((re) => re.test(r.query)))) return r;
   const close = await semanticChapters(r.query, progress, ctx.evidence, 5);
+  trace?.({ stage: 'local', rows: close?.map(x => ({ chapter: x.chapter, id: x.doc.id, score: x.similarity })) });
   if (!close?.length) return r;
   // An event that holds several details of the description together is evidence; it keeps first place.
   const pinned = r.best && r.best.why.startsWith('Several details') ? r.best.chapter : null;
@@ -99,15 +208,35 @@ async function withMeaning(r: MomentResult, progress: ReaderProgress, ctx: QaCon
   };
 }
 
-async function initialMoment(query: string, progress: ReaderProgress, ctx: QaContext, opts: { signal?: AbortSignal; history?: string[] }): Promise<MomentResult> {
-  const first = await findChaptersMemo(query, progress, ctx, { signal: opts.signal });
+async function initialMoment(query: string, progress: ReaderProgress, ctx: QaContext, opts: MomentOptions): Promise<MomentResult> {
+  const start = opts.trace ? Date.now() : 0;
+  const first = await findChaptersMemo(query, progress, ctx, { signal: opts.signal, trace: opts.trace });
+  traceResult(opts.trace, 'base', first, start);
+  opts.trace?.({ stage: 'base-ranked', rows: first.ranked?.map(x => ({ chapter: x.chapter, score: x.score, id: x.eventId })) });
   if (first.mode === 'jump' || !query.trim()) return first;
   // Moments are described, not asked: read them as "when does …" for the archive.
   const asked = QUESTION.test(query.trim()) ? query : `When does ${query.trim()}?`;
-  const a = await askArchive(asked, progress, ctx, { signal: opts.signal, history: opts.history });
+  const a = await askArchive(asked, progress, ctx, { signal: opts.signal, history: opts.history, sceneSearch: opts.sceneSearch });
+  opts.trace?.({ stage: 'archive', ms: a.ms, reason: a.via + '-' + a.kind, details: {
+    primary: a.primary, uncertain: a.uncertain, resolved: a.understood.resolved, steps: a.understood.steps, headline: a.headline,
+  }, rows: a.statements.flatMap(s => s.cites.map(c => ({ chapter: c.chapter, id: c.eventId ?? c.record?.characterId, source: c.record ? 'profile' : a.via }))) });
   // A follow-up ("who killed him?") or a relation ("Naruto's father") is ranked as the question it resolved to.
   const resolved = a.understood.resolved;
   const r = resolved && resolved !== asked ? { ...(await findChaptersMemo(resolved, progress, ctx, { signal: opts.signal })), query } : first;
+
+  // Distinguish an on-page action from hearing about it. A report can
+  // answer a question about news, but cannot date the reported death.
+  if (opts.sceneSearch && a.via === 'records' && a.kind === 'answer' && requestsOutcome(readIntent(query, r.understood.entities))) {
+    const cite = a.statements[0]?.cites[0];
+    if (cite?.eventId) {
+      const rec = readerIndex(ctx, progress).byChapter.get(cite.chapter)?.find(e => e.event.id === cite.eventId);
+      const deaths = readIntent(rec?.doc.text ?? '').actions.filter(f => f.verb === 'kill' || f.verb === 'die');
+      if (rec?.doc.role === 'referenced' || (deaths.length && deaths.every(f => f.depiction !== 'scene'))) {
+        opts.trace?.({ stage: 'depiction', reason: 'reported-outcome', rows: [{ chapter: cite.chapter, id: cite.eventId }] });
+        return { ...r, confidence: r.best ? 'possible' : r.confidence, archive: undefined };
+      }
+    }
+  }
 
   // Refuted by the records, or not in the manga at all: nothing to find. The archive's other scope
   // refusals ("the records do not cover what someone eats") are about questions; a described scene
@@ -126,6 +255,8 @@ async function initialMoment(query: string, progress: ReaderProgress, ctx: QaCon
   ));
   if (a.kind !== 'answer' || (a.via !== 'records' && !QUESTION.test(query.trim()) && !partial)) return { ...r, archive: a };
 
+  // A fallback search cannot independently corroborate itself.
+  if (opts.sceneSearch && a.via === 'finder' && r.best && !partial && !opts.history?.length) return { ...r, archive: a };
   // Dated by the records: their chapter leads; the Finder's matches follow.
   const dated = [...new Set(a.statements.flatMap((s) => s.cites.filter((c) => c.chapter > 0).map((c) => c.chapter)))];
   if (!dated.length) return { ...r, archive: a };
@@ -136,7 +267,7 @@ async function initialMoment(query: string, progress: ReaderProgress, ctx: QaCon
   const best: MatchItem = {
     chapter: lead, title: s.title, arcTitle: s.arcTitle,
     matchedHeading: cite.heading, matchedText: cite.quote, matchedKind: cite.eventId ? 'event' : 'summary', eventId: cite.eventId,
-    why: partial ? `Part of the description matches: ${a.headline}` : `SHINOBI's records date this moment: ${a.headline}`,
+    why: partial || opts.sceneSearch && a.via !== 'records' ? `Part of the description matches: ${a.headline}` : `SHINOBI's records date this moment: ${a.headline}`,
     score: Math.max(r.best?.score ?? 1, 1), signals: { lexical: r.best?.signals.lexical ?? 0, semantic: 0, entities: 1, type: 1 },
   };
   const rest = [r.best, ...r.groups.flatMap((g) => g.items), ...r.candidates].filter((x): x is MatchItem => !!x && x.chapter !== lead);
@@ -146,7 +277,7 @@ async function initialMoment(query: string, progress: ReaderProgress, ctx: QaCon
   const groups: FinderResult['groups'] = [];
   if (others.length) groups.push({ kind: 'continuation', label: 'Also shown in', items: others });
   if (related.length) groups.push({ kind: 'related', label: 'Related moments', items: related });
-  return { ...r, ...(partial ? { notices: [] } : {}), archive: a, best, confidence: partial ? 'possible' : 'high', groups, candidates: [], clarification: undefined, ranked: [{ chapter: lead, eventId: cite.eventId, heading: cite.heading, score: best.score }, ...(r.ranked ?? []).filter((x) => x.chapter !== lead)] };
+  return { ...r, ...(partial ? { notices: [] } : {}), archive: a, best, confidence: partial || opts.sceneSearch && a.via !== 'records' ? 'possible' : 'high', groups, candidates: [], clarification: undefined, ranked: [{ chapter: lead, eventId: cite.eventId, heading: cite.heading, score: best.score }, ...(r.ranked ?? []).filter((x) => x.chapter !== lead)] };
 }
 
 function itemFor(n: number, a: ArchiveAnswer): MatchItem | null {
@@ -204,7 +335,7 @@ function unsupportedAction(r: MomentResult, ctx: QaContext, progress: ReaderProg
 // A lexical QA fallback often repeats the nearest chapter even when its
 // underlying Finder result was ambiguous. Preserve that uncertainty and
 // compare the evidence at event level before showing a definite answer.
-function withEventDetails(r: MomentResult, progress: ReaderProgress, ctx: QaContext): MomentResult {
+function withEventDetails(r: MomentResult, progress: ReaderProgress, ctx: QaContext, trace?: SearchTrace): MomentResult {
   const { archive, understood: u } = r;
   if (!archive || archive.kind === 'premise' || (archive.via === 'scope' && (QUESTION.test(r.query.trim()) || outOfCanon(r.query))) || r.mode === 'jump'
     || u.wantsAll || u.unknownNames.length || u.excluded.length || u.excludedWords.length) return r;
@@ -226,6 +357,7 @@ function withEventDetails(r: MomentResult, progress: ReaderProgress, ctx: QaCont
   const people = u.entities.filter(e => e.key.startsWith('character:')).length;
   if (r.confidence === 'good' || u.wantsFirst || u.wantsLast || u.terms.length < (people >= 2 ? 1 : 2)) return r;
   const list = rankDetails(question, ctx, progress, u);
+  trace?.({ stage: 'event-search', rows: list.map(x => ({ chapter: x.rec.chapter, id: x.rec.event.id, score: x.score, exact: x.exact, coverage: x.coverage })) });
   const lead = list[0];
   if (!lead || lead.exact < 1 || lead.coverage < 0.3) return r;
   const existing = r.best?.chapter;

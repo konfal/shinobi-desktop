@@ -16,6 +16,7 @@ import type { ChapterContent, EventRole, EventType, Importance } from '../../../
 import { isChapterRevealed, isPointRevealed } from '../../../database/manga/visibility.ts';
 import type { ReaderProgress } from '../../../database/types.ts';
 
+import { finish } from './steps.ts';
 import { tokens } from './text.ts';
 
 export type DocKind = 'event' | 'summary' | 'evidence' | 'title';
@@ -55,7 +56,14 @@ const keyOf = (prefix: 'character' | 'jutsu' | 'place', id: string) => `${prefix
 
 const presentIn = (c: ChapterContent) => c.characters.filter((x) => x.involvement === 'appears').map((x) => keyOf('character', x.characterId));
 
-function eventDocs(c: ChapterContent): SearchDocument[] {
+// The score weights headings and keywords twice. Duplicate the tokens,
+// not the normalization, stemming and concept lookup that produced them.
+function doubled(text: string) {
+  const words = tokens(text);
+  return [...words, ...words];
+}
+
+function eventDocs(c: ChapterContent, keywords: string[]): SearchDocument[] {
   const present = presentIn(c);
   return c.events.map((e) => {
     const masks: Record<string, number> = {};
@@ -66,13 +74,13 @@ function eventDocs(c: ChapterContent): SearchDocument[] {
       heading: e.title, text,
       entities: [...e.characterIds.map((id) => keyOf('character', id)), ...e.jutsuIds.map((id) => keyOf('jutsu', id)), ...e.locationIds.map((id) => keyOf('place', id))],
       masks, eventType: e.eventType, subject: e.characterIds[0] ? keyOf('character', e.characterIds[0]) : undefined, role: e.eventRole, importance: e.importance, threadId: e.threadId, eventId: e.id, present,
-      tokens: [...tokens(e.title), ...tokens(e.title), ...tokens(text), ...e.keywords.flatMap((k) => [...tokens(k), ...tokens(k)]), ...c.keywords.flatMap((k) => tokens(k))],
+      tokens: [...doubled(e.title), ...tokens(text), ...e.keywords.flatMap(doubled), ...keywords],
       embedText: `${e.title}. ${text}${e.keywords.length ? ` Also described as: ${e.keywords.join('; ')}.` : ''}`,
     };
   });
 }
 
-function summaryDoc(c: ChapterContent, title: string | null): SearchDocument {
+function summaryDoc(c: ChapterContent, title: string | null, keywords: string[]): SearchDocument {
   const masks: Record<string, number> = {};
   for (const ch of c.characters) if (ch.mask) masks[ch.characterId] = ch.mask.revealedAt;
   return {
@@ -80,7 +88,7 @@ function summaryDoc(c: ChapterContent, title: string | null): SearchDocument {
     text: c.summary,
     entities: [...c.characters.filter((x) => x.involvement === 'appears').map((x) => keyOf('character', x.characterId)), ...c.jutsuIds.map((id) => keyOf('jutsu', id)), ...c.locationIds.map((id) => keyOf('place', id))],
     masks,
-    tokens: [...tokens(c.summary), ...c.keywords.flatMap((k) => tokens(k)), ...c.themes.flatMap((t) => tokens(t))],
+    tokens: [...tokens(c.summary), ...keywords, ...c.themes.flatMap((t) => tokens(t))],
     embedText: c.summary,
   };
 }
@@ -98,23 +106,34 @@ let cache: { key: unknown; docs: SearchDocument[] } | null = null;
 
 /** Every document, unfiltered (for indexing and admin). Rebuilt when the archive's inputs change. */
 export function allDocuments(evidence: Map<number, EvidenceLink[]>): SearchDocument[] {
+  return finish(documentSteps(evidence));
+}
+
+export function* documentSteps(evidence: Map<number, EvidenceLink[]>): Generator<void, SearchDocument[]> {
   const editorial = editorialChapters();
   const key = [editorial, evidence];
   if (cache && cache.key instanceof Array && cache.key[0] === editorial && cache.key[1] === evidence) return cache.docs;
   const titles = allChapterSummaries();
   const docs: SearchDocument[] = [];
+  let count = 0;
   for (const s of titles) {
+    if (++count % 16 === 0) yield;
     if (!s.title) continue;
     docs.push({
       id: `title:${s.number}`, kind: 'title', chapter: s.number, revealAt: s.number, heading: s.title, text: s.title,
-      entities: [], masks: {}, tokens: [...tokens(s.title), ...tokens(s.title)], embedText: s.title,
+      entities: [], masks: {}, tokens: doubled(s.title), embedText: s.title,
     });
   }
   for (const c of editorial) {
-    docs.push(summaryDoc(c, titles[c.number - 1]?.title ?? null));
-    docs.push(...eventDocs(c));
+    const keywords = c.keywords.flatMap(k => tokens(k));
+    docs.push(summaryDoc(c, titles[c.number - 1]?.title ?? null, keywords));
+    docs.push(...eventDocs(c, keywords));
+    yield;
   }
-  for (const list of evidence.values()) for (const e of list) docs.push(evidenceDoc(e));
+  for (const list of evidence.values()) for (const e of list) {
+    docs.push(evidenceDoc(e));
+    if (++count % 8 === 0) yield;
+  }
   cache = { key, docs };
   return docs;
 }
@@ -129,12 +148,16 @@ const progressKey = (p: ReaderProgress) => JSON.stringify(p);
  * drops the old entries with it.
  */
 export function readerDocuments(all: SearchDocument[], progress: ReaderProgress): SearchDocument[] {
+  return finish(readerSteps(all, progress));
+}
+
+export function* readerSteps(all: SearchDocument[], progress: ReaderProgress): Generator<void, SearchDocument[]> {
   let m = perReader.get(all);
   if (!m) { m = new Map(); perReader.set(all, m); }
   const k = progressKey(progress);
   let docs = m.get(k);
   if (!docs) {
-    docs = documentsFor(all, progress);
+    docs = yield* filterSteps(all, progress);
     if (m.size > 8) m.clear(); // a reader changes their setting rarely; keep the cache small
     m.set(k, docs);
   }
@@ -143,9 +166,16 @@ export function readerDocuments(all: SearchDocument[], progress: ReaderProgress)
 
 /** The documents this reader may search, with masked identities swapped for mask keys. */
 export function documentsFor(all: SearchDocument[], progress: ReaderProgress): SearchDocument[] {
+  return finish(filterSteps(all, progress));
+}
+
+function* filterSteps(all: SearchDocument[], progress: ReaderProgress): Generator<void, SearchDocument[]> {
   const out: SearchDocument[] = [];
+  let count = 0;
   for (const d of all) {
+    if (++count % 64 === 0) yield;
     if (!isChapterRevealed(d.chapter, progress) || !isPointRevealed(d.revealAt, progress)) continue;
+    if (d.evidence?.supportingChapters?.some(n => !isPointRevealed(n, progress))) continue;
     const masked = Object.entries(d.masks).filter(([, at]) => !isPointRevealed(at, progress)).map(([id]) => id);
     if (!masked.length) { out.push(d); continue; }
     out.push({

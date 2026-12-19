@@ -485,3 +485,10 @@ export const DIFFICULTY_META: Record<Difficulty, { label: string; kanji: string;
 export function defineCase(input: CaseInput): CaseSpec {
   return caseSchema.parse(input);
 }
+
+export const MOBILE_DIFFICULTY_META: typeof DIFFICULTY_META = {
+  initiate: { ...DIFFICULTY_META.initiate, blurb: 'Reliability shown, detailed feedback, unlimited hints and open leads.' },
+  chunin: { ...DIFFICULTY_META.chunin, blurb: 'Connect two records to your argument for responsibility. Three hints.' },
+  jonin: { ...DIFFICULTY_META.jonin, blurb: 'Establish the link, then explain a contradiction you proved. One hint.' },
+  anbu: { ...DIFFICULTY_META.anbu, blurb: 'Test a competing account, investigate another route and qualify uncertainty. No hints.' },
+};

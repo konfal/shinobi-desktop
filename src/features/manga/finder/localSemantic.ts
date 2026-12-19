@@ -23,13 +23,22 @@ let table: Table | null = null;
 let loading: Promise<Table | null> | null = null;
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-function decode64(s: string): Uint8Array {
+// A first visit used to expand the entire table in one JS turn. Use a
+// native decoder where available, otherwise yield between complete quartets.
+async function decode64(s: string): Promise<Uint8Array> {
+  const bytes = Uint8Array as typeof Uint8Array & { fromBase64?: (source: string) => Uint8Array };
+  if (bytes.fromBase64) return bytes.fromBase64(s);
+  let until = performance.now() + 6;
   const map = new Uint8Array(128);
   for (let i = 0; i < B64.length; i++) map[B64.charCodeAt(i)] = i;
   const pad = s.endsWith('==') ? 2 : s.endsWith('=') ? 1 : 0;
   const out = new Uint8Array((s.length / 4) * 3 - pad);
   let o = 0;
   for (let i = 0; i < s.length; i += 4) {
+    if (i % 16384 === 0 && performance.now() >= until) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      until = performance.now() + 6;
+    }
     const n = (map[s.charCodeAt(i)] << 18) | (map[s.charCodeAt(i + 1)] << 12) | (map[s.charCodeAt(i + 2)] << 6) | map[s.charCodeAt(i + 3)];
     if (o < out.length) out[o++] = (n >> 16) & 255;
     if (o < out.length) out[o++] = (n >> 8) & 255;
@@ -41,13 +50,13 @@ function decode64(s: string): Uint8Array {
 /** Loads the table once (it is a few MB, so it is imported lazily, off the start-up path). */
 export function loadSemanticTable(): Promise<Table | null> {
   if (table) return Promise.resolve(table);
-  loading ??= import('./semanticTable.generated.ts').then(({ SEMANTIC_TABLE: t }) => {
-    const bytes = decode64(t.scales);
+  loading ??= import('./semanticTable.generated.ts').then(async ({ SEMANTIC_TABLE: t }) => {
+    const bytes = await decode64(t.scales);
     table = {
       dim: t.dim, levels: t.levels,
       vocab: new Map(t.tokens.split('\n').map((w, i) => [w, i])),
       scales: new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4),
-      codes: decode64(t.codes),
+      codes: await decode64(t.codes),
     };
     return table;
   }).catch(() => null);
@@ -99,6 +108,12 @@ export function encode(t: Table, text: string): Float32Array {
 }
 
 const vectors = new WeakMap<SearchDocument, Float32Array>();
+/** Reuse the warmed embedding when comparing visible public events. */
+export function documentVector(t: Table, doc: SearchDocument) {
+  let vector = vectors.get(doc);
+  if (!vector) { vector = encode(t, doc.embedText); vectors.set(doc, vector); }
+  return vector;
+}
 const usable = (d: SearchDocument) => (d.kind === 'event' || d.kind === 'summary') && !d.entities.some((k) => k.startsWith('mask:'));
 
 /**
@@ -111,10 +126,14 @@ export async function semanticChapters(query: string, progress: ReaderProgress, 
   if (!t || !query.trim()) return null;
   const q = encode(t, query);
   const best = new Map<number, { similarity: number; doc: SearchDocument }>();
+  let until = performance.now() + 8;
   for (const d of readerDocuments(allDocuments(evidence), progress)) {
     if (!usable(d)) continue;
-    let v = vectors.get(d);
-    if (!v) { v = encode(t, d.embedText); vectors.set(d, v); }
+    if (performance.now() >= until) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      until = performance.now() + 8;
+    }
+    const v = documentVector(t, d);
     let s = 0;
     for (let i = 0; i < t.dim; i++) s += q[i] * v[i];
     const prev = best.get(d.chapter);
@@ -124,16 +143,20 @@ export async function semanticChapters(query: string, progress: ReaderProgress, 
 }
 
 /**
- * Encodes the reader's documents ahead of the first question, a few hundred at
- * a time with a yield between batches, so the UI thread is never held for long.
+ * Warm in short slices. A foreground query may have encoded the next document
+ * since the previous slice, so check the vector cache again before encoding.
  */
 export async function warmSemantic(progress: ReaderProgress, evidence: Map<number, EvidenceLink[]>, isCancelled: () => boolean = () => false): Promise<void> {
   const t = await loadSemanticTable();
   if (!t) return;
   const docs = readerDocuments(allDocuments(evidence), progress).filter((d) => usable(d) && !vectors.has(d));
-  for (let i = 0; i < docs.length; i += 200) {
-    if (isCancelled()) return;
-    for (const d of docs.slice(i, i + 200)) vectors.set(d, encode(t, d.embedText));
+  for (let i = 0; i < docs.length;) {
     await new Promise((r) => setTimeout(r, 0));
+    if (isCancelled()) return;
+    const until = performance.now() + 5;
+    do {
+      const d = docs[i++]!;
+      if (!vectors.has(d)) vectors.set(d, encode(t, d.embedText));
+    } while (i < docs.length && performance.now() < until);
   }
 }

@@ -9,7 +9,7 @@
  * generated: when the records cannot answer, the reply says so and offers
  * what they can answer.
  */
-import { chapterSummary, getChapter, relatedChapters, type Chapter } from '../../database/manga/archive.ts';
+import { activeMasks, chapterSummary, getChapter, relatedChapters, type Chapter } from '../../database/manga/archive.ts';
 import { isPointRevealed } from '../../database/manga/visibility.ts';
 import type { ReaderProgress } from '../../database/types.ts';
 
@@ -50,7 +50,7 @@ const RULES: { re: RegExp; intent: AskIntent }[] = [
   { re: /\b(who|which characters|characters|involved|appear)\b/, intent: 'who' },
   { re: /\b(end|ending|finish|conclude|last)\b/, intent: 'ending' },
   { re: /\b(other chapters|storyline|develop|continue|related|arc)\b/, intent: 'storyline' },
-  { re: /\b(what happens|summar|about|overview|recap)\b/, intent: 'summary' },
+  { re: /\b(what happens|what happened|summary|summarise|summarize|about|overview|recap)\b/, intent: 'summary' },
 ];
 
 export function classifyQuestion(q: string): AskIntent {
@@ -100,8 +100,10 @@ export function askChapter(n: number, question: string, progress: ReaderProgress
       const groups: [string, string[]][] = [
         ['Appear', []], ['Discussed or mentioned', []], ['Referenced from the past', []],
       ];
+      const masks = new Map(c.events.flatMap(e => [...activeMasks(e, progress)]));
       for (const x of c.characters) {
-        const label = x.mask && !isPointRevealed(x.mask.revealedAt, progress) ? x.mask.shownAs : nameOf(x.characterId);
+        const label = x.mask && !isPointRevealed(x.mask.revealedAt, progress) ? x.mask.shownAs : masks.get(x.characterId) ?? nameLookup(x.characterId, progress);
+        if (!label) continue;
         groups[x.involvement === 'appears' ? 0 : x.involvement === 'historicallyReferenced' ? 2 : 1][1].push(label);
       }
       for (const [g, names] of groups) if (names.length) own(`${g}: ${names.join(', ')}.`, 'canon');
@@ -138,9 +140,9 @@ export function askChapter(n: number, question: string, progress: ReaderProgress
 }
 
 /* Names come from the live snapshot; injected so this module stays testable. */
-let nameLookup: (id: string) => string = (id) => id;
-export function setNameLookup(fn: (id: string) => string) { nameLookup = fn; }
-const nameOf = (id: string) => nameLookup(id);
+type NameLookup = (id: string, progress: ReaderProgress) => string | undefined;
+let nameLookup: NameLookup = () => undefined;
+export function setNameLookup(fn: NameLookup) { nameLookup = fn; }
 
 /** For tests: the chapter a part refers to always exists. */
 export const titleOf = (n: number) => chapterSummary(n)?.title ?? null;

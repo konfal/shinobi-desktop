@@ -7,8 +7,8 @@
  * of its whole arc (arc episode ranges come from the arc index). Chapters whose
  * arc has no recorded episodes stay hidden for anime readers — safe default.
  */
-import { isRevealed } from '../../features/spoilers/spoilers.ts';
-import type { ReaderProgress, SpoilerGate } from '../types.ts';
+import { isFactRevealed, isRevealed } from '../../features/spoilers/spoilers.ts';
+import type { Gated, ReaderProgress, SpoilerGate } from '../types.ts';
 
 import { arcEpisodes, arcFor } from './catalog.ts';
 
@@ -19,6 +19,8 @@ export function chapterGate(n: number): SpoilerGate {
 }
 
 export function isChapterRevealed(n: number, progress: ReaderProgress): boolean {
+  if (progress.mode === 'full') return true;
+  if (progress.mode === 'manga') return n <= progress.chapter;
   return isRevealed(chapterGate(n), progress);
 }
 
@@ -38,6 +40,12 @@ export function revealedRanges(progress: ReaderProgress): [number, number][] {
     else out.push([n, n]);
   }
   return out;
+}
+
+/** Extra context quoted in a chapter can span several source chapters. */
+export function chapterFactVisible(fact: Gated<unknown>, progress: ReaderProgress) {
+  return fact.gateStatus !== 'unverified' && isFactRevealed(fact, progress) &&
+    !fact.cites?.some(c => c.canon === 'manga' && c.chapter && !isChapterRevealed(c.chapter, progress));
 }
 
 /** Whether something gated at chapter `revealAt` (an event inside a chapter, an identity) is visible. */

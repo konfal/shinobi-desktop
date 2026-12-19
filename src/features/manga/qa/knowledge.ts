@@ -49,7 +49,7 @@ export interface RecordFact {
 /* Index (memoised per reader document set)                            */
 /* ------------------------------------------------------------------ */
 
-interface Index {
+export interface Index {
   events: EventRec[];
   byEntity: Map<string, EventRec[]>;
   byChapter: Map<number, EventRec[]>;
@@ -74,8 +74,12 @@ export function readerIndex(ctx: QaContext, progress: ReaderProgress): Index {
     if (!event) continue;
     const rec: EventRec = { doc: d, event, chapter: d.chapter };
     events.push(rec);
-    for (const k of new Set(d.entities)) byEntity.set(k, [...(byEntity.get(k) ?? []), rec]);
-    byChapter.set(d.chapter, [...(byChapter.get(d.chapter) ?? []), rec]);
+    for (const k of new Set(d.entities)) {
+      const list = byEntity.get(k);
+      if (list) list.push(rec); else byEntity.set(k, [rec]);
+    }
+    const chapter = byChapter.get(d.chapter);
+    if (chapter) chapter.push(rec); else byChapter.set(d.chapter, [rec]);
   }
   events.sort((a, b) => a.chapter - b.chapter);
   const idx = { events, byEntity, byChapter, summaries };
@@ -726,6 +730,11 @@ for (const [i, family] of detailFamilies.entries()) {
   }
 }
 
+/** Related words are weaker retrieval clues, never identity or action evidence. */
+export function relatedDetail(a: string, b: string): boolean {
+  return familyOf.get(a)?.some(f => familyOf.get(b)?.includes(f)) ?? false;
+}
+
 // Translate idioms before stemming, so e.g. "under the knife" describes
 // medical treatment without contributing a literal blade match.
 const phrases: [RegExp, string][] = [
@@ -773,7 +782,7 @@ const phrases: [RegExp, string][] = [
   [/\b(?:one[- ]tail|sand (?:spirit|beast|monster))\b/gi, 'Shukaku'],
 ];
 
-function detailWords(text: string, expand = false) {
+export function detailWords(text: string, expand = false) {
   if (expand) for (const [pattern, replacement] of phrases) text = text.replace(pattern, replacement);
   return new Set(normalize(text.replace(/['’]s\b/g, ' ')
     .replace(/\bteam (seven|ten|eight)\b/gi, (_, n: string) => 'team' + n.toLowerCase())
@@ -825,6 +834,10 @@ function buildDetails(index: Index) {
   return data;
 }
 
+export function relatedWords(word: string) {
+  return (familyOf.get(word) ?? []).flatMap(i => detailFamilies[i].split(' ').map(w => stem(normalize(w))));
+}
+
 function correction(word: string, data: Details) {
   if (word.length < 4 || data.words.has(word) || familyOf.has(word)) return word;
   let best = word;
@@ -851,7 +864,7 @@ interface DetailScore {
 
 /** One vote per clue per event, even when both synonyms and literal text
  * agree. A tight cluster of details beats a chapter of disconnected hits. */
-export function rankDetails(query: string, ctx: QaContext, progress: ReaderProgress, u: Understanding): DetailScore[] {
+export function rankDetails(query: string, ctx: QaContext, progress: ReaderProgress, u: Understanding, localOnly = false): DetailScore[] {
   const idx = readerIndex(ctx, progress);
   const data = buildDetails(idx);
   const terms = new Set([...detailWords(query, progress.mode === 'full')].map(w => correction(w, data)));
@@ -907,7 +920,7 @@ export function rankDetails(query: string, ctx: QaContext, progress: ReaderProgr
     if (row.matched < 2) continue;
     const n = row.rec.chapter;
     row.coverage = row.matched / Math.max(available, terms.size * 0.75);
-    row.score = (row.score + 0.4 * (totals.get(n) ?? 0)) * (1 + 0.45 * row.coverage) / Math.pow(0.7 + row.rec.doc.text.length / 800, 0.4);
+    row.score = (row.score + (localOnly ? 0 : 0.4) * (totals.get(n) ?? 0)) * (1 + 0.45 * row.coverage) / Math.pow(0.7 + row.rec.doc.text.length / 800, 0.4);
     if (row.rec.event.eventRole === 'referenced') row.score *= 0.75;
     if (u.period) row.score *= n >= u.period.from && n <= u.period.to ? 1.24 : 0.8;
     if ((chapters.get(n)?.score ?? 0) < row.score) chapters.set(n, row);

@@ -3,6 +3,7 @@
  * name with no evidence earns little, an honest incomplete reconstruction
  * earns real credit, and over-claiming certainty costs points.
  */
+import { gaps } from '../cases/proof.ts';
 import { gradeChronology, type Placement } from './chronology.ts';
 import { findingsView, refName } from './reasoning.ts';
 import { CERTAINTY_LABEL, ROLE_LABEL, type CaseSpec, type Certainty, type Difficulty } from './schema.ts';
@@ -53,6 +54,9 @@ function claim(
 }
 
 export function evaluateReport(spec: CaseSpec, st: CaseProgress, r: ReportDraft = st.report): Evaluation {
+  const held=(ids:string[])=>[...new Set(ids)].filter(id=>st.discovered.includes(id));
+  r={...r,culpritEvidence:held(r.culpritEvidence),methodEvidence:held(r.methodEvidence),windowEvidence:held(r.windowEvidence),
+    contradictions:[...new Set(r.contradictions)],uncertainties:[...new Set(r.uncertainties)]};
   const sol = spec.solution;
   const d = st.difficulty;
   const axisLabel = (ax: 'culprit' | 'method' | 'window') => (id: string) => spec.axes[ax].find((o) => o.id === id)?.label ?? id;
@@ -83,16 +87,20 @@ export function evaluateReport(spec: CaseSpec, st: CaseProgress, r: ReportDraft 
   criteria.push(tech);
 
   // 5. Evidence relevance across all sections.
+  const offAxis = (['culprit','method','window'] as const).flatMap(axis=>{
+    const valid=new Set([...sol.keyEvidence[axis],...sol.acceptable[axis]])
+    return r[(axis+'Evidence') as 'methodEvidence'].filter(id=>!valid.has(id))
+  });
   const relevant = new Set([...Object.values(sol.keyEvidence).flat(), ...Object.values(sol.acceptable).flat()]);
   const attached = [...r.culpritEvidence, ...r.methodEvidence, ...r.windowEvidence];
   const rel: Criterion = { id: 'relevance', label: 'Evidence selection', score: 0, max: 10, notes: [] };
   if (!attached.length) rel.notes.push('No evidence attached to any conclusion.');
   else {
-    const good = attached.filter((e) => relevant.has(e)).length;
+    const good = st.proofVersion===2?attached.length-offAxis.length:attached.filter((e) => relevant.has(e)).length;
     const keyUsed = new Set(attached.filter((e) => Object.values(sol.keyEvidence).flat().includes(e))).size;
     const keyAll = new Set(Object.values(sol.keyEvidence).flat()).size;
     rel.score = round(10 * (0.5 * (good / attached.length) + 0.5 * Math.min(1, keyUsed / Math.max(1, Math.ceil(keyAll * 0.6)))));
-    const off = attached.filter((e) => !relevant.has(e));
+    const off = st.proofVersion===2?offAxis:attached.filter((e) => !relevant.has(e));
     if (off.length) rel.notes.push(`Not relevant to what you attached them to: ${[...new Set(off)].map((e) => refName(spec, e)).join(', ')}.`);
     rel.notes.push(`${keyUsed} of the ${keyAll} decisive items are cited.`);
   }
@@ -185,8 +193,13 @@ export function evaluateReport(spec: CaseSpec, st: CaseProgress, r: ReportDraft 
   if (ok === people.length) roles.notes.push('Everyone with access was assessed on the evidence, not on opportunity alone.');
   criteria.push(roles);
 
+  const missing=st.proofVersion===2?gaps(spec,st,r):[];
+  if(missing.length){
+    const penalty=Math.min(24,missing.length*8,Math.floor(criteria.reduce((sum,c)=>sum+c.score,0)));
+    criteria.push({id:'proof',label:'Unresolved reasoning',max:0,score:-penalty,notes:missing});
+  }
   const score = Math.round(criteria.reduce((n, c) => n + c.score, 0));
-  const [grade, gradeKanji, verdict] = score >= 90 ? ['Exemplary', '秀', 'A reconstruction the division can act on.']
+  const [grade, gradeKanji, verdict] = score >= 90 && !missing.length && (!st.proofVersion||[who,how,when].every(c=>c.score===c.max)) ? ['Exemplary', '秀', 'A reconstruction the division can act on.']
     : score >= 75 ? ['Commended', '優', 'Sound and well supported, with minor gaps.']
       : score >= 55 ? ['Sound but incomplete', '良', 'The core is right, but parts rest on too little.']
         : score >= 35 ? ['Insufficient', '可', 'Some correct leads, but the case is not made.']

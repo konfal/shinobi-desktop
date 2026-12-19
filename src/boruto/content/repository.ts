@@ -167,6 +167,24 @@ export interface Connection {
   inverse: boolean;
 }
 
+// The catalogue is immutable for this bundle. Store the original gated links in
+// catalogue order, never a reader's visible results. Build only on first use.
+type Backlink = { entry: BorutoEntry; link: BorutoLink };
+let incoming: Map<string, Backlink[]> | undefined;
+function backlinks(id: string) {
+  if (!incoming) {
+    incoming = new Map();
+    for (const entry of BORUTO_CATALOGUE) {
+      for (const link of entry.links ?? []) {
+        const list = incoming.get(link.to);
+        if (list) list.push({ entry, link });
+        else incoming.set(link.to, [{ entry, link }]);
+      }
+    }
+  }
+  return incoming.get(id) ?? [];
+}
+
 /**
  * Every connection of an entry, whichever side declared it, without
  * duplicates. A connection is hidden when its own gate or the other entry
@@ -181,10 +199,8 @@ export function connections(e: BorutoEntry, p: BorutoProgress): Connection[] {
     seen.add(other.id);
     out.push({ entry: other, type: l.type, note: l.note, inverse: false });
   }
-  for (const other of BORUTO_CATALOGUE) {
-    if (other.id === e.id || seen.has(other.id) || !isVisible(other, p)) continue;
-    const l = visible(other.links, p).find((x) => x.to === e.id);
-    if (!l) continue;
+  for (const { entry: other, link: l } of backlinks(e.id)) {
+    if (other.id === e.id || seen.has(other.id) || !isVisible(other, p) || !isBorutoRevealed(l.gate, p)) continue;
     seen.add(other.id);
     out.push({ entry: other, type: l.type, note: l.note, inverse: true });
   }
@@ -258,6 +274,18 @@ export function atlasPlaces(p: BorutoProgress): BorutoEntry[] {
 
 export interface BorutoHit { entry: BorutoEntry; score: number; matched: string }
 
+// Only static catalogue strings enter this cache. User queries and results
+// are transient. Alias, profile and user gates still run on every search.
+const catalogueTerms = new Map<string, string>();
+function normalTerm(text: string) {
+  let term = catalogueTerms.get(text);
+  if (term === undefined) {
+    term = normalize(text);
+    catalogueTerms.set(text, term);
+  }
+  return term;
+}
+
 /**
  * Searches the Boruto catalogue with the app's own matcher (normalised
  * romanisation, prefixes, typo tolerance). Aliases are gated like any other
@@ -277,7 +305,7 @@ export function searchBoruto(query: string, p: BorutoProgress, opts: { category?
     let matched = e.name;
     const terms = [e.name, ...visible(e.aliases, p).map((a) => a.value)];
     for (const t of terms) {
-      const s = scoreTerm(q, normalize(t));
+      const s = scoreTerm(q, normalTerm(t));
       if (s > best) { best = s; matched = t; }
     }
     if (e.nameJp && raw && e.nameJp.includes(raw)) { best = Math.max(best, 95); matched = e.nameJp; }
@@ -313,11 +341,11 @@ export function searchAbilities(query: string, p: BorutoProgress): AbilityHit[] 
     let reason: AbilityHit['reason'];
     const kinds = [e.ability ? ABILITY_LABEL[e.ability.type] : '', ...visible(e.ability?.profile, p).filter((f) => /classification|type|nature/i.test(f.label)).map((f) => f.value)];
     for (const t of kinds) {
-      const s = scoreTerm(q, normalize(t));
+      const s = scoreTerm(q, normalTerm(t));
       if (s >= 60 && s > best) { best = s; matched = t; reason = 'classification'; }
     }
     for (const u of usersOf(e, p)) {
-      const s = scoreTerm(q, normalize(u.entry.name));
+      const s = scoreTerm(q, normalTerm(u.entry.name));
       if (s >= 60 && s > best) { best = s; matched = u.entry.name; reason = 'user'; }
     }
     // Below every name match, so "Sharingan" lists the Sharingan before what Sasuke uses.

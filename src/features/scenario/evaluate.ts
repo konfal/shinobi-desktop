@@ -2,6 +2,7 @@
  * Judging a finished scenario. Conclusions are measured only against what
  * the player actually discovered, and every verdict comes with a reason.
  */
+import { prove } from './content/proof.ts';
 import { clueById, interactionById, rulesOf, type Play, type ReportDraft } from './engine.ts';
 import type { Investigation, Trial } from './schema.ts';
 
@@ -37,8 +38,13 @@ export function missingFromDraft(sc: Investigation, p: Play, d: ReportDraft = p.
   const r = rulesOf(sc, p);
   const out: string[] = [];
   if (!d.theory) out.push('Say what happened.');
-  if (r.supports && d.supports.length < r.supports) out.push(`Choose ${r.supports} supporting discover${r.supports > 1 ? 'ies' : 'y'}.`);
+  if (r.supports && new Set(d.supports.filter(Boolean)).size < r.supports) out.push(`Choose ${r.supports} supporting discover${r.supports > 1 ? 'ies' : 'y'}.`);
   if (r.misled && !d.misled) out.push('Say what misled the investigation.');
+  if(p.proofVersion===2){
+    if(r.misled&&(!d.rebuttal||!d.reason))out.push('Choose counterevidence and explain it.');
+    if(p.difficulty==='anbu'&&!d.limit)out.push('State what remains uncertain.');
+    if(p.difficulty==='anbu'&&!p.desk?.theories.some(t=>t.support.length||t.against.length))out.push('Attach a test result to a prediction.');
+  }
   if (!d.recommendation) out.push('Make a recommendation.');
   return out;
 }
@@ -56,8 +62,9 @@ export function evaluateInvestigation(sc: Investigation, p: Play, d: ReportDraft
   const heldKey = sc.report.keyEvidence.filter((k) => held.has(k));
   if (rules.supports > 0) {
     const chosen = d.supports.filter((s) => held.has(s));
-    const good = chosen.filter((s) => key.has(s));
-    const bad = chosen.filter((s) => !key.has(s));
+    const proof = prove(sc,p,d);
+    const good = [...new Set(chosen)].filter((s,i) => !p.proofVersion||rules.supports===1 ? key.has(s) : i===0 ? proof.motion : i===1 && proof.intent);
+    const bad = chosen.filter((s) => !good.includes(s));
     const enough = good.length >= rules.supports;
     const names = (ids: string[]) => ids.map((i) => clueById(sc, i)?.title ?? i).join(', ');
     lines.push({
@@ -92,7 +99,18 @@ export function evaluateInvestigation(sc: Investigation, p: Play, d: ReportDraft
     text: (rec?.explain ?? 'No recommendation was made.') + (rv === 'correct' && !recBasis ? ' You made the right call, but nothing you found showed why it was needed.' : ''),
   });
 
-  const supportOk = rules.supports === 0 || d.supports.filter((s) => held.has(s) && key.has(s)).length >= rules.supports;
+  const checks=prove(sc,p,d);
+  const supportOk=p.proofVersion===2?Object.values(checks).every(Boolean):new Set(d.supports.filter(id=>held.has(id)&&key.has(id))).size>=rules.supports;
+  const mark=(label:string,ok:boolean,yes:string,no:string)=>lines.push({label,mark:ok?'good':'weak',text:ok?yes:no});
+  if(p.proofVersion===2&&rules.supports===2){
+    mark('Direction',checks.motion,'Your first citation establishes the route.','Use tracks, scent, a marker or direct testimony to establish direction.');
+    mark('Purpose',checks.intent,'Your second citation supports the reason for leaving.','A second route clue cannot prove purpose. Corroborate cargo records with illness or seek a direct account.');
+  }
+  if(p.proofVersion===2&&rules.misled) mark('Rebuttal',checks.rebuttal,'The counterevidence addresses the inference you challenged.','Identify the misleading claim, a counterexample and why it weakens that claim.');
+  if(p.proofVersion===2&&p.difficulty==='anbu'){
+    mark('Prediction',checks.independent,'You tested an earlier prediction with new evidence and used separate sources.','Record a prediction before a new observation, attach the result on the appropriate side, and use two other sources for direction and purpose.');
+    mark('Limits',checks.limit,'You distinguished observation from intent.','Separate what the trail shows from what it cannot establish.');
+  }
   let outcome: InvestigationOutcome;
   if (tv === 'wrong') outcome = 'incorrect';
   else if (tv === 'correct' && !heldKey.length) outcome = 'incomplete';

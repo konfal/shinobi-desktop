@@ -64,10 +64,11 @@ export function visibleTexts(b: Battle): { where: string; text: string; gate: Sp
   add('overview:premise', b.overview.premise.text, g(b.overview.premise));
   for (const k of ['context', 'conditions', 'significance'] as const) b.overview[k].forEach((c, i) => add(`overview:${k}:${i}`, c.text, g(c)));
   b.objectives.forEach((o, i) => add(`objective:${i}`, o.text, g(o)));
+  for (const p of b.participants) if (p.squad) add('squad:' + p.character, p.squad.name, base);
   for (const p of b.participants) if (p.note) add(`participant:${p.character}`, p.note.text, g(p.note));
   for (const p of b.progression) { const gate = g(p); add(`progression:${p.id}`, `${p.title} ${p.what} ${p.why}`, gate); }
   for (const t of b.tactics) add(`tactic:${t.id}`, `${t.title} ${t.explanation} ${t.condition ?? ''}`, g(t));
-  for (const x of b.interactions) add(`interaction:${x.id}`, [x.title, x.against.label, x.mechanics, x.conditions, x.limitations, x.result, x.significance].join(' '), g(x));
+  for (const x of b.interactions) add(`interaction:${x.id}`, [x.title, 'label' in x.ability ? x.ability.label : undefined, x.against.label, x.mechanics, x.conditions, x.limitations, x.result, x.significance].join(' '), g(x));
   if (b.outcome.result) add('outcome:result', b.outcome.result.text, g(b.outcome.result));
   b.outcome.immediate.forEach((c, i) => add(`outcome:immediate:${i}`, c.text, g(c)));
   b.outcome.later.forEach((c, i) => add(`outcome:later:${i}`, c.text, g(c)));
@@ -166,7 +167,11 @@ export function validateBattle(raw: unknown, known: KnownIds): BattleIssue[] {
   /* ---- participants and abilities ------------------------------------ */
   const people = new Set(b.participants.map((p) => p.character));
   for (const p of b.participants) {
-    if (!known.characters.has(p.character)) push('error', 'participants', 'character', `Participant "${p.character}" is not a SHINOBI character.`, `participant:${p.character}`);
+    if (p.squad) {
+      if (!refExists(known, 'village', p.squad.village) || known.characters.has(p.character)) {
+        push('error', 'participants', 'squad', 'A squad needs a known village and its own distinct identifier.', 'participant:' + p.character);
+      }
+    } else if (!known.characters.has(p.character)) push('error', 'participants', 'character', `Participant "${p.character}" is not a SHINOBI character.`, `participant:${p.character}`);
     if (p.joins < b.span.from || p.joins > b.span.to) push('error', 'participants', 'joins', `"${p.character}" joins outside the battle's chapters.`, `participant:${p.character}`);
   }
   if (!b.participants.some((p) => p.side === 'a' && p.role === 'principal') || !b.participants.some((p) => p.side === 'b' && p.role === 'principal')) {
@@ -183,7 +188,7 @@ export function validateBattle(raw: unknown, known: KnownIds): BattleIssue[] {
   for (const t of b.tactics) { checkPeople(`tactic:${t.id}`, t.participants); checkAbilities(`tactic:${t.id}`, t.abilities); }
   for (const x of b.interactions) {
     checkPeople(`interaction:${x.id}`, [x.ability.user, x.against.user]);
-    checkAbilities(`interaction:${x.id}`, [x.ability.jutsu, x.against.jutsu]);
+    checkAbilities(`interaction:${x.id}`, ['jutsu' in x.ability ? x.ability.jutsu : undefined, x.against.jutsu]);
   }
   b.outcome.characters.forEach((c, i) => { if (!known.characters.has(c.character)) push('error', 'participants', 'character', `"${c.character}" is not a SHINOBI character.`, `outcome:character:${i}`); });
   if (b.mask && !people.has(b.mask.characterId)) push('error', 'participants', 'mask', 'The masked character must be a participant.');
@@ -272,11 +277,26 @@ export function validateBattle(raw: unknown, known: KnownIds): BattleIssue[] {
 export function validateBattles(raw: { battles: unknown[] }, known: KnownIds): BattleIssue[] {
   const issues = raw.battles.flatMap((b) => validateBattle(b, known));
   const ids = new Map<string, number>();
+  const matchups = new Map<string, Battle[]>();
   for (const b of raw.battles) { const id = (b as { id?: string }).id; if (id) ids.set(id, (ids.get(id) ?? 0) + 1); }
   for (const [id, n] of ids) if (n > 1) issues.push({ battle: id, level: 'error', group: 'schema', code: 'duplicate-battle', message: `Battle "${id}" appears ${n} times.` });
   for (const b of raw.battles) {
     const rec = battleRecord.safeParse(b);
     if (!rec.success) continue;
+    // Side order and titles can change across batches. Separate chapter spans allow real rematches.
+    const current = rec.data;
+    const matchup = ['a', 'b'].map((side) => current.participants
+      .filter((p) => p.side === side && p.role === 'principal')
+      .map((p) => p.character).sort().join('+')).sort().join('|');
+    const previous = matchups.get(matchup) ?? [];
+    for (const prior of previous) {
+      if (prior.id !== current.id && prior.span.from <= current.span.to && current.span.from <= prior.span.to) {
+        issues.push({ battle: current.id, level: 'warning', group: 'continuity', code: 'overlapping-matchup',
+          message: 'Same opposing principals and overlapping chapters as ' + prior.id + '. Check for a repeated encounter.' });
+      }
+    }
+    previous.push(current);
+    matchups.set(matchup, previous);
     for (const r of rec.data.related.battles) if (!ids.has(r.id)) issues.push({ battle: rec.data.id, level: 'error', group: 'references', code: 'related-battle', message: `Related battle "${r.id}" does not exist.` });
   }
   return issues;

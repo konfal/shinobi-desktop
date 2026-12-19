@@ -138,7 +138,9 @@ export function titleFor(n: number): { title: string | null; status: TitleStatus
 }
 
 /** The anime episodes an arc's adaptation spans, when the index records them (used for anime-mode spoilers). */
+const episodesByArc = new Map(STORY_ARCS.map(a => [slugify(a.title), a]));
+
 export function arcEpisodes(arc: Arc): { series: 'naruto' | 'shippuden'; range: [number, number] } | undefined {
-  const raw = STORY_ARCS.find((a) => slugify(a.title) === arc.id);
+  const raw = episodesByArc.get(arc.id);
   return raw?.episodes && raw.series ? { series: raw.series, range: raw.episodes } : undefined;
 }

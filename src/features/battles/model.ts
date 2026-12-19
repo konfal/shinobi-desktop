@@ -11,6 +11,7 @@
  *  - a masked participant is shown by the name the reader knows, unlinked,
  *    and cannot be found by their real name, until the reveal.
  */
+import { compareText } from '../../utils/compare.ts';
 import { ARCS } from '../../database/manga/catalog.ts';
 import type { EntityRef, Gated, GateStatus, ReaderProgress, SpoilerGate } from '../../database/types.ts';
 import { battleGate, chapterGate, chaptersOf, episodeFor, gateOf, joinGate, maskLifted, revealedItem } from '../../database/battles/gates.ts';
@@ -79,9 +80,18 @@ function personOf(b: Battle, id: string, progress: ReaderProgress, lookup: Looku
   const side = p?.side ?? 'third';
   const role = p?.role ?? 'ally';
   if (b.mask?.characterId === id && !maskLifted(b, progress)) return { id, name: b.mask.shownAs, masked: true, side, role };
+  if (p?.squad) {
+    const village: EntityRef = { kind: 'village', id: p.squad.village };
+    const entry = lookup(village);
+    return { id, name: p.squad.name, ref: entry && isFactRevealed(entry, progress) ? village : undefined, masked: false, side, role };
+  }
   const ref: EntityRef = { kind: 'character', id };
   const e = lookup(ref);
-  if (!e || !isFactRevealed(e, progress)) return { id, name: 'Another shinobi', masked: true, unknown: true, side, role };
+  if (!e || !isFactRevealed(e, progress)) {
+    // The battle can reveal an identity before its archive profile is available in this medium.
+    if (e && b.mask?.characterId === id) return { id, name: e.name, masked: false, side, role };
+    return { id, name: 'Another shinobi', masked: true, unknown: true, side, role };
+  }
   return { id, name: e.name, ref, masked: false, side, role };
 }
 
@@ -154,13 +164,16 @@ function findableCharacters(b: Battle, progress: ReaderProgress, lookup: Lookup)
   return b.participants
     .filter((p) => isRevealed(joinGate(b, p.joins), progress))
     .map((p) => personOf(b, p.character, progress, lookup))
-    .filter((p) => !p.masked);
+    .filter((p) => !p.masked && p.ref?.kind === 'character');
 }
 
 /** Abilities meaningfully involved: analysed in an interaction or observation, or central to a turning point. */
 export function meaningfulAbilities(b: Battle, progress: ReaderProgress): string[] {
   const ids = new Set<string>();
-  for (const x of b.interactions) if (revealedItem(b, x, progress)) { ids.add(x.ability.jutsu); if (x.against.jutsu) ids.add(x.against.jutsu); }
+  for (const x of b.interactions) if (revealedItem(b, x, progress)) {
+    if ('jutsu' in x.ability) ids.add(x.ability.jutsu);
+    if (x.against.jutsu) ids.add(x.against.jutsu);
+  }
   for (const t of b.tactics) if (revealedItem(b, t, progress)) t.abilities.forEach((a) => ids.add(a));
   for (const p of b.progression) if ((p.kind === 'decisive' || p.kind === 'turning-point' || p.kind === 'tactical') && revealedItem(b, p, progress)) p.abilities.forEach((a) => ids.add(a));
   return [...ids];
@@ -180,6 +193,9 @@ function termsOf(b: Battle, progress: ReaderProgress, lookup: Lookup): Term[] {
   const masked = b.participants.find((p) => p.character === b.mask?.characterId);
   if (b.mask && masked && !maskLifted(b, progress)) out.push({ value: b.mask.shownAs, weight: 0.95 });
   out.push({ value: arcTitle(b.arc), weight: 0.8 });
+  for (const x of b.interactions) {
+    if ('label' in x.ability && revealedItem(b, x, progress)) out.push({ value: x.ability.label, weight: 0.85 });
+  }
   for (const id of meaningfulAbilities(b, progress)) {
     const a = abilityOf(id, progress, lookup);
     if (a.ref) out.push({ value: a.name, weight: 0.85 });
@@ -193,33 +209,66 @@ export interface BattleHit { card: BattleCard; score: number; matched: string }
 
 /** Search over the battles the reader can see. Reuses the app's normaliser and scorer (aliases, typos, macrons). */
 export function searchBattles(battles: Battle[], query: string, progress: ReaderProgress, lookup: Lookup): BattleHit[] {
-  const q = normalize(query);
-  if (!q) return [];
-  const hits: BattleHit[] = [];
-  for (const b of battles) {
-    if (!isBattleVisible(b, progress)) continue;
-    let best = 0; let matched = '';
-    for (const t of termsOf(b, progress, lookup)) {
-      const s = scoreTerm(q, normalize(t.value)) * t.weight;
-      if (s > best) { best = s; matched = t.value; }
-    }
-    if (best > 0) hits.push({ card: cardOf(b, progress, lookup), score: best, matched });
-  }
-  return hits.sort((x, y) => y.score - x.score || x.card.priority - y.card.priority);
+  return createBattleSearch(battles, progress, lookup)(query);
 }
 
-export function catalogue(battles: Battle[], filters: BattleFilters, progress: ReaderProgress, lookup: Lookup): BattleCard[] {
-  const pool = filters.q?.trim() ? searchBattles(battles, filters.q, progress, lookup).map((h) => h.card.id) : null;
+/** One screen and one spoiler snapshot. Build on first use, then reuse the visible terms and cards. */
+export function createBattleSearch(battles: Battle[], progress: ReaderProgress, lookup: Lookup) {
+  const prepare = () => battles.filter((b) => isBattleVisible(b, progress)).map((b) => ({
+    card: cardOf(b, progress, lookup),
+    terms: termsOf(b, progress, lookup).map((t) => ({ ...t, norm: normalize(t.value) })),
+  }));
+  let index: ReturnType<typeof prepare> | undefined;
+  return (query: string): BattleHit[] => {
+    const q = normalize(query);
+    if (!q) return [];
+    index ??= prepare();
+    const scores = new Map<string, number>();
+    const hits: BattleHit[] = [];
+    for (const { card, terms } of index) {
+      let best = 0; let matched = '';
+      for (const t of terms) {
+        if (best >= 100 * t.weight) continue;
+        let score = scores.get(t.norm);
+        if (score === undefined) {
+          score = scoreTerm(q, t.norm);
+          scores.set(t.norm, score);
+        }
+        const weighted = score * t.weight;
+        if (weighted > best) { best = weighted; matched = t.value; }
+      }
+      if (best > 0) hits.push({ card, score: best, matched });
+    }
+    return rankHits(hits, q);
+  };
+}
+
+function rankHits(hits: BattleHit[], q: string): BattleHit[] {
+  // A complete word match takes precedence over unrelated spelling guesses.
+  const direct = hits.some((hit) => normalize(hit.matched).split(' ').includes(q));
+  let results = direct ? hits.filter((hit) => normalize(hit.matched).includes(q)) : hits;
+  // When every hit is a spelling guess, keep the closest spellings across all term weights.
+  if (hits.length > 1 && !hits.some((hit) => normalize(hit.matched).includes(q))) {
+    const scores = hits.map((hit) => scoreTerm(q, normalize(hit.matched)));
+    const closest = Math.max(...scores);
+    results = hits.filter((_, index) => scores[index] === closest);
+  }
+  return results.sort((x, y) => y.score - x.score || x.card.priority - y.card.priority);
+}
+
+export function catalogue(battles: Battle[], filters: BattleFilters, progress: ReaderProgress, lookup: Lookup, hits?: BattleHit[]): BattleCard[] {
+  const matches = filters.q?.trim() ? hits ?? searchBattles(battles, filters.q, progress, lookup) : null;
+  const pool = matches && new Map(matches.map((h, rank) => [h.card.id, { rank, card: h.card }]));
   return battles
     .filter((b) => isBattleVisible(b, progress))
-    .filter((b) => !pool || pool.includes(b.id))
+    .filter((b) => !pool || pool.has(b.id))
     .filter((b) => !filters.series || b.series.includes(filters.series))
     .filter((b) => !filters.arc || b.arc === filters.arc)
     .filter((b) => !filters.type || b.types.includes(filters.type))
     .filter((b) => !filters.character || findableCharacters(b, progress, lookup).some((p) => p.id === filters.character))
     .filter((b) => !filters.ability || meaningfulAbilities(b, progress).includes(filters.ability))
-    .sort((x, y) => (pool ? pool.indexOf(x.id) - pool.indexOf(y.id) : 0) || x.editorial.priority - y.editorial.priority || x.span.from - y.span.from)
-    .map((b) => cardOf(b, progress, lookup));
+    .sort((x, y) => (pool ? pool.get(x.id)!.rank - pool.get(y.id)!.rank : 0) || x.editorial.priority - y.editorial.priority || x.span.from - y.span.from)
+    .map((b) => pool?.get(b.id)?.card ?? cardOf(b, progress, lookup));
 }
 
 export interface Facet { id: string; label: string; count: number }
@@ -240,7 +289,7 @@ export function browseIndex(battles: Battle[], by: BrowseBy, progress: ReaderPro
     if (by === 'type') for (const t of b.types) add(t, TYPE_LABEL[t]);
     if (by === 'ability') for (const id of meaningfulAbilities(b, progress)) { const a = abilityOf(id, progress, lookup); if (a.ref) add(id, a.name); }
   }
-  return [...counts.values()].sort((x, y) => y.count - x.count || x.label.localeCompare(y.label));
+  return [...counts.values()].sort((x, y) => y.count - x.count || compareText(x.label, y.label));
 }
 
 export function featuredBattle(battles: Battle[], progress: ReaderProgress, lookup: Lookup): BattleCard | undefined {
@@ -290,7 +339,7 @@ export interface BattleView {
   notes: { person: PersonView; text: string; refs: RefView }[];
   progression: { items: Shown<Omit<ProgressionEntry, 'abilities'> & { people: PersonView[]; abilities: ReturnType<typeof abilityOf>[] }>[]; hidden: number };
   tactics: { items: Shown<Omit<Tactic, 'abilities'> & { people: PersonView[]; abilities: ReturnType<typeof abilityOf>[] }>[]; hidden: number };
-  interactions: { items: Shown<Omit<Interaction, 'ability'> & { user: PersonView; ability: ReturnType<typeof abilityOf>; opponent?: PersonView; counter?: ReturnType<typeof abilityOf> }>[]; hidden: number };
+  interactions: { items: Shown<Omit<Interaction, 'ability'> & { user: PersonView; unlisted: boolean; ability: ReturnType<typeof abilityOf>; opponent?: PersonView; counter?: ReturnType<typeof abilityOf> }>[]; hidden: number };
   outcome: {
     result?: ClaimView;
     immediate: ClaimView[];
@@ -390,7 +439,8 @@ export function battleView(b: Battle, progress: ReaderProgress, lookup: Lookup, 
     },
     interactions: {
       items: int.shown.map((x) => ({
-        ...x, refs: refsOf(b, x.sources), user: person(x.ability.user), ability: ability(x.ability.jutsu),
+        ...x, refs: refsOf(b, x.sources), user: person(x.ability.user), unlisted: 'label' in x.ability,
+        ability: 'jutsu' in x.ability ? ability(x.ability.jutsu) : { id: b.id + '/' + x.id, name: x.ability.label },
         opponent: x.against.user ? person(x.against.user) : undefined, counter: x.against.jutsu ? ability(x.against.jutsu) : undefined,
       })),
       hidden: int.hidden,
@@ -421,7 +471,7 @@ export function visibleText(v: BattleView): string {
   parts.push(...v.objectives.map((x) => `${x.person.name} ${x.text}`), ...v.notes.map((x) => `${x.person.name} ${x.text}`));
   parts.push(...v.progression.items.map((p) => `${p.title} ${p.what} ${p.why} ${p.people.map((x) => x.name).join(' ')}`));
   parts.push(...v.tactics.items.map((t) => `${t.title} ${t.explanation} ${t.condition ?? ''} ${t.people.map((x) => x.name).join(' ')}`));
-  parts.push(...v.interactions.items.map((x) => [x.title, x.against.label, x.mechanics, x.conditions, x.limitations, x.result, x.significance, x.user.name, x.opponent?.name].join(' ')));
+  parts.push(...v.interactions.items.map((x) => [x.title, x.ability.name, x.against.label, x.mechanics, x.conditions, x.limitations, x.result, x.significance, x.user.name, x.opponent?.name].join(' ')));
   if (v.outcome.result) parts.push(v.outcome.result.text);
   parts.push(...v.outcome.immediate.map((c) => c.text), ...v.outcome.later.map((c) => c.text), ...v.outcome.characters.map((c) => `${c.person.name} ${c.text}`));
   parts.push(...v.sources.manga.map((s) => `${s.chapter} ${s.title ?? ''} ${s.evidence}`));

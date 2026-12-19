@@ -7,9 +7,11 @@ import { parseJump } from '@/features/manga/browse';
 import '@/features/manga/finder';
 import { viewTrail } from '@/features/manga/progress';
 import { selectTrail, useMangaTrail } from '@/features/manga/store';
+import { visibleBookmarks } from '@/features/manga/reader/bookmarks';
 import { useUser } from '@/store/user';
 
 import { Link, navigate } from '../../router/router';
+import { Button } from '../../ui/Button';
 import { EditorialLabel, SectionHeader } from '../../ui/Editorial';
 import { Icon } from '../../ui/Icon';
 import { EmptyState } from '../../ui/States';
@@ -32,7 +34,8 @@ export function MangaArchiveScreen() {
   const visible = listChapters(progress);
   const arcs = arcViews(progress);
   const view = viewTrail(trail, progress, (id) => arcs.some((a) => a.id === id));
-  const bookmarks = new Set(view.bookmarks.filter((b) => b.kind === 'chapter').map((b) => b.chapter));
+  const saved = visibleBookmarks(view.bookmarks, progress);
+  const bookmarks = new Set(saved.filter((b) => b.kind === 'chapter').map((b) => b.chapter));
   const cells = new Map<number, ShelfCell>();
   for (const s of visible) cells.set(s.number, { n: s.number, depth: s.completeness, explored: view.isExplored(s.number), bookmarked: bookmarks.has(s.number), title: s.title });
   const continueAt = view.continueAt ? chapterSummary(view.continueAt) : undefined;
@@ -116,7 +119,7 @@ export function MangaArchiveScreen() {
 
         <aside className="manga-desk__side" aria-label="Your trail">
           <TrailList title="Bookmarked" empty="Bookmark chapters, moments or Finder results and they gather here."
-            items={view.bookmarks.slice(0, 12).map((b) => ({ key: `${b.kind}-${b.chapter}-${'eventId' in b ? b.eventId : ''}${'query' in b ? b.query : ''}`, n: b.chapter, note: b.kind === 'event' ? b.title : b.kind === 'result' ? `From “${b.query}”` : undefined, seal: true }))} />
+            items={saved.map((b, i) => ({ key: `${b.kind}-${b.chapter}-${'eventId' in b ? b.eventId : ''}${'query' in b ? i : ''}`, n: b.chapter, moment: b.kind === 'event' ? b.eventId : undefined, note: b.kind === 'event' ? b.title : b.kind === 'result' && b.query ? `From “${b.query}”` : undefined, seal: true }))} />
           {view.recentChapters.length ? <TrailList title="Recently explored" items={view.recentChapters.map((n) => ({ key: String(n), n }))} /> : null}
           {view.recentArcs.length ? (
             <section className="panel">
@@ -133,18 +136,19 @@ export function MangaArchiveScreen() {
   );
 }
 
-function TrailList({ title, caption, empty, items }: { title: string; caption?: string; empty?: string; items: { key: string; n: number; note?: string; seal?: boolean }[] }) {
+function TrailList({ title, caption, empty, items }: { title: string; caption?: string; empty?: string; items: { key: string; n: number; moment?: string; note?: string; seal?: boolean }[] }) {
+  const [all, setAll] = useState(false);
   return (
     <section className="panel">
       <span className="label muted panel__label">{title}</span>
       {caption ? <p className="caption muted">{caption}</p> : null}
       {items.length ? (
         <div className="mini-list">
-          {items.map((it) => {
+          {items.slice(0, all ? undefined : 12).map((it) => {
             const s = chapterSummary(it.n);
             if (!s) return null;
             return (
-              <Link key={it.key} to={chapterRoute(it.n)} className="mini-chapter">
+              <Link key={it.key} to={chapterRoute(it.n, it.moment)} className="mini-chapter">
                 <Numeral n={it.n} size="mini" />
                 <span className="mini-chapter__text">
                   <span className="mini-chapter__title">{s.title ?? 'Untitled'}</span>
@@ -156,6 +160,11 @@ function TrailList({ title, caption, empty, items }: { title: string; caption?: 
           })}
         </div>
       ) : <p className="caption secondary">{empty}</p>}
+      {items.length > 12 && (
+        <Button variant="quiet" iconAfter={all ? 'up' : 'down'} aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Show fewer' : 'Show all ' + items.length}
+        </Button>
+      )}
     </section>
   );
 }

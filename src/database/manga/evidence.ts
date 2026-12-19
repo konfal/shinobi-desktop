@@ -42,6 +42,8 @@ export interface EvidenceLink {
    * initiator, whose identity is gated at chapter 599.
    */
   hidden?: Record<string, number>;
+  /** Every source chapter must be visible, including non-contiguous anime gates. */
+  supportingChapters?: number[];
   verification: Citation['verification'];
 }
 
@@ -70,18 +72,21 @@ export function deriveEvidence(snapshot: SnapshotLike): Map<number, EvidenceLink
   const nameOf = (r: EntityRef) => names.get(`${r.kind}:${r.id}`) ?? r.id;
 
   const add = (
-    chapter: number, verification: Citation['verification'], base: Omit<EvidenceLink, 'id' | 'chapter' | 'revealAt' | 'verification'>, gate: SpoilerGate | undefined,
+    chapter: number, verification: Citation['verification'], base: Omit<EvidenceLink, 'id' | 'chapter' | 'revealAt' | 'verification'>, gate: SpoilerGate | undefined, cites?: Citation[],
   ) => {
     if (chapter < 1 || chapter > 700) return;
     const key = `${chapter}|${base.source.kind}:${base.source.id}|${base.text}`;
     if (seen.has(key)) return;
     seen.add(key);
-    const revealAt = Math.max(chapter, gate?.manga ?? 0);
+    // A profile may cite an early chapter for one sentence and a later
+    // chapter for the next. Never expose the whole paragraph at the first cite.
+    const supportingChapters = mangaChapters(cites).map(x => x.chapter);
+    const revealAt = Math.max(chapter, gate?.manga ?? 0, ...supportingChapters);
     if (revealAt > 700) return;
     const list = out.get(chapter) ?? [];
     const hidden: Record<string, number> = {};
     for (const [id, at] of Object.entries(base.hidden ?? {})) if (at > revealAt) hidden[id] = at;
-    list.push({ ...base, hidden: Object.keys(hidden).length ? hidden : undefined, id: `ev-${chapter}-${list.length}-${base.source.id}`, chapter, revealAt, verification });
+    list.push({ ...base, supportingChapters: supportingChapters.length > 1 ? supportingChapters : undefined, hidden: Object.keys(hidden).length ? hidden : undefined, id: `ev-${chapter}-${list.length}-${base.source.id}`, chapter, revealAt, verification });
     out.set(chapter, list);
   };
 
@@ -101,17 +106,17 @@ export function deriveEvidence(snapshot: SnapshotLike): Map<number, EvidenceLink
     }
     for (const m of ch.milestones ?? []) {
       if (m.value.kind === 'first-appearance' || m.value.kind === 'anime-debut') continue; // covered by debut / not manga
-      fromGated(m, (n, v) => add(n, v, { ...common, kind: 'milestone', text: `${ch.name}: ${m.value.label}`, where: 'Milestones', eventType: milestoneType[m.value.kind] ?? 'other' }, m.gate));
+      fromGated(m, (n, v) => add(n, v, { ...common, kind: 'milestone', text: `${ch.name}: ${m.value.label}`, where: 'Milestones', eventType: milestoneType[m.value.kind] ?? 'other' }, m.gate, m.cites));
     }
-    for (const p of ch.intro) fromGated(p, (n, v) => add(n, v, { ...common, kind: 'profile', text: p.value, where: 'Profile · introduction', eventType: 'other' }, p.gate));
+    for (const p of ch.intro) fromGated(p, (n, v) => add(n, v, { ...common, kind: 'profile', text: p.value, where: 'Profile · introduction', eventType: 'other' }, p.gate, p.cites));
     for (const s of ch.sections) {
-      for (const p of s.paragraphs) fromGated(p, (n, v) => add(n, v, { ...common, kind: 'profile', text: p.value, where: `Profile · ${s.title}`, eventType: 'other' }, p.gate));
+      for (const p of s.paragraphs) fromGated(p, (n, v) => add(n, v, { ...common, kind: 'profile', text: p.value, where: `Profile · ${s.title}`, eventType: 'other' }, p.gate, p.cites));
     }
     for (const t of ch.techniques) {
       fromGated(t, (n, v) => add(n, v, {
         ...common, jutsuIds: [t.value], kind: 'technique',
         text: `${ch.name} — ${nameOf({ kind: 'jutsu', id: t.value })}${t.role ? ` (${t.role})` : ''}.`, where: 'Techniques', eventType: 'technique',
-      }, t.gate));
+      }, t.gate, t.cites));
     }
     for (const r of ch.relationships) {
       if (!r.value.note) continue;
@@ -119,7 +124,7 @@ export function deriveEvidence(snapshot: SnapshotLike): Map<number, EvidenceLink
       fromGated(r, (n, v) => add(n, v, {
         ...common, characterIds: target.kind === 'character' ? [ch.id, target.id] : [ch.id], kind: 'relationship',
         text: `${ch.name} and ${nameOf(target)}: ${r.value.note}`, where: 'Relationships', eventType: 'relationship',
-      }, r.gate));
+      }, r.gate, r.cites));
     }
   }
 
@@ -134,10 +139,10 @@ export function deriveEvidence(snapshot: SnapshotLike): Map<number, EvidenceLink
     const common = { source, sourceName: a.name, characterIds: participants, jutsuIds: [] as string[], locationIds: places, hidden };
     const type: EventType = a.history.category === 'battle' || a.history.category === 'war' ? 'battle' : 'other';
     for (const s of a.history.stages ?? []) {
-      fromGated(s, (n, v) => add(n, v, { ...common, kind: 'timeline', text: `${s.value.title}: ${s.value.text}`, where: 'Timeline · stages', eventType: type }, s.gate));
+      fromGated(s, (n, v) => add(n, v, { ...common, kind: 'timeline', text: `${s.value.title}: ${s.value.text}`, where: 'Timeline · stages', eventType: type }, s.gate, s.cites));
     }
-    for (const k of a.history.keyIdeas ?? []) fromGated(k, (n, v) => add(n, v, { ...common, kind: 'timeline', text: k.value, where: 'Timeline · key idea', eventType: type }, k.gate));
-    for (const c of a.history.consequences ?? []) fromGated(c, (n, v) => add(n, v, { ...common, kind: 'timeline', text: c.value.text, where: 'Timeline · consequences', eventType: 'other' }, c.gate));
+    for (const k of a.history.keyIdeas ?? []) fromGated(k, (n, v) => add(n, v, { ...common, kind: 'timeline', text: k.value, where: 'Timeline · key idea', eventType: type }, k.gate, k.cites));
+    for (const c of a.history.consequences ?? []) fromGated(c, (n, v) => add(n, v, { ...common, kind: 'timeline', text: c.value.text, where: 'Timeline · consequences', eventType: 'other' }, c.gate, c.cites));
   }
 
   for (const list of out.values()) list.sort((x, y) => rank(x.kind) - rank(y.kind));

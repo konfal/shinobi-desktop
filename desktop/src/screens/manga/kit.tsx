@@ -12,7 +12,7 @@ import type { Route } from '../../router/routes';
  * light blue for the reader's own trail.
  */
 
-export const chapterRoute = (n: number): Route => ({ name: 'manga-chapter', n });
+export const chapterRoute = (n: number, moment?: string): Route => ({ name: 'manga-chapter', n, ...(moment ? { moment } : {}) });
 export const arcRoute = (id: string): Route => ({ name: 'manga-arc', id });
 
 export const DEPTH_COPY: Record<ChapterSummary['completeness'], string> = {

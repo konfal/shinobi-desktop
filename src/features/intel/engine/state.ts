@@ -34,6 +34,7 @@ export interface ChronoState {
 }
 
 export interface ReportDraft {
+  basis?:string; challenge?:string; alternative?:string;
   culprit?: string;
   culpritConfidence?: Certainty;
   culpritEvidence: string[];
@@ -61,6 +62,8 @@ export interface Feedback {
 export interface LogEntry { at: number; kind: Feedback['kind']; text: string; ref?: string }
 
 export interface CaseProgress {
+  proofVersion?:2;
+  desk?:import('../../investigation/desk.ts').Desk;
   caseId: string;
   difficulty: Difficulty;
   startedAt: number;
@@ -98,7 +101,7 @@ export const emptyReport = (): ReportDraft => ({
 
 export function newProgress(spec: CaseSpec, difficulty: Difficulty, now: number): CaseProgress {
   const st: CaseProgress = {
-    caseId: spec.id, difficulty, startedAt: now, updatedAt: now, briefingRead: false,
+    proofVersion:2,caseId: spec.id, difficulty, startedAt: now, updatedAt: now, briefingRead: false,
     examined: [], discovered: [], opened: [], details: [], topics: [], requests: [], comparisons: [], routes: [],
     findings: {}, contradictions: [], noted: [],
     wall: { cards: [], links: [], zones: [] }, hypotheses: [], chrono: { placements: {}, tags: {} },

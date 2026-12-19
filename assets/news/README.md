@@ -1,6 +1,6 @@
 # SHINOBI Press artwork
 
-These local WebP files accompany the bundled news editions. The artwork belongs to the respective creators and publishers. Confirm publication rights before redistributing artwork.
+These local WebP files accompany an offline edition in a private project. The artwork belongs to the respective creators and publishers. Confirm publication rights before distributing a build.
 
 | Image | Source |
 | --- | --- |

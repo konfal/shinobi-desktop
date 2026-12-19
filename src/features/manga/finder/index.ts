@@ -4,15 +4,14 @@
  * the chapter assistant to the live content store.
  */
 import { content } from '../../../database/contentStore.ts';
-import { setSnapshotProvider } from '../../../database/manga/archive.ts';
+import { wireReader } from '../reader/wire.ts';
 import { deriveEvidence } from '../../../database/manga/evidence.ts';
 
-import { setNameLookup } from '../ask.ts';
 import type { ReaderProgress } from '../../../database/types.ts';
 import { readerIndex, type QaContext } from '../qa/knowledge.ts';
-import { allDocuments, readerDocuments } from './documents.ts';
+import { documentSteps, readerSteps } from './documents.ts';
 import { warmSemantic } from './localSemantic.ts';
-import { prepare } from './finder.ts';
+import { prepareSteps } from './finder.ts';
 import { defaultSemanticProvider } from './semantic.ts';
 import { buildLexicon } from './vocabulary.ts';
 
@@ -23,8 +22,7 @@ export { askArchive, type ArchiveAnswer, type Citation, type Statement } from '.
 type Snap = ReturnType<typeof content>['snapshot'];
 let last: { snap: Snap; ctx: QaContext } | null = null;
 
-setSnapshotProvider(() => content().snapshot);
-setNameLookup((id) => content().characters.get(id)?.name ?? id);
+wireReader();
 
 /**
  * The context both the Finder and the archive's question engine run on. Built
@@ -47,14 +45,53 @@ export const semanticConfigured = () => !!finderContext().semantic;
  * one-off cost of a cold start), off the interaction path. Safe to call often:
  * everything it builds is cached per content snapshot and spoiler setting.
  */
-export function warmFinder(progress: ReaderProgress): () => void {
+export function warmFinder(progress: ReaderProgress) {
   let cancelled = false;
-  const timer = setTimeout(() => {
+  const snapshot = content().snapshot;
+  const stopped = () => cancelled || content().snapshot !== snapshot;
+
+  // Publish only complete stages. A foreground question joins preparation
+  // instead of starting another synchronous pass over the same documents.
+  function* build() {
     const ctx = finderContext();
-    prepare(readerDocuments(allDocuments(ctx.evidence), progress));
+    yield;
+    const all = yield* documentSteps(ctx.evidence);
+    const docs = yield* readerSteps(all, progress);
+    yield* prepareSteps(docs);
+    yield;
     readerIndex(ctx, progress);
-    // Meaning vectors for the reader's documents, in small batches after the index.
-    void warmSemantic(progress, ctx.evidence, () => cancelled);
-  }, 0);
-  return () => { cancelled = true; clearTimeout(timer); };
+    return ctx;
+  }
+
+  const steps = build();
+  let timer: ReturnType<typeof setTimeout>;
+  let resolve: (value: QaContext | undefined) => void;
+  const ready = new Promise<QaContext | undefined>(done => { resolve = done; });
+  function tick() {
+    if (stopped()) { resolve(undefined); return; }
+    try {
+      const until = performance.now() + 6;
+      do {
+        const step = steps.next();
+        if (step.done) {
+          resolve(step.value);
+          void warmSemantic(progress, step.value.evidence, stopped).catch(() => {});
+          return;
+        }
+      } while (performance.now() < until);
+      timer = setTimeout(tick, 0);
+    } catch {
+      // A question can still try the regular synchronous path if warming failed.
+      resolve(undefined);
+    }
+  }
+  timer = setTimeout(tick, 0);
+  return {
+    ready,
+    cancel() {
+      cancelled = true;
+      clearTimeout(timer);
+      resolve(undefined);
+    },
+  };
 }

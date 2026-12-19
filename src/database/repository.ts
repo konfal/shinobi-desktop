@@ -104,11 +104,11 @@ export function incomingCount(characterId: string): number {
 }
 
 /** Number of relationships currently hidden by spoiler protection. */
-export function hiddenRelationships(characterId: string, progress: ReaderProgress): number {
+export function hiddenRelationships(characterId: string, progress: ReaderProgress, visibleCount?: number): number {
   const c = getCharacter(characterId);
   if (!c) return 0;
   const total = c.relationships.length + (content().incoming.get(characterId)?.length ?? 0);
-  return total - relationshipsFor(characterId, progress).length;
+  return total - (visibleCount ?? relationshipsFor(characterId, progress).length);
 }
 
 /** Characters known to use a technique. */

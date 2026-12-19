@@ -64,6 +64,7 @@ export function setEditorialContent(raw: unknown, includeDrafts = false): void {
   const parsed = chapterContentFileSchema.parse(raw);
   editorial = new Map(parsed.chapters.filter((c) => includeDrafts || c.contentStatus !== 'draft').map((c) => [c.number, c]));
   summaries = null;
+  threadIndex = undefined;
 }
 
 let editorialList: { from: Map<number, ChapterContent>; list: ChapterContent[] } | null = null;
@@ -131,7 +132,7 @@ function buildSummaries(): ChapterSummary[] {
       part: partFor(n),
       arcId: arc.id,
       arcTitle: arc.title,
-      previous: n > 1 ? n - 1 : null,
+      previous: n > 1 ? n - 1 : null, // also gated on the full record
       next: n < TOTAL_CHAPTERS ? n + 1 : null,
       contentStatus: c?.contentStatus ?? null,
       completeness: c ? 'breakdown' : ev.get(n)?.length ? 'evidence-only' : 'metadata-only',
@@ -174,9 +175,12 @@ export function getChapter(n: number, progress: ReaderProgress): ChapterAccess {
     status: 'ok',
     chapter: {
       ...s,
+      previous: s.previous && isChapterRevealed(s.previous, progress) ? s.previous : null,
       next: s.next && isChapterRevealed(s.next, progress) ? s.next : null,
       content: content ? redactContent(content, progress) : null,
-      evidence: (evidenceMap().get(n) ?? []).filter((e) => isPointRevealed(e.revealAt, progress)).map((e) => redactEvidence(e, progress)),
+      evidence: (evidenceMap().get(n) ?? []).filter(e =>
+        isPointRevealed(e.revealAt, progress) && !e.supportingChapters?.some(k => !isPointRevealed(k, progress))
+      ).map(e => redactEvidence(e, progress)),
     },
   };
 }
@@ -254,9 +258,26 @@ export interface RelatedView { chapter: number; title: string | null; kind: stri
  * (same storyline). Never just "the next chapter": adjacency is already the
  * previous/next control.
  */
+// Index raw chapter numbers only. Both ends of the thread are gated on every read.
+let threadIndex: Map<string, Set<number>> | undefined;
+function chaptersByThread() {
+  if (!threadIndex) {
+    threadIndex = new Map();
+    for (const other of editorial.values()) {
+      for (const e of other.events) {
+        if (!e.threadId) continue;
+        let numbers = threadIndex.get(e.threadId);
+        if (!numbers) threadIndex.set(e.threadId, numbers = new Set());
+        numbers.add(other.number);
+      }
+    }
+  }
+  return threadIndex;
+}
+
 export function relatedChapters(n: number, progress: ReaderProgress, limit = 6): RelatedView[] {
   const c = editorial.get(n);
-  if (!c) return [];
+  if (!c || !isChapterRevealed(n, progress) || limit <= 0) return [];
   const out: RelatedView[] = [];
   const seen = new Set<number>([n]);
   for (const r of c.related) {
@@ -264,8 +285,14 @@ export function relatedChapters(n: number, progress: ReaderProgress, limit = 6):
     seen.add(r.chapter);
     out.push({ chapter: r.chapter, title: chapterSummary(r.chapter)?.title ?? null, kind: r.kind, note: r.note, basis: 'editorial' });
   }
-  const threads = new Set(c.events.map((e) => e.threadId).filter(Boolean) as string[]);
-  for (const other of editorial.values()) {
+  if (out.length >= limit) return out.slice(0, limit);
+  const threads = new Set(c.events.flatMap(e => e.threadId && isPointRevealed(e.revealAt ?? n, progress) ? [e.threadId] : []));
+  if (!threads.size) return out;
+  const candidates = new Set<number>();
+  for (const thread of threads) for (const number of chaptersByThread().get(thread) ?? []) candidates.add(number);
+  for (const number of [...candidates].sort((a, b) => a - b)) {
+    if (out.length >= limit) break;
+    const other = editorial.get(number)!;
     if (seen.has(other.number) || !isChapterRevealed(other.number, progress)) continue;
     const shared = other.events.find((e) => e.threadId && threads.has(e.threadId) && isPointRevealed(e.revealAt ?? other.number, progress));
     if (!shared) continue;

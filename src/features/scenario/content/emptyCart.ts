@@ -58,8 +58,8 @@ export const emptyCart = defineInvestigation({
   },
   clock: { label: 'Before dawn', unit: 'step', out: 'Dawn is breaking — there’s no time left for that. File your report.' },
   rules: {
-    genin: { clock: 12, tips: -1, highlight: true, supports: 0, misled: false, retry: true },
-    chunin: { clock: 10, tips: 2, highlight: false, supports: 1, misled: false, retry: false },
+    genin: { clock: 12, tips: -1, highlight: true, supports: 1, misled: false, retry: true },
+    chunin: { clock: 10, tips: 2, highlight: false, supports: 2, misled: false, retry: false },
     jonin: { clock: 9, tips: 0, highlight: false, supports: 2, misled: true, retry: false },
     anbu: { clock: 8, tips: 0, highlight: false, supports: 2, misled: true, retry: false },
   },

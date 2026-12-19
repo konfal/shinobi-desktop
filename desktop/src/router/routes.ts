@@ -32,7 +32,7 @@ export type Route =
   | { name: 'manga-browse'; params?: MangaBrowseParams }
   | { name: 'manga-finder'; q?: string }
   | { name: 'manga-arc'; id: string }
-  | { name: 'manga-chapter'; n: number }
+  | { name: 'manga-chapter'; n: number; moment?: string }
   | { name: 'mysteries' }
   | { name: 'mystery'; id: string }
   | { name: 'assistant' }
@@ -211,7 +211,8 @@ export function parseRoute(hash: string): Route {
     if (b === 'arc' && c && !rest.length) return { name: 'manga-arc', id: c };
     if (b === 'chapter' && c && !rest.length && /^\d{1,3}$/.test(c)) {
       const n = Number(c);
-      if (n >= 1 && n <= 700) return { name: 'manga-chapter', n };
+      const moment = params.get('moment');
+      if (n >= 1 && n <= 700) return { name: 'manga-chapter', n, ...(moment && /^[a-z0-9-]+$/.test(moment) ? { moment } : {}) };
     }
   }
   if (a === 'mysteries') {
@@ -293,7 +294,7 @@ export function formatRoute(route: Route): string {
     }
     case 'manga-finder': return route.q ? `#/manga/finder?q=${encodeURIComponent(route.q)}` : '#/manga/finder';
     case 'manga-arc': return `#/manga/arc/${encodeURIComponent(route.id)}`;
-    case 'manga-chapter': return `#/manga/chapter/${route.n}`;
+    case 'manga-chapter': return '#/manga/chapter/' + route.n + (route.moment ? '?moment=' + encodeURIComponent(route.moment) : '');
     case 'mysteries': return '#/mysteries';
     case 'mystery': return `#/mysteries/${encodeURIComponent(route.id)}`;
     case 'assistant': return '#/assistant';

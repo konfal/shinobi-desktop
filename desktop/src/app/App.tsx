@@ -104,7 +104,7 @@ function screenFor(route: Route) {
     case 'manga-browse': return <MangaBrowseScreen params={route.params} />;
     case 'manga-finder': return <MangaFinderScreen initialQuery={route.q} />;
     case 'manga-arc': return <MangaArcScreen key={route.id} id={route.id} />;
-    case 'manga-chapter': return <MangaChapterScreen key={route.n} n={route.n} />;
+    case 'manga-chapter': return <MangaChapterScreen key={route.n} n={route.n} moment={route.moment} />;
     case 'mysteries': return <MysteriesScreen />;
     case 'mystery': return <MysteryScreen key={route.id} id={route.id} />;
     case 'assistant': return <AssistantScreen />;

@@ -9,5 +9,12 @@
   },
   "restrictions": [
     "personal use only — not permission to redistribute or publish; remove before any public release"
-  ]
+  ],
+  "gate": {
+    "manga": 599,
+    "anime": {
+      "series": "shippuden",
+      "episode": 343
+    }
+  }
 }

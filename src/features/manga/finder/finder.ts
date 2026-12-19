@@ -17,6 +17,7 @@
  *                            nothing is returned below the reliability floor.
  * Explanations are assembled from the stored records — no generated prose.
  */
+import { finish } from './steps.ts';
 import { chapterSummary } from '../../../database/manga/archive.ts';
 import type { EvidenceLink } from '../../../database/manga/evidence.ts';
 import type { EventRole } from '../../../database/manga/schema.ts';
@@ -30,8 +31,17 @@ import { conceptsOf, normalize, tokens } from './text.ts';
 import { SemanticError, type SemanticHit, type SemanticProvider } from './semantic.ts';
 import { understand, type Understanding } from './understand.ts';
 import type { Lexicon } from './vocabulary.ts';
+import type { SearchTrace } from './trace.ts';
 
 export type Confidence = 'high' | 'good' | 'possible' | 'ambiguous';
+
+// Keep a small set of spoiler-filtered chapter IDs for later scene review.
+// The reliability floor still controls Finder results. Neither raw documents
+// nor hidden search text become part of a response. Memo hits use the same list.
+const preliminary = new WeakMap<Understanding, number[]>();
+export function preliminaryChapters(query: Understanding): readonly number[] {
+  return preliminary.get(query) ?? [];
+}
 export type GroupKind = 'earlier-context' | 'continuation' | 'resolution' | 'related';
 
 export interface MatchItem {
@@ -104,6 +114,10 @@ export interface Prepared {
 const preparedCache = new WeakMap<SearchDocument[], Prepared>();
 
 export function prepare(docs: SearchDocument[]): Prepared {
+  return finish(prepareSteps(docs));
+}
+
+export function* prepareSteps(docs: SearchDocument[]): Generator<void, Prepared> {
   const hit = preparedCache.get(docs);
   if (hit) return hit;
   const tf: Map<string, number>[] = [];
@@ -113,7 +127,9 @@ export function prepare(docs: SearchDocument[]): Prepared {
   const entityPostings = new Map<string, number[]>();
   const byId = new Map<string, number>();
   const chapterTokens = new Map<number, Set<string>>();
-  docs.forEach((d, i) => {
+  for (let i = 0; i < docs.length; i++) {
+    if (i && i % 24 === 0) yield;
+    const d = docs[i]!;
     byId.set(d.id, i);
     let ct = chapterTokens.get(d.chapter);
     if (!ct) { ct = new Set(); chapterTokens.set(d.chapter, ct); }
@@ -131,7 +147,7 @@ export function prepare(docs: SearchDocument[]): Prepared {
       const p = entityPostings.get(k);
       if (p) p.push(i); else entityPostings.set(k, [i]);
     }
-  });
+  }
   const avg = len.reduce((s, x) => s + x, 0) / (docs.length || 1) || 1;
   const p: Prepared = { tf, len, avg, df, postings, entityPostings, vocab: new Set(df.keys()), byId, chapterTokens };
   preparedCache.set(docs, p);
@@ -200,11 +216,18 @@ function typeScore(doc: SearchDocument, u: Understanding): number {
 /* Public API                                                          */
 /* ------------------------------------------------------------------ */
 
-export async function findChapters(query: string, progress: ReaderProgress, ctx: FinderContext, opts: { limit?: number; signal?: AbortSignal } = {}): Promise<FinderResult> {
+interface FinderOptions { limit?: number; signal?: AbortSignal; trace?: SearchTrace }
+
+export async function findChapters(query: string, progress: ReaderProgress, ctx: FinderContext, opts: FinderOptions = {}): Promise<FinderResult> {
   const t0 = Date.now();
   // 1. Spoiler pre-filter — before anything else looks at content.
   const docs = readerDocuments(allDocuments(ctx.evidence), progress);
   const u = understand(query, ctx.lexicon, progress, prepare(docs).vocab);
+  opts.trace?.({ stage: 'understand', ms: Date.now() - t0, details: {
+    entities: u.entities.map(e => ({ key: e.key, span: [e.start, e.end], fuzzy: e.fuzzy })),
+    intents: u.intents, terms: u.terms, unknown: u.unknownNames, excluded: u.excludedWords,
+    first: u.wantsFirst, last: u.wantsLast, all: u.wantsAll, period: u.period,
+  } });
   const notices: string[] = [];
   const base = { query, understood: u, groups: [], candidates: [], notices } as const;
 
@@ -324,6 +347,15 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
   }
 
   // 6. Aggregate per chapter: best unit + a little support from the chapter's other matches.
+  if (opts.trace) {
+    for (const kind of ['lexical', 'entities', 'semantic'] as const) {
+      if (kind === 'semantic' && !ctx.semantic) continue;
+      const best = new Map<number, Scored>();
+      for (const s of scored) if (s[kind] > (best.get(s.doc.chapter)?.[kind] ?? 0)) best.set(s.doc.chapter, s);
+      opts.trace({ stage: kind, rows: [...best.values()].sort((a, b) => b[kind] - a[kind]).slice(0, 50)
+        .map(s => ({ chapter: s.doc.chapter, source: s.doc.kind, id: s.doc.id, score: s[kind] })) });
+    }
+  }
   // A remembered scene comes as several details ("tells him she loves him AND gets stabbed"); they are
   // often spread over the chapter's events rather than one. The chapter that has more of them — weighted
   // by how rare each word is — is the likelier scene. A detail counts when the word or one of its
@@ -391,11 +423,17 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
 
   // 8. Reliability floor.
   const FLOOR = 0.2;
+  preliminary.set(u, chapters.slice(0, 50).map(c => c.chapter));
   if (u.unknownNames.length) notices.push(`SHINOBI has no record matching "${u.unknownNames.join('", "')}".`);
   // "Comes back from the dead" is also how readers describe a reanimation: a record of that person
   // being reanimated meets it (Rasa in 545-547 has no revival, only a reanimation).
   const reanimated = subjectIntent?.type === 'revival' && !!subjectKeys && scored.some((x) => x.doc.tokens.includes('~reanimate') && !!x.doc.subject && subjectKeys.has(x.doc.subject));
   const subjectUnmet = !!subjectKeys && !relativeActs && !reanimated && !scored.some((x) => x.doc.eventType === subjectIntent!.type && x.doc.subject && subjectKeys.has(x.doc.subject));
+  opts.trace?.({ stage: 'before-floor', ms: Date.now() - t0, reason: !chapters.length ? 'no-signal'
+    : chapters[0].score < FLOOR ? 'weak-lead' : u.unknownNames.length ? 'unrecognized' : subjectUnmet ? 'subject' : 'eligible',
+    rows: chapters.slice(0, 50).map(({ chapter, top, score }) => ({
+      chapter, score, id: top.doc.id, source: top.doc.kind, lexical: top.lexical, entities: top.entities, type: top.type,
+    })) });
   if (!chapters.length || chapters[0].score < FLOOR || u.unknownNames.length > 0 || subjectUnmet) {
     notices.push('No chapter matches that description reliably. Try naming a character, a place or what happens.');
     return { query, understood: u, mode, confidence: null, best: null, groups: [], candidates: [], notices, ms: Date.now() - t0 };
@@ -440,6 +478,7 @@ export async function findChapters(query: string, progress: ReaderProgress, ctx:
   const unseenWords = contentTerms.filter((t) => t.length >= 5 && !P.df.has(t) && ![...P.vocab].some((v) => !v.startsWith('~') && Math.abs(v.length - t.length) <= 2 && editDistance(t, v, 2) <= 2)).length;
   const tooFewTerms = (contentTerms.length >= 4 ? covered < 2 : termCoverage < 0.25) || (unseenWords > 0 && termCoverage <= 0.5);
   if (!listByEntities && contentTerms.length >= 2 && tooFewTerms && best.top.type < 1 && best.top.semantic < 0.6) {
+    opts.trace?.({ stage: 'floor', reason: 'insufficient-term-coverage', details: { covered, unseenWords, termCoverage } });
     notices.push('No chapter matches that description reliably. Try naming a character, a place or what happens.');
     return { query, understood: u, mode, confidence: null, best: null, groups: [], candidates: [], notices, ms: Date.now() - t0 };
   }
@@ -626,8 +665,8 @@ const memo = new WeakMap<FinderContext, Map<string, FinderResult>>();
  * Find Any Moment) ranks each text once. Only used offline: semantic results
  * depend on the network and are never cached here.
  */
-export async function findChaptersMemo(query: string, progress: ReaderProgress, ctx: FinderContext, opts: { limit?: number; signal?: AbortSignal } = {}): Promise<FinderResult> {
-  if (ctx.semantic || opts.limit !== undefined) return findChapters(query, progress, ctx, opts);
+export async function findChaptersMemo(query: string, progress: ReaderProgress, ctx: FinderContext, opts: FinderOptions = {}): Promise<FinderResult> {
+  if (ctx.semantic || opts.limit !== undefined || opts.trace) return findChapters(query, progress, ctx, opts);
   let m = memo.get(ctx);
   if (!m) { m = new Map(); memo.set(ctx, m); }
   const key = `${JSON.stringify(progress)}|${allDocuments(ctx.evidence).length}|${query}`;

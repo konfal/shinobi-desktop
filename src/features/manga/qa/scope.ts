@@ -33,6 +33,8 @@ export function outOfCanon(q: string): OutOfCanon | null {
   return OUT_OF_CANON.find((o) => o.terms.some((t) => n.includes(` ${normalize(t)} `))) ?? null;
 }
 
+export const incidentalDetailReason = 'The chapter records do not cover that kind of detail.';
+
 /** Questions the chapter records cannot answer by their nature. Returns the reason, or null. */
 export function unanswerableKind(q: string): string | null {
   const n = scan(q);
@@ -52,7 +54,7 @@ export function unanswerableKind(q: string): string | null {
     return 'The records do not count every use of a technique, so no chapter can be named as that one.';
   }
   if (/ (eat|ate|eats|eating|breakfast|lunch|dinner|wore|wearing) /.test(n) && !/ (ramen|ichiraku) /.test(n)) {
-    return 'The chapter records do not cover that kind of detail.';
+    return incidentalDetailReason;
   }
   return null;
 }

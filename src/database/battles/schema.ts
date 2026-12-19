@@ -112,6 +112,8 @@ export const identityMask = z.object({
 });
 
 export const participant = z.object({
+  /** For an unnamed unit, character is a battle-local slug and the art comes from its village. */
+  squad: z.object({ name: z.string().trim().min(2).max(64), village: slug }).optional(),
   character: slug,
   /** `a` and `b` face each other; `third` acts for its own ends. */
   side: z.enum(['a', 'b', 'third']),
@@ -166,7 +168,11 @@ export const interactionDiagram = z.enum(['shared-dimension', 'counter']);
 export const interaction = z.object({
   id: slug,
   title: z.string().min(3).max(90),
-  ability: z.object({ jutsu: slug, user: slug }),
+  // A move with no archive entry can still be described in its sourced encounter.
+  ability: z.union([
+    z.object({ jutsu: slug, user: slug }).strict(),
+    z.object({ label: z.string().trim().min(2).max(80), user: slug }).strict(),
+  ]),
   against: z.object({ jutsu: slug.optional(), user: slug.optional(), label: z.string().min(2).max(80) }),
   mechanics: z.string().min(40).max(800),
   conditions: z.string().min(20).max(500).optional(),
