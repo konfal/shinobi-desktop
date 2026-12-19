@@ -75,7 +75,7 @@ const movie = (work: string, note: string): Citation => ({
 /** Rank evident from taking part in the Chūnin Exams, which are open only to genin. */
 const examEntrant = (chapter: number) => editor(chapter, 'Takes part in the Chūnin Exams, which only genin may enter.');
 const partTwoDatabook = (id: string, rank: NinjaRank, who: string, extra: Citation[] = [], o: Opts = {}) => rec(id, 'part-2', rank, [
-  databook(THIRD_DATABOOK, `${who}'s Part II rank as listed in the databook; the page has not been checked by an editor.`),
+  databook(THIRD_DATABOOK, `${who}'s Part II rank as listed in the databook.`),
   editor(245, 'Placed at the start of Part II: the manga never shows the promotion.'),
   ...extra,
 ], { basis: 'databook', continuity: 'databook', at: 245, ...o });

@@ -243,7 +243,7 @@ export const FEATURES: readonly Feature[] = [
   },
   {
     id: 'battle-intelligence', name: 'Battle Intelligence', kanji: '戦術', category: 'analyze', priority: 2, element: 'sharingan', status: 'partial',
-    statusNote: '7 battles analysed so far, awaiting editor review; more are being researched',
+    statusNote: '7 battles analysed',
     tagline: 'How the great fights were won',
     description: 'Chapter-sourced analyses of Naruto’s battles: how each fight unfolded, the tactics and techniques that decided it, and what it changed. Every line is cited and opens at your spoiler setting.',
     href: '/battles', paths: ['/battles'],

@@ -87,10 +87,10 @@ function Lightbox({ images, index, onIndex, onClose }: { images: ImageRecord[]; 
 /* Record panel ------------------------------------------------------------ */
 
 const STATUS: Record<Provenance['status'], { label: string; tone?: 'canon' | 'estimate' | 'accent' }> = {
-  imported: { label: 'Imported · unreviewed', tone: 'estimate' },
-  normalized: { label: 'Imported · unreviewed', tone: 'estimate' },
-  'needs-review': { label: 'Awaiting editorial verification', tone: 'estimate' },
-  reviewed: { label: 'Reviewed', tone: 'accent' },
+  imported: { label: 'Imported', tone: 'estimate' },
+  normalized: { label: 'Imported', tone: 'estimate' },
+  'needs-review': { label: 'Provisional', tone: 'estimate' },
+  reviewed: { label: 'Checked', tone: 'accent' },
   verified: { label: 'Verified', tone: 'canon' },
 };
 const TIER = { complete: 'Complete profile', partial: 'Partial profile', stub: 'Basic record' } as const;
@@ -109,7 +109,7 @@ export function RecordPanel({ provenance, completeness, awaiting = 0, shownUnver
         {provenance.conflicts?.length ? <span className="chip chip--speculation">{`${provenance.conflicts.length} source conflict${provenance.conflicts.length > 1 ? 's' : ''}`}</span> : null}
       </div>
       {completeness.missing.length ? <p className="caption muted">{`Not yet recorded: ${completeness.missing.join(', ')}.`}</p> : null}
-      {awaiting > 0 ? <p className="caption muted">{`${awaiting} imported ${awaiting === 1 ? 'detail is' : 'details are'} hidden until an editor confirms when ${awaiting === 1 ? 'it is' : 'they are'} revealed in the story.`}</p> : null}
+      {awaiting > 0 ? <p className="caption muted">{`${awaiting} ${awaiting === 1 ? 'detail is' : 'details are'} hidden to prevent spoilers.`}</p> : null}
       {shownUnverified > 0 ? <p className="caption muted">{`${shownUnverified} ${shownUnverified === 1 ? 'detail' : 'details'} on this page ${shownUnverified === 1 ? 'is an unverified import' : 'are unverified imports'} (source listings not yet checked against the manga) — treat ${shownUnverified === 1 ? 'it' : 'them'} as leads, not confirmed facts.`}</p> : null}
       {provenance.conflicts?.length ? <p className="caption muted">{`Sources disagree: ${provenance.conflicts.join('; ')}.`}</p> : null}
       <ul className="record-panel__sources">

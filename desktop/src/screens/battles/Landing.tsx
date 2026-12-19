@@ -125,7 +125,7 @@ export function BattlesScreen() {
             <header className="bi-block__head bi-block__head--row">
               <div>
                 <h2 className="bi-block__title" id="bi-analyses">{featured ? 'More battle analyses' : 'Battle analyses'}</h2>
-                <p className="bi-meta">In the order editors recommend reading them.</p>
+                <p className="bi-meta">Suggested reading order.</p>
               </div>
               <LinkButton to={catalogue()} variant="ghost" iconAfter="arrow">{`Full catalogue · ${cards.length}`}</LinkButton>
             </header>

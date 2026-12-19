@@ -168,11 +168,11 @@ export function AppearancesScreen() {
         <div className="panel appear-about">
           <div className="chips">
             <Chip tone={scope.covered === scope.revealed.length ? 'canon' : 'estimate'}>{`${scope.covered} of ${scope.revealed.length} ${scope.revealed.length === 1 ? 'chapter has' : 'chapters have'} a breakdown`}</Chip>
-            <Chip tone={scope.verified === scope.covered ? 'canon' : 'estimate'}>{scope.verified ? `${scope.verified} checked against the printed chapter` : 'Breakdowns in editor review'}</Chip>
+            <Chip tone={scope.verified === scope.covered ? 'canon' : 'estimate'}>{scope.verified ? `${scope.verified} checked against the printed chapter` : 'Based on chapter summaries'}</Chip>
           </div>
           <p className="small secondary">
             Counted from the Manga Archive&apos;s chapter breakdowns: a character counts for a chapter when the breakdown lists them as appearing on the page.
-            Breakdowns are written from cross-checked chapter summaries and are still in editor review, and they list the characters each chapter centres on —
+            Breakdowns draw on cross-checked chapter summaries and list the characters each chapter centres on —
             brief cameos and single flashback panels can be missing. Read the counts as recorded appearances, not an official tally.
           </p>
           <p className="caption muted">Only chapters you can open at your spoiler setting are counted. An appearance under another name counts for the real character only once the story reveals who it is.</p>

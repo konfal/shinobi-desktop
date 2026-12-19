@@ -23,7 +23,7 @@ export const DEPTH_COPY: Record<ChapterSummary['completeness'], string> = {
 
 export function depthLabel(s: ChapterSummary): string {
   if (s.completeness !== 'breakdown') return DEPTH_COPY[s.completeness];
-  return s.contentStatus === 'published' ? 'Checked by an editor' : 'Written breakdown · awaiting editor check';
+  return s.contentStatus === 'published' ? 'Checked' : 'Provisional breakdown';
 }
 
 export function Numeral({ n, size = 'row' }: { n: number; size?: 'row' | 'hero' | 'mini' }) {

@@ -167,7 +167,7 @@ export function Context({ reader, nav, view }: PageProps) {
           <p>{c.significance.canon}</p>
           {c.significance.interpretation && (
             <>
-              <span className="cr-eyebrow">Editorial reading</span>
+              <span className="cr-eyebrow">Interpretation</span>
               <p>{c.significance.interpretation}</p>
             </>
           )}
@@ -219,7 +219,7 @@ export function Context({ reader, nav, view }: PageProps) {
                 <div key={r.id}>
                   <span className="cr-eyebrow">
                     {r.where}
-                    {r.verification === 'needs-review' ? ' · Needs review' : ''}
+                    {r.verification === 'needs-review' ? ' · Provisional' : ''}
                   </span>
                   <p>{r.text}</p>
                 </div>
@@ -245,9 +245,9 @@ export function Context({ reader, nav, view }: PageProps) {
           }
         >
           <p>
-            {verification(c) === 'Editor verified'
-              ? 'Checked by ' + c.provenance.verifiedBy + ' on ' + c.provenance.lastVerifiedAt + '.'
-              : 'This breakdown is provisional. An editor still needs to check it against Chapter ' + ch.number + '.'}
+            {verification(c) === 'Verified'
+              ? 'Checked on ' + c.provenance.lastVerifiedAt + '.'
+              : 'This breakdown is provisional.'}
           </p>
           {sources(c).map((s, i) => (
             <div key={i}>

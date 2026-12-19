@@ -41,7 +41,7 @@ export const PERIOD_LABEL: Record<StoryPeriod, string> = {
 
 export const VERIFICATION_LABEL: Record<VerificationStatus, string> = {
   unverified: 'Unverified',
-  needs_review: 'Awaiting editorial check',
+  needs_review: 'Provisional',
   verified: 'Verified',
   disputed: 'Disputed',
   unknown: 'Not established',

@@ -54,7 +54,7 @@ export function verification(c: ChapterContent) {
     (c.contentStatus === 'published' || c.contentStatus === 'verified') &&
     !!c.provenance.verifiedBy?.trim() &&
     !!c.provenance.lastVerifiedAt;
-  return checked ? 'Editor verified' : 'Awaiting editorial review';
+  return checked ? 'Verified' : 'Provisional';
 }
 export function sources(c: ChapterContent) {
   return c.provenance.sources.map((s) => {

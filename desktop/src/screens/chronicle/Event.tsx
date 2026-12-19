@@ -182,12 +182,12 @@ function References({ cites }: { cites: Citation[] }) {
       <h3 className="heading">Manga references</h3>
       <div className="chips">
         {list.map(([n, v]) => (
-          <Link key={n} to={{ name: 'manga-chapter', n }} className="entity-chip" data-review={v === 'needs-review' || undefined} aria-label={`Chapter ${n}${v === 'needs-review' ? ', needs review' : ''}`}>
+          <Link key={n} to={{ name: 'manga-chapter', n }} className="entity-chip" data-review={v === 'needs-review' || undefined} aria-label={`Chapter ${n}${v === 'needs-review' ? ', provisional' : ''}`}>
             {`Ch. ${n}`}{v === 'needs-review' ? <span className="review-dot" aria-hidden="true" /> : null}
           </Link>
         ))}
       </div>
-      {list.some(([, v]) => v === 'needs-review') ? <p className="caption muted">Marked chapters are awaiting an editor’s check.</p> : null}
+      {list.some(([, v]) => v === 'needs-review') ? <p className="caption muted">Marked chapter references are provisional.</p> : null}
       {works.map((w) => <p key={w} className="caption muted">{w}</p>)}
     </div>
   );

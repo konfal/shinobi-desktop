@@ -29,7 +29,7 @@ export type EvidenceLevel = 'confirmed' | 'inferred' | 'interpretation';
 export const EVIDENCE: Record<EvidenceLevel, { label: string; tone: string; explain: string }> = {
   confirmed: { label: 'Manga confirmed', tone: 'canon', explain: 'shown or stated in the cited chapters.' },
   inferred: { label: 'Inferred from the manga', tone: 'estimate', explain: 'follows directly from what the chapters show, though not said in words.' },
-  interpretation: { label: 'Analytical interpretation', tone: 'speculation', explain: 'an editorial reading; others are possible.' },
+  interpretation: { label: 'Analytical interpretation', tone: 'speculation', explain: 'one possible reading of the story.' },
 };
 
 export const EVIDENCE_OF: Record<ClaimConfidence, EvidenceLevel> = {

@@ -158,8 +158,8 @@ export function Overview({ reader, nav, view }: PageProps) {
           {ch.part === 'part-1' ? 'Part I' : 'Part II'} · {ch.arcTitle} <Icon name="arrow" size={13} />
         </Link>
       </div>
-      <h1>{ch.title ?? 'Title awaiting confirmation'}</h1>
-      {ch.titleStatus === 'needs-review' && <p className="cr-note">Chapter title awaiting confirmation</p>}
+      <h1>{ch.title ?? 'Untitled chapter'}</h1>
+      {ch.titleStatus === 'needs-review' && <p className="cr-note">Provisional chapter title</p>}
       {intro ? (
         <Plate name="intro" reader={reader} view={view} />
       ) : (

@@ -29,7 +29,7 @@ const EFFECT_KIND = { political: 'Political', social: 'Social', military: 'Milit
 const NATURE = { causal: 'Causal', consequential: 'Consequential', political: 'Political', chronological: 'Chronological', ideological: 'Ideological', organizational: 'Organisational', personal: 'Personal', thematic: 'Thematic' } as const;
 const STAGE_ORDER = { confirmed: 'Order shown in the story', inferred: 'Order inferred from the story', uncertain: 'Placement uncertain' } as const;
 const CANON: Record<Citation['canon'], string> = { manga: 'Manga', anime: 'Anime', 'anime-only': 'Anime-only', novel: 'Novel', databook: 'Databook', game: 'Game', movie: 'Movie', supplementary: 'Supplementary', boruto: 'Sequel (Boruto era)' };
-const VERIFY: Record<Citation['verification'], string> = { verified: 'Verified by an editor', 'cross-checked': 'Cross-checked against a footnote', 'needs-review': 'Needs review', disputed: 'Disputed', unverified: 'Unverified' };
+const VERIFY: Record<Citation['verification'], string> = { verified: 'Verified', 'cross-checked': 'Cross-checked against a footnote', 'needs-review': 'Provisional', disputed: 'Disputed', unverified: 'Unverified' };
 
 type SectionKey = 'overview' | 'context' | 'origins' | 'stages' | 'people' | 'causes' | 'consequences' | 'significance' | 'connections' | 'explore' | 'sources';
 const SECTIONS: { key: SectionKey; label: string }[] = [
@@ -305,17 +305,17 @@ function Sources({ v }: { v: EventView }) {
           <Link key={ch} to={{ name: 'manga-chapter', n: ch }} className="cite" title={VERIFY[c.verification]} data-review={c.verification === 'needs-review' || undefined}>
             <span className="label">{`Ch. ${ch}`}</span>
             <span className="small">{CHAPTER_TITLES[ch] ?? '—'}</span>
-            {c.verification === 'needs-review' ? <span className="caption">review</span> : null}
+            {c.verification === 'needs-review' ? <span className="caption">provisional</span> : null}
           </Link>
         ))}
       </div>
-      {review ? <p className="caption estimate">{`${review} chapter${review === 1 ? '' : 's'} recalled editorially and still awaiting a footnote check.`}</p> : null}
+      {review ? <p className="caption estimate">{`${review} provisional chapter reference${review === 1 ? '' : 's'}.`}</p> : null}
       {[...works.values()].map((w) => (
         <div key={w.work} className="work-line"><Chip>{CANON[w.canon]}</Chip><span><span className="small">{w.work}</span>{w.note ? <span className="caption muted">{w.note}</span> : null}</span></div>
       ))}
       <div className="panel">
         <span className="label muted">Record status</span>
-        <p className="small secondary">{v.event.provenance.status === 'verified' ? 'Verified by an editor.' : 'An editorial synthesis, awaiting review by an editor against the primary sources.'}</p>
+        <p className="small secondary">{v.event.provenance.status === 'verified' ? 'Verified.' : 'This account is provisional.'}</p>
         {v.event.provenance.sources.filter((s) => s.url).map((s) => (
           <button key={s.url} type="button" className="caption accent-link link-btn" onClick={() => void openExternal(s.url!)}>{s.work}</button>
         ))}

@@ -1407,7 +1407,7 @@ export const battleData: unknown = {
      }
     },
     "research": {
-     "method": "Scope taken from the Manga Archive's thread for this battle. Each chapter was read in two independent secondary descriptions — the Narutopedia chapter summary (MediaWiki API) and SHINOBI's own Manga Archive breakdown — and a point is marked cross-checked only where both agree. Episode placement comes from each Narutopedia episode record's list of adapted chapters. No manga page or episode was viewed for this pilot.",
+     "method": "Scope taken from the Manga Archive's thread for this battle. Each chapter was read in two independent secondary descriptions — the Narutopedia chapter summary (MediaWiki API) and SHINOBI's own Manga Archive breakdown — and a point is marked cross-checked only where both agree. Episode placement comes from each Narutopedia episode record's list of adapted chapters. This analysis relies on secondary sources.",
      "consulted": [
       {
        "name": "Narutopedia chapter summaries, ch. 594–688 (MediaWiki API, CC BY-SA 3.0)",
@@ -1422,7 +1422,7 @@ export const battleData: unknown = {
        "usedFor": "Which episode adapts which chapter"
       },
       {
-       "name": "SHINOBI Manga Archive breakdowns (needs review)",
+       "name": "SHINOBI Manga Archive breakdowns",
        "usedFor": "Independent second description of each chapter"
       },
       {
@@ -1431,8 +1431,8 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "No primary source (manga chapter or anime episode) was read for this pilot: nothing is marked verified, and an editor must check the cited chapters before approving it.",
-      "One chapter's evidence rests on a single description; it is marked \"Single source · needs review\" in the list of chapters.",
+      "This analysis uses secondary sources. Chapter and episode references are provisional.",
+      "One chapter's evidence rests on a single description.",
       "Anime references give only which episode adapts which chapters; anime-original additions in those episodes are not catalogued.",
       "There is no location record for the dimension Kamui leads to, so the setting is described in words."
      ]
@@ -2580,7 +2580,7 @@ export const battleData: unknown = {
        "usedFor": "Which episode adapts which chapter"
       },
       {
-       "name": "SHINOBI Manga Archive breakdowns (needs review)",
+       "name": "SHINOBI Manga Archive breakdowns",
        "usedFor": "Independent second description of each chapter"
       },
       {
@@ -2589,7 +2589,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "No primary source (manga chapter or anime episode) was read: nothing is marked verified, and an editor must check the cited chapters before approving it.",
+      "This analysis uses secondary sources. Chapter and episode references are provisional.",
       "Both descriptions are summaries of a paragraph or two per chapter. Moments they do not describe are not analysed, and lines marked Strongly supported or Interpretation go beyond what they state.",
       "Anime references give only which episode adapts which chapters; anime-original additions in those episodes are not catalogued.",
       "Kirin, Orochimaru's eight-headed serpent and the toads' summoning have no technique records, so they are described in words."
@@ -4060,7 +4060,7 @@ export const battleData: unknown = {
        "usedFor": "Which episode adapts which chapter"
       },
       {
-       "name": "SHINOBI Manga Archive breakdowns (needs review)",
+       "name": "SHINOBI Manga Archive breakdowns",
        "usedFor": "Independent second description of each chapter"
       },
       {
@@ -4069,7 +4069,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "No primary source (manga chapter or anime episode) was read: nothing is marked verified, and an editor must check the cited chapters before approving it.",
+      "This analysis uses secondary sources. Chapter and episode references are provisional.",
       "Both descriptions are summaries of a paragraph or two per chapter. Moments they do not describe are not analysed, and lines marked Strongly supported or Interpretation go beyond what they state.",
       "Anime references give only which episode adapts which chapters; anime-original additions in those episodes are not catalogued.",
       "Shinra Tensei, the black receivers and the toads' genjutsu have no technique records, so they are described in words.",
@@ -5288,7 +5288,7 @@ export const battleData: unknown = {
        "usedFor": "Which episode adapts which chapter"
       },
       {
-       "name": "SHINOBI Manga Archive breakdowns (needs review)",
+       "name": "SHINOBI Manga Archive breakdowns",
        "usedFor": "Independent second description of each chapter"
       },
       {
@@ -5297,7 +5297,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "No primary source (manga chapter or anime episode) was read: nothing is marked verified, and an editor must check the cited chapters before approving it.",
+      "This analysis uses secondary sources. Chapter and episode references are provisional.",
       "Both descriptions are summaries of a paragraph or two per chapter. Moments they do not describe are not analysed, and lines marked Strongly supported or Interpretation go beyond what they state.",
       "Anime references give only which episode adapts which chapters; anime-original additions in those episodes are not catalogued.",
       "The toads' sound genjutsu, the joint elemental attack and Pain's individual bodies before they are named have no technique records, so they are described in words.",
@@ -6379,7 +6379,7 @@ export const battleData: unknown = {
        "usedFor": "Which episode adapts which chapter"
       },
       {
-       "name": "SHINOBI Manga Archive breakdowns (needs review)",
+       "name": "SHINOBI Manga Archive breakdowns",
        "usedFor": "Independent second description of each chapter"
       },
       {
@@ -6388,7 +6388,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "No primary source (manga chapter or anime episode) was read: nothing is marked verified, and an editor must check the cited chapters before approving it.",
+      "This analysis uses secondary sources. Chapter and episode references are provisional.",
       "Both descriptions are summaries of a paragraph or two per chapter. Moments they do not describe are not analysed, and lines marked Strongly supported or Interpretation go beyond what they state.",
       "Anime references give only which episode adapts which chapters; anime-original additions in those episodes are not catalogued.",
       "Iron Sand, Hiruko, the Chikamatsu puppets and Chiyo's life-transfer technique have no technique records, so they are described in words.",
@@ -7213,7 +7213,7 @@ export const battleData: unknown = {
        "usedFor": "Which episode adapts which chapter"
       },
       {
-       "name": "SHINOBI Manga Archive breakdowns (needs review)",
+       "name": "SHINOBI Manga Archive breakdowns",
        "usedFor": "Independent second description of each chapter"
       },
       {
@@ -7222,7 +7222,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "No primary source (manga chapter or anime episode) was read: nothing is marked verified, and an editor must check the cited chapters before approving it.",
+      "This analysis uses secondary sources. Chapter and episode references are provisional.",
       "Both descriptions are summaries of a paragraph or two per chapter. Moments they do not describe are not analysed, and lines marked Strongly supported or Interpretation go beyond what they state.",
       "Anime references give only which episode adapts which chapters; anime-original additions in those episodes are not catalogued.",
       "Pain's bodies are filed under one archive character. It is shown as Pain, without a portrait, until the story names the one controlling them."
@@ -8009,7 +8009,7 @@ export const battleData: unknown = {
        "usedFor": "Which episode adapts which chapter"
       },
       {
-       "name": "SHINOBI Manga Archive breakdowns (needs review)",
+       "name": "SHINOBI Manga Archive breakdowns",
        "usedFor": "Independent second description of each chapter"
       },
       {
@@ -8018,7 +8018,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "No primary source (manga chapter or anime episode) was read: nothing is marked verified, and an editor must check the cited chapters before approving it.",
+      "This analysis uses secondary sources. Chapter and episode references are provisional.",
       "Both descriptions are summaries of a paragraph or two per chapter. Moments they do not describe are not analysed, and lines marked Strongly supported or Interpretation go beyond what they state.",
       "Anime references give only which episode adapts which chapters; anime-original additions in those episodes are not catalogued.",
       "Evening Elephant and Night Guy have no technique records of their own; they are described in words under the Eight Gates.",
@@ -8508,7 +8508,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -9009,7 +9009,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -9518,7 +9518,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -10134,7 +10134,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -10778,7 +10778,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -11460,7 +11460,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -11997,7 +11997,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -12672,7 +12672,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -13384,7 +13384,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -13893,7 +13893,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -14406,7 +14406,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -15068,7 +15068,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -15746,7 +15746,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -16263,7 +16263,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -16784,7 +16784,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -17350,7 +17350,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -17814,7 +17814,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -18251,7 +18251,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -18639,7 +18639,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review.",
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate.",
       "Chapter 73 gives this match little space. The anime expands it. The analysis stays with the shared exchange and result."
      ]
     },
@@ -19080,7 +19080,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -19517,7 +19517,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -20047,7 +20047,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -20861,7 +20861,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -21335,7 +21335,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review.",
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate.",
       "The confrontation is brief. The outcome is held to the chapter showing its aftermath."
      ]
     },
@@ -21914,7 +21914,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -22682,7 +22682,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -23556,7 +23556,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -24062,7 +24062,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -24468,7 +24468,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -24901,7 +24901,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -25443,7 +25443,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -25947,7 +25947,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -26446,7 +26446,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -26963,7 +26963,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -27478,7 +27478,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -28037,7 +28037,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -28548,7 +28548,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -29316,7 +29316,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -29967,7 +29967,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -30617,7 +30617,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -31289,7 +31289,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -32006,7 +32006,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -32580,7 +32580,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -33258,7 +33258,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -34052,7 +34052,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -34493,7 +34493,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -34962,7 +34962,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -35450,7 +35450,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -35997,7 +35997,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -36675,7 +36675,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -37244,7 +37244,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -37794,7 +37794,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -38392,7 +38392,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -38995,7 +38995,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -39806,7 +39806,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -40516,7 +40516,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -41120,7 +41120,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -41838,7 +41838,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -42452,7 +42452,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -43299,7 +43299,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Based on secondary chapter accounts. Primary pages and exact episode cut points await review."
+      "Based on secondary chapter accounts. Page references and exact episode cut points are approximate."
      ]
     },
     "lastVerifiedAt": null,
@@ -43762,7 +43762,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -44378,7 +44378,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -44885,7 +44885,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -45461,7 +45461,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -45848,7 +45848,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -46392,7 +46392,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -46937,7 +46937,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -47488,7 +47488,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -48115,7 +48115,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -48458,7 +48458,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -49017,7 +49017,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -49566,7 +49566,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -50001,7 +50001,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -50456,7 +50456,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -50966,7 +50966,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -51391,7 +51391,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -51799,7 +51799,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -52272,7 +52272,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -52760,7 +52760,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -53318,7 +53318,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -53731,7 +53731,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -54302,7 +54302,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -54780,7 +54780,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -55246,7 +55246,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -55728,7 +55728,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -56298,7 +56298,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -56770,7 +56770,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -57213,7 +57213,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -57733,7 +57733,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -58475,7 +58475,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -59221,7 +59221,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -59972,7 +59972,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -60353,7 +60353,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -61066,7 +61066,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -61486,7 +61486,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -62179,7 +62179,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -63044,7 +63044,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -63687,7 +63687,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -64125,7 +64125,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -64627,7 +64627,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -65316,7 +65316,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -66166,7 +66166,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,
@@ -66877,7 +66877,7 @@ export const battleData: unknown = {
       }
      ],
      "limitations": [
-      "Chapter summaries are secondary accounts. Episode placements are provisional. Individual pages and scene cuts await editorial review."
+      "Chapter summaries are secondary accounts. Episode placements are provisional."
      ]
     },
     "lastVerifiedAt": null,

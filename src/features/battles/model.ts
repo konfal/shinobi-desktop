@@ -55,8 +55,8 @@ export const arcTitle = (id: string) => ARCS.find((a) => a.id === id)?.title ?? 
 /** Plain statement of the research state, never dressed up. */
 export function reviewLabel(b: Battle): { reviewed: boolean; label: string } {
   return REVIEWED_STATUSES.includes(b.editorial.status)
-    ? { reviewed: true, label: `Reviewed by an editor${b.editorial.lastVerifiedAt ? ` · ${b.editorial.lastVerifiedAt}` : ''}` }
-    : { reviewed: false, label: 'Researched · awaiting editor review' };
+    ? { reviewed: true, label: `Checked${b.editorial.lastVerifiedAt ? ` · ${b.editorial.lastVerifiedAt}` : ''}` }
+    : { reviewed: false, label: 'Researched' };
 }
 
 /* ------------------------------------------------------------------ */

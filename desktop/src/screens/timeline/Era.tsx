@@ -24,7 +24,7 @@ import { SaveToJournal } from '../../ui/SaveToJournal';
 const BOUNDARIES = {
   defined: 'Boundaries defined by the story',
   approximate: 'Approximate boundaries',
-  editorial: 'An editorial grouping — the story gives no firm boundaries',
+  editorial: 'Approximate dates — the story gives no firm boundaries',
 } as const;
 
 /** An era: the world in this period, its events in order, its people and places. */
@@ -57,7 +57,7 @@ export function TimelineEraScreen({ id }: { id: string }) {
       <div className="tl-intro">
         <p className="subheading secondary">{era.tagline}</p>
         <div className="chips">
-          <Chip>{era.period ? BOUNDARIES[era.period.boundaries] : 'Editorial grouping'}</Chip>
+          <Chip>{era.period ? BOUNDARIES[era.period.boundaries] : 'Approximate dates'}</Chip>
           {v.events.length ? <Chip tone={readCount ? 'canon' : undefined}>{`You have read ${readCount} of ${v.events.length}`}</Chip> : null}
         </div>
         {v.parent ? <Link to={{ name: 'timeline-era', id: v.parent.id }} className="caption accent-link">{`Part of ${v.parent.name}`}</Link> : null}

@@ -310,7 +310,7 @@ function History() {
   const eras = eraEntries();
   return (
     <div className="b-stack" style={{ gap: 20 }}>
-      <p className="b-small b-muted">The Boruto era in five periods. The groupings are editorial; their boundaries follow the published volumes.</p>
+      <p className="b-small b-muted">The five periods of the Boruto era follow the published volumes.</p>
       <ol className="b-stack" style={{ gap: 20 }}>
         {eras.map((era, i) => {
           if (!isVisible(era, spoilers)) return <li key={era.id}><LockedCard compact hint={unlockHint(era.gate)} /></li>;

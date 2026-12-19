@@ -315,7 +315,7 @@ function Questions({ reader, guide: g, visit }: { reader: Reader; guide: Guide; 
                   <div key={i}>
                     <small>
                       {p.basis === 'interpretation'
-                        ? 'Editorial reading'
+                        ? 'Interpretation'
                         : p.basis === 'linked-record'
                           ? 'Archive context'
                           : 'Chapter ' + p.chapter}

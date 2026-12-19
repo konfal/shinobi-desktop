@@ -709,7 +709,7 @@ function Impact({ v }: { v: BattleView }) {
 /* ------------------------------------------------------------------ */
 
 const VERIFY = {
-  verified: { label: 'Verified by an editor', tone: 'canon' },
+  verified: { label: 'Verified', tone: 'canon' },
   'cross-checked': { label: 'Cross-checked', tone: 'estimate' },
   'needs-review': { label: 'One written description', tone: 'speculation' },
 } as const;
@@ -765,7 +765,7 @@ function Sources({ v }: { v: BattleView }) {
               ))}
             </tbody>
           </table>
-          {v.sources.anime.some((a) => a.verification !== 'verified') ? <p className="bi-meta">Episode mapping from a secondary source; not yet checked against the broadcast by an editor.</p> : null}
+          {v.sources.anime.some((a) => a.verification !== 'verified') ? <p className="bi-meta">Episode numbers come from a secondary source and may differ from the broadcast.</p> : null}
         </Block>
       ) : null}
     </>

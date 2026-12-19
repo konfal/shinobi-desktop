@@ -97,7 +97,7 @@ export function ChronicleCharacterScreen({ id }: { id: string }) {
         <div className="chron-journey">
           <aside className="chron-journey__tools">
             <ModeSwitch mode={mode} onChange={(m: JourneyMode) => setMode(m)} />
-            <p className="caption muted">{mode === 'key' && j.keyDerived ? 'Key moments: chosen automatically from the major events of this journey until an editor selects them.' : MODES[mode].note}</p>
+            <p className="caption muted">{mode === 'key' && j.keyDerived ? 'Key moments are selected automatically from the major events of this journey.' : MODES[mode].note}</p>
             <label className="field field--search">
               <Icon name="search" size={16} />
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this journey" aria-label="Search this Chronicle" autoComplete="off" />
@@ -151,14 +151,14 @@ function Status({ id }: { id: string }) {
     ['Status', s.status === 'researching' ? 'Researching — canonical milestones linked, Chronicle narrative not yet written' : STATUS_LABEL[s.status]],
     ['Milestones linked', `${s.milestones} canonical events`],
     ['Character perspectives written', String(s.perspectives)],
-    ['Perspectives verified by an editor', String(s.verifiedPerspectives)],
-    ['Linked events reviewed by an editor', `${s.reviewedEvents} of ${s.milestones}`],
+    ['Verified perspectives', String(s.verifiedPerspectives)],
+    ['Checked events', `${s.reviewedEvents} of ${s.milestones}`],
     ['Themes and turning points', 'Not started'],
   ];
   return (
     <div className="chron-status">
       <dl className="facts">{rows.map(([k, v]) => <div key={k} className="facts__row"><dt className="label muted">{k}</dt><dd>{v}</dd></div>)}</dl>
-      <p className="caption muted">Counts are read from the records and include milestones beyond your spoiler setting. Chapter references marked “needs review” have not yet been checked by an editor.</p>
+      <p className="caption muted">Counts are read from the records and include milestones beyond your spoiler setting.</p>
     </div>
   );
 }
