@@ -1,10 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { clampView, fitSize, fitWidthView, IDENTITY, MAX_SCALE, MIN_SCALE, widthScale, zoomAt, zoomPercent } from './viewerModel.ts';
+import { clampView, fitSize, fitWidthView, IDENTITY, MAX_SCALE, MIN_SCALE, moveGesture, widthScale, zoomAt, zoomPercent } from './viewerModel.ts';
 
 const page = 1067 / 1600;
 const stage = { w: 1400, h: 800 };
+
+test('a moving pinch follows both the separation and the midpoint, then continues with one finger', () => {
+  const base = fitSize(2, stage);
+  const view = moveGesture(IDENTITY, { x: 40, y: 30 }, { x: 160, y: 30 }, { x: -80, y: 30 }, base, stage);
+  assert.deepEqual(view, { scale: 2, x: 80, y: -30 });
+  assert.deepEqual(moveGesture(view, { x: 160, y: 30 }, { x: 110, y: 60 }, undefined, base, stage), { scale: 2, x: 30, y: 0 });
+  assert.deepEqual(moveGesture(view, { x: 160, y: 30 }, { x: 40, y: 30 }, { x: -80, y: 30 }, base, stage), IDENTITY);
+});
+
+test('coincident touch points cannot produce an infinite zoom or displace a fitted image', () => {
+  const p = { x: 0, y: 0 };
+  assert.deepEqual(moveGesture(IDENTITY, p, { x: 999, y: -996 }, p, stage, stage), IDENTITY);
+  assert.deepEqual(moveGesture(IDENTITY, p, { x: 100, y: 35 }, undefined, stage, stage), IDENTITY);
+});
 
 test('fit shows the whole page inside the stage with its own proportions', () => {
   const b = fitSize(page, stage);

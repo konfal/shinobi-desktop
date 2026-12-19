@@ -7,7 +7,8 @@ import type { ImageRecord } from '@/database/media';
 import { imageSrc } from '../../platform/images';
 import { Icon } from '../../ui/Icon';
 
-import { clampView, fitSize, fitWidthView, IDENTITY, STEP, zoomAt, zoomPercent, type Size, type View } from './viewerModel';
+import { clampView, fitSize, fitWidthView, IDENTITY, MAX_SCALE, moveGesture, STEP, zoomAt, zoomPercent, type Point, type Size, type View } from './viewerModel';
+import './viewer.css';
 
 /**
  * The focused manga viewer (desktop). Opens over the chapter when a moment's
@@ -18,7 +19,7 @@ import { clampView, fitSize, fitWidthView, IDENTITY, STEP, zoomAt, zoomPercent, 
  * - The picture is the registry file itself (the same file the chapter
  *   draws: Boruto pictures ship one full-resolution file each, there is no
  *   thumbnail to magnify), shown whole at its own proportions.
- * - Wheel or trackpad zooms around the pointer; drag pans when zoomed;
+ * - Wheel or trackpad zooms around the pointer; two fingers can pinch and pan;
  *   double-click zooms in on a point or back to fit; buttons for zoom,
  *   fit, fit to width and reset, so nothing depends on a gesture.
  * - Keyboard: Esc closes, + / − zoom, 0 fits, W fits the width, arrows pan
@@ -47,6 +48,9 @@ export function MangaViewer({ pictures, index, record, onIndex, onClose }: {
   const [stage, setStage] = useState<Size>({ w: 0, h: 0 });
   const [view, setView] = useState<View>(IDENTITY);
   const [animate, setAnimate] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const pointers = useRef(new Map<number, Point>());
+  const moved = useRef(false);
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const base = fitSize(aspect, stage);
   const viewRef = useRef(view);
@@ -59,11 +63,23 @@ export function MangaViewer({ pictures, index, record, onIndex, onClose }: {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // A new picture opens at fit.
-  useEffect(() => { setView(IDENTITY); setNat(natural); }, [pic.assetId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Changing pictures also ends an unfinished touch gesture.
+  useLayoutEffect(() => {
+    pointers.current.clear();
+    setView(IDENTITY);
+    setNat({ w: natural.w, h: natural.h });
+    setAnimate(false);
+    setFailed(false);
+  }, [pic.assetId, natural.w, natural.h, src]);
   // The window was resized: keep the zoom, clamp the pan to the new stage.
   useEffect(() => { setView((v) => clampView(v, base, stage)); }, [stage.w, stage.h]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { closeRef.current?.focus(); }, []);
+  useLayoutEffect(() => {
+    const app = document.getElementById('root');
+    const previous = app?.inert;
+    closeRef.current?.focus({ preventScroll: true });
+    if (app) app.inert = true;
+    return () => { if (app) app.inert = !!previous; };
+  }, []);
 
   const set = useCallback((next: View, smooth: boolean) => { setAnimate(smooth && !reduced); setView(next); }, [reduced]);
   const zoom = (f: number) => set(zoomAt(viewRef.current, f, 0, 0, base, stage), true);
@@ -89,12 +105,18 @@ export function MangaViewer({ pictures, index, record, onIndex, onClose }: {
     return () => el.removeEventListener('wheel', onWheel);
   }, [aspect]);
 
-  /* drag to pan */
-  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const point = (e: React.PointerEvent<HTMLDivElement>): Point => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 };
+  };
+  const release = (e: React.PointerEvent<HTMLDivElement>) => { pointers.current.delete(e.pointerId); };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const k = e.key;
     const step = 80;
+    // Keep application shortcuts from navigating away underneath the modal.
+    e.stopPropagation();
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (k === 'Escape') onClose();
     else if (k === '+' || k === '=') zoom(STEP);
     else if (k === '-' || k === '_') zoom(1 / STEP);
@@ -110,7 +132,7 @@ export function MangaViewer({ pictures, index, record, onIndex, onClose }: {
     else if (k === 'ArrowLeft') go(-1);
     else if (k === 'Tab') {
       // Keep focus inside the dialog.
-      const items = [...(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex="0"]') ?? [])];
+      const items = [...(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex="0"]') ?? [])].filter((el) => el.offsetWidth);
       if (!items.length) return;
       const first = items[0]!, last = items[items.length - 1]!;
       if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault(); }
@@ -118,7 +140,6 @@ export function MangaViewer({ pictures, index, record, onIndex, onClose }: {
       return;
     } else return;
     e.preventDefault();
-    e.stopPropagation();
   };
 
   const pct = zoomPercent(view, base, nat.w ? nat : { w: base.w, h: base.h });
@@ -134,7 +155,7 @@ export function MangaViewer({ pictures, index, record, onIndex, onClose }: {
         <div className="b-viewer__tools" role="toolbar" aria-label="Zoom">
           <button type="button" className="b-iconbtn" onClick={() => zoom(1 / STEP)} disabled={!zoomed} aria-label="Zoom out" title="Zoom out (−)"><span aria-hidden="true">−</span></button>
           <span className="b-mono b-viewer__pct" aria-live="polite" aria-label={`Zoom ${pct} percent`}>{pct}%</span>
-          <button type="button" className="b-iconbtn" onClick={() => zoom(STEP)} aria-label="Zoom in" title="Zoom in (+)"><span aria-hidden="true">+</span></button>
+          <button type="button" className="b-iconbtn" onClick={() => zoom(STEP)} disabled={view.scale >= MAX_SCALE} aria-label="Zoom in" title="Zoom in (+)"><span aria-hidden="true">+</span></button>
           <button type="button" className="b-btn b-viewer__mode" data-variant="ghost" onClick={fit} aria-pressed={!zoomed} title="Fit the whole picture (0)">Fit</button>
           <button type="button" className="b-btn b-viewer__mode" data-variant="ghost" onClick={fitWidth} title="Fit to width (W)">Width</button>
           <button type="button" ref={closeRef} className="b-iconbtn b-viewer__close" onClick={onClose} aria-label="Close the viewer and return to the chapter" title="Close (Esc)"><Icon name="close" size={18} /></button>
@@ -147,23 +168,32 @@ export function MangaViewer({ pictures, index, record, onIndex, onClose }: {
           const px = e.clientX - r.left - r.width / 2, py = e.clientY - r.top - r.height / 2;
           set(zoomed ? IDENTITY : zoomAt(view, 2.5, px, py, base, stage), true);
         }}
-        onPointerDown={(e) => { if (e.button !== 0) return; drag.current = { x: e.clientX, y: e.clientY, moved: false }; }}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          if (!d || !zoomed) return;
-          const dx = e.clientX - d.x, dy = e.clientY - d.y;
-          if (!d.moved && Math.hypot(dx, dy) < 3) return;
-          if (!d.moved) { d.moved = true; e.currentTarget.setPointerCapture(e.pointerId); }
-          d.x = e.clientX; d.y = e.clientY;
-          setAnimate(false);
-          setView((v) => clampView({ ...v, x: v.x + dx, y: v.y + dy }, base, stage));
+        onPointerDown={(e) => {
+          if (e.button !== 0 || pointers.current.size >= 2) return;
+          moved.current = pointers.current.size > 0;
+          pointers.current.set(e.pointerId, point(e));
         }}
-        onPointerUp={() => { drag.current = null; }}
-        onPointerCancel={() => { drag.current = null; }}
-        onClick={(e) => { if (e.target === e.currentTarget && !zoomed) onClose(); }}>
-        {src ? (
+        onPointerMove={(e) => {
+          const from = pointers.current.get(e.pointerId);
+          if (!from) return;
+          const to = point(e);
+          if (!moved.current && Math.hypot(to.x - from.x, to.y - from.y) < 3) return;
+          const other = [...pointers.current.values()].find((p) => p !== from);
+          moved.current = true;
+          pointers.current.set(e.pointerId, to);
+          if (!other && !zoomed) return;
+          if (!e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.setPointerCapture(e.pointerId);
+          setAnimate(false);
+          setView((v) => moveGesture(v, from, to, other, base, stage));
+        }}
+        onPointerUp={release} onPointerCancel={release}
+        onLostPointerCapture={(e) => { if (e.target === e.currentTarget) release(e); }}
+        onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture(e.pointerId)) release(e); }}
+        onClick={(e) => { if (e.target === e.currentTarget && !zoomed && !moved.current) onClose(); }}>
+        {src && !failed ? (
           <img key={pic.assetId} className="b-viewer__img" src={src} alt={pic.alt} draggable={false} decoding="async"
             data-animate={animate || undefined}
+            onError={() => setFailed(true)}
             onLoad={(e) => { const i = e.currentTarget; if (i.naturalWidth && i.naturalHeight) setNat({ w: i.naturalWidth, h: i.naturalHeight }); }}
             style={{ width: base.w, height: base.h, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }} />
         ) : <p className="b-small b-ice">{pic.alt}</p>}
@@ -174,7 +204,7 @@ export function MangaViewer({ pictures, index, record, onIndex, onClose }: {
           <button type="button" className="b-iconbtn b-viewer__nav" data-side="next" onClick={() => go(1)} disabled={index === pictures.length - 1} aria-label="Next picture in this chapter" title="Next (Page Down)"><Icon name="arrow" size={20} /></button>
         </>
       ) : null}
-      <p className="b-viewer__hint b-small b-muted" aria-hidden="true">Scroll to zoom · drag to move · double-click to zoom in or out · W fit width · 0 fit · Esc close</p>
+      <p className="b-viewer__hint b-small b-muted" aria-hidden="true">Scroll or pinch to zoom · Drag to move · Double-click to zoom or fit · W for width · 0 to fit · Esc to close</p>
     </div>,
     document.body,
   );

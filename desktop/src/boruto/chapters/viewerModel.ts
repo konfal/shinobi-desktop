@@ -11,6 +11,7 @@
  */
 export interface Size { w: number; h: number }
 export interface View { scale: number; x: number; y: number }
+export interface Point { x: number; y: number }
 
 export const MIN_SCALE = 1;
 export const MAX_SCALE = 6;
@@ -44,6 +45,21 @@ export function zoomAt(v: View, factor: number, px: number, py: number, base: Si
   const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v.scale * factor));
   const k = scale / v.scale;
   return clampView({ scale, x: px - (px - v.x) * k, y: py - (py - v.y) * k }, base, stage);
+}
+
+/** One drag or two fingers. The same part of the picture stays under the moving midpoint. */
+export function moveGesture(v: View, from: Point, to: Point, other: Point | undefined, base: Size, stage: Size): View {
+  if (!other) return clampView({ ...v, x: v.x + to.x - from.x, y: v.y + to.y - from.y }, base, stage);
+  const distance = (p: Point) => Math.hypot(p.x - other.x, p.y - other.y);
+  const gap = distance(from);
+  if (gap < 1) return v;
+  const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v.scale * distance(to) / gap));
+  const k = scale / v.scale;
+  return clampView({
+    scale,
+    x: (to.x + other.x) / 2 - ((from.x + other.x) / 2 - v.x) * k,
+    y: (to.y + other.y) / 2 - ((from.y + other.y) / 2 - v.y) * k,
+  }, base, stage);
 }
 
 /** Fit to width, starting at the top of the page (where reading starts). */

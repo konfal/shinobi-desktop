@@ -52,7 +52,7 @@ let missing = 0;
 // The editor creates chapter pictures incrementally, keyed by chapter and moment.
 // Desktop packages the original files. The mobile packs stay on mobile.
 const registry = readFileSync(join(from, 'src/database/content/images.generated.ts'), 'utf8');
-const chapterArt = registry.match(/assets\/images\/events\/naruto-chapter-[1-9]\d{0,2}\/gallery-[a-z0-9-]+\.(?:png|webp|jpe?g)(?=')/g) ?? [];
+const chapterArt = registry.match(/assets\/images\/events\/(?:naruto-chapter|boruto-chapter-(?:nng|tbv))-[1-9]\d{0,2}\/gallery-[a-z0-9-]+\.(?:png|webp|jpe?g)(?=')/g) ?? [];
 for (const rel of new Set([...list('shared-files.txt'), ...list('shared-assets.txt'), ...chapterArt])) {
   const src = join(from, rel);
   const dest = join(repo, rel);

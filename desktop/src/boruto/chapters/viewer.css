@@ -1,0 +1,18 @@
+/* The artwork itself is a target. Only a click on the empty surround dismisses it. */
+.b-viewer .b-viewer__img { pointer-events: auto; -webkit-user-drag: none; }
+.b-viewer .b-viewer__stage { overscroll-behavior: contain; }
+.b-viewer .b-viewer__hint { position: static; transform: none; align-self: center; margin-bottom: 6px; background: none; }
+.b-viewer:has(.b-viewer__nav) .b-viewer__bar { padding-left: 124px; }
+.b-viewer .b-viewer__nav { top: 12px; margin: 0; width: 40px; height: 40px; }
+.b-viewer .b-viewer__nav[data-side="next"] { left: 67px; right: auto; }
+@media (max-width: 840px), (max-height: 620px) {
+  .b-viewer .b-viewer__hint { display: none; }
+}
+@media (max-width: 760px) {
+  .b-viewer .b-viewer__bar { padding-right: 12px; gap: 12px; }
+  .b-viewer .b-viewer__tools { gap: 4px; }
+  .b-viewer .b-viewer__mode { display: inline-flex; padding-inline: 10px; }
+}
+@media (max-width: 620px) {
+  .b-viewer .b-viewer__mode { display: none; }
+}

@@ -275,6 +275,11 @@ src/database/content/knowledge/villages.ts
 # Boruto universe on the desktop (added for 0.2.12)
 src/boruto/atlas/model.ts
 src/boruto/atlas/palette.ts
+src/boruto/chapters/guide/copy.ts
+src/boruto/chapters/guide/nng.ts
+src/boruto/chapters/guide/protectedWording.ts
+src/boruto/chapters/guide/tbv.ts
+src/boruto/chapters/reader.ts
 src/boruto/chronicle/rows.ts
 src/boruto/content/abilities.ts
 src/boruto/content/catalogue.ts
