@@ -13,7 +13,9 @@ function pairedStudio() {
   } catch { /* Local preview requires device storage. */ }
   return undefined;
 }
-const preview = process.env.EXPO_PUBLIC_PRESS_PREVIEW_URL || pairedStudio();
+const preview = process.env.NODE_ENV === 'development'
+  ? process.env.EXPO_PUBLIC_PRESS_PREVIEW_URL || pairedStudio()
+  : undefined;
 export const previewUrl = preview && /^http:\/\/(127\.0\.0\.1|localhost|10\.0\.2\.2):\d{2,5}$/.test(preview) ? preview : undefined;
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;

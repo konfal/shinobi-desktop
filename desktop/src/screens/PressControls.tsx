@@ -87,7 +87,7 @@ function Switch({ label, on, change, disabled, detail }: {
 
 const denied = 'Allow SHINOBI notifications in system settings, or follow silently.';
 const explanation = !inTauri() ? 'Browser preview shows alerts inside SHINOBI. Install the desktop app for system notifications.'
-  : !connected && !previewUrl ? 'Reminders work while SHINOBI is running. Connect Press Studio in Settings for local news alerts.'
+  : !connected && !previewUrl ? 'Reminders work while SHINOBI is running.'
   : 'Receive notifications on this computer while SHINOBI is running.';
 
 function TopicPanel({ story }: {story:Story}) {

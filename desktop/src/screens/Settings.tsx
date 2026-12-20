@@ -46,7 +46,7 @@ export function SettingsScreen() {
         </div>
         <PreferencesButton />
       </section>
-      <StudioConnection />
+      {import.meta.env.DEV && <StudioConnection />}
       <SavedList />
       <AppUpdatesCard />
       <About />
