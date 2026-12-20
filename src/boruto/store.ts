@@ -26,6 +26,10 @@ interface BorutoUserState {
    * not reading it: only the reader's own spoiler progress says what is read.
    */
   chaptersOpened: string[];
+  chapterGallery: boolean;
+  setChapterGallery: (gallery: boolean) => void;
+  chapterBookmarks: string[];
+  toggleChapterBookmark: (id: string) => void;
   /** Whether the reader has been shown the spoiler setup once. */
   spoilerSetupSeen: boolean;
 
@@ -50,6 +54,10 @@ export const useBoruto = create<BorutoUserState>()(
       explored: [],
       recentSearches: [],
       chaptersOpened: [],
+      chapterGallery: false,
+      setChapterGallery: (chapterGallery) => set({ chapterGallery }),
+      chapterBookmarks: [],
+      toggleChapterBookmark: (id) => set(({ chapterBookmarks: ids }) => ({ chapterBookmarks: ids.includes(id) ? ids.filter(x => x !== id) : [id, ...ids] })),
       spoilerSetupSeen: false,
 
       setSpoilers: (patch) => set((s) => ({ spoilers: { ...s.spoilers, ...patch } })),
@@ -74,7 +82,7 @@ export const useBoruto = create<BorutoUserState>()(
       name: 'shinobi-boruto-user',
       version: 1,
       storage: createJSONStorage(() => persistStorage),
-      partialize: ({ spoilers, saved, history, completed, explored, recentSearches, chaptersOpened, spoilerSetupSeen }) => ({ spoilers, saved, history, completed, explored, recentSearches, chaptersOpened, spoilerSetupSeen }),
+      partialize: ({ spoilers, saved, history, completed, explored, recentSearches, chaptersOpened, chapterGallery, chapterBookmarks, spoilerSetupSeen }) => ({ spoilers, saved, history, completed, explored, recentSearches, chaptersOpened, chapterGallery, chapterBookmarks, spoilerSetupSeen }),
     },
   ),
 );

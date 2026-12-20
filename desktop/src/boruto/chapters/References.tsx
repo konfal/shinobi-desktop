@@ -91,7 +91,7 @@ export const ChapterReferences = memo(function ChapterReferences({ refs, hidden,
                           <span className="b-tags"><KindTag kind={kindOf(r)} />{r.precision === 'volume' ? <span className="b-mono-sm b-muted">By volume</span> : null}</span>
                         ) : null}
                       </span>
-                      <Icon name="arrow" size={13} className="b-row__go" />
+                      <Icon name="arrow" size={16} className="b-accent" />
                     </button>
                   </li>
                 ))}

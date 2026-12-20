@@ -1,3 +1,5 @@
+import { useChapterArt, ChapterThumbnail } from './Discovery';
+import { SidePanel } from '../../ui/Dialog';
 import { useEffect, useMemo, useState } from 'react';
 
 import { chapterReader, type Reader } from '@/boruto/chapters/reader';
@@ -114,13 +116,16 @@ function Overview({ reader }: { reader: Reader }) {
 }
 
 function Header({ chapter, place, lead }: { chapter: BorutoChapter; place: ArcPlace | null; lead?: Reader['lead'] }) {
+  const [inspect, setInspect] = useState(false);
   const spoilers = useBoruto((s) => s.spoilers);
+  const art = useChapterArt(chapter, spoilers);
   const series = SERIES[chapter.series];
   const title = titleFor(chapter, spoilers);
   const reached = title !== null;
   const meta = [chapter.volume ? `Volume ${chapter.volume}` : 'Not yet in a volume', place?.label].filter(Boolean).join('  ·  ');
   return (
-    <header className="bch-hero" data-art={reached && lead ? true : undefined} data-stop="overview">
+    <>
+    <header className="bch-hero" data-art={reached && (art || lead) ? true : undefined} data-stop="overview">
       <div className="bch-hero__copy">
         <p className="bch-series"><SeriesBadge series={chapter.series} size="md" />{series.name.replace(/^Boruto: /, '')}</p>
         <div className="bch-identity">
@@ -135,15 +140,24 @@ function Header({ chapter, place, lead }: { chapter: BorutoChapter; place: ArcPl
         <div className="bch-hero__meta">
           <p>{meta}</p>
           {reached && <Progress chapter={chapter} reached />}
+          {art && lead && <Link className="b-accent" to={entryRoute(lead.id)}>{lead.name} ↗</Link>}
         </div>
       </div>
-      {reached && lead ? (
+      {art ? (
+        <button type="button" className="bc-full" aria-label="View full chapter artwork" onClick={() => setInspect(true)}>
+          <ChapterThumbnail chapter={chapter} progress={spoilers} />
+        </button>
+      ) : reached && lead ? (
         <Link className="bch-portrait" to={entryRoute(lead.id)} aria-label={`Open ${lead.name} in the character archive`}>
           <BorutoImage entry={lead} placement="portrait" frame={1.42} fit="cover" eager decorative framed={false} />
           <span>{lead.name}<Icon name="arrow" size={15} /></span>
         </Link>
       ) : null}
     </header>
+    {art && inspect && <SidePanel open title={series.code + ' ' + chapter.number + ' · ' + title} width={920} onClose={() => setInspect(false)}>
+      <img src={art.src} alt={'Full artwork for ' + series.code + ' chapter ' + chapter.number} style={{ width:'100%', maxHeight:'80vh', objectFit:'contain' }} />
+    </SidePanel>}
+    </>
   );
 }
 

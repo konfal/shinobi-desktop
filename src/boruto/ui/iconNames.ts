@@ -7,4 +7,4 @@ export type BIconName =
   | 'home' | 'explore' | 'abilities' | 'world' | 'profile'
   | 'search' | 'back' | 'arrow' | 'close' | 'lock' | 'bookmark' | 'bookmarkFilled' | 'check'
   | 'characters' | 'organizations' | 'villages' | 'filter' | 'sort' | 'timeline' | 'atlas' | 'eye' | 'swap' | 'spark'
-  | 'clans' | 'teams' | 'events' | 'artifacts' | 'places' | 'graph' | 'plus' | 'minus' | 'target' | 'layers';
+  | 'clans' | 'teams' | 'events' | 'artifacts' | 'places' | 'graph' | 'plus' | 'minus' | 'target' | 'layers' | 'list' | 'grid';

@@ -360,6 +360,9 @@ export function seriesOfGates(gates: readonly (BorutoGate | undefined)[]): Chapt
 /* Search                                                              */
 /* ------------------------------------------------------------------ */
 
+const foldTitle = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const terms = new Map<string, { title: string; romaji: string }>();
+
 export interface ChapterHit { chapter: BorutoChapter; locked: boolean; matched: 'number' | 'title' | 'japanese' }
 
 /**
@@ -374,8 +377,8 @@ export function searchChapters(query: string, p: BorutoProgress, limit = 20): Ch
   let series: ChapterSeries | undefined;
   let q = raw;
   const tagged = /^(tbv|two blue vortex|blue vortex|nng|next generations|naruto next generations|boruto)\b\s*/.exec(q);
-  if (tagged) { series = /tbv|vortex/.test(tagged[1]!) ? 'tbv' : 'manga'; q = q.slice(tagged[0].length); }
-  q = q.replace(/^(chapter|ch\.?|#)\s*/, '').trim();
+  if (tagged && (tagged[1] !== 'boruto' || /^(?:(?:chapter|ch\.?|#)\s*)?\d+$/.test(q.slice(tagged[0].length)))) { series = /tbv|vortex/.test(tagged[1]!) ? 'tbv' : 'manga'; q = q.slice(tagged[0].length); }
+  q = q.replace(/^(chapter|ch\.?|#)\s*(?=\d)/, '').trim();
   const hits: ChapterHit[] = [];
   const num = /^\d{1,3}$/.test(q) ? Number(q) : undefined;
   if (num !== undefined) {
@@ -387,13 +390,18 @@ export function searchChapters(query: string, p: BorutoProgress, limit = 20): Ch
     return hits;
   }
   if (q.length < 2) return series ? chaptersOf(series).slice(0, limit).map((c) => ({ chapter: c, locked: !isChapterReached(c.series, c.number, p), matched: 'number' as const })) : [];
-  const fold = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const fq = fold(q);
+  const fq = foldTitle(q);
+  if (!fq) return [];
   for (const c of ALL) {
     if (series && c.series !== series) continue;
     if (!isChapterReached(c.series, c.number, p)) continue;
-    if (fold(c.title).includes(fq)) hits.push({ chapter: c, locked: false, matched: 'title' });
-    else if (c.kanji.includes(q) || (c.romaji && fold(c.romaji).includes(fq))) hits.push({ chapter: c, locked: false, matched: 'japanese' });
+    let index = terms.get(c.id);
+    if (!index) {
+      index = { title: foldTitle(c.title), romaji: foldTitle(c.romaji ?? '') };
+      terms.set(c.id, index);
+    }
+    if (index.title.includes(fq)) hits.push({ chapter: c, locked: false, matched: 'title' });
+    else if (c.kanji.includes(q) || index.romaji.includes(fq)) hits.push({ chapter: c, locked: false, matched: 'japanese' });
     if (hits.length >= limit) break;
   }
   return hits;

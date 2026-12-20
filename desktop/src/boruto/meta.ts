@@ -20,6 +20,7 @@ const b = (page: BorutoPage): Route => ({ name: 'boruto', page });
 
 export const BORUTO_PRIMARY: NavItem[] = [
   { key: 'b:home', label: 'Home', to: b({ screen: 'home' }), icon: 'home', digit: 1, hint: 'The Boruto universe' },
+  { key: 'b:chapters', label: 'Manga Chapters', icon: 'journal', to: b({ screen: 'chapters' }), hint: 'Naruto Next Generations and Two Blue Vortex' },
   { key: 'news', label: 'News', to: { name: 'news' }, icon: 'news', hint: 'Boruto Press and release calendar' },
   { key: 'b:explore', label: 'Explore', to: b({ screen: 'explore' }), icon: 'explore', digit: 2, hint: 'The encyclopedia: every archive' },
   { key: 'b:abilities', label: 'Abilities', kanji: '能', to: b({ screen: 'abilities' }), digit: 3, hint: 'Power systems and the Power System Explorer' },
@@ -39,7 +40,6 @@ export const BORUTO_ARCHIVE_NAV: NavItem[] = Object.values(CATEGORY_META).map((m
 
 export const BORUTO_STORY_NAV: NavItem[] = [
   { key: 'b:chronicle', label: 'Celestial Chronicle', kanji: '史', to: b({ screen: 'chronicle' }), hint: 'Every event, era by era' },
-  { key: 'b:chapters', label: 'Manga chapters', kanji: '章', to: b({ screen: 'chapters' }), hint: 'Naruto Next Generations and Two Blue Vortex' },
   { key: 'b:atlas', label: 'Atlas', kanji: '図', to: b({ screen: 'atlas' }), hint: 'The world map, Boruto places lit' },
   { key: 'b:network', label: 'Character Network', kanji: '絆', to: b({ screen: 'network', id: 'boruto-uzumaki' }), hint: 'Bonds around a person or group' },
   { key: 'b:powers', label: 'Power System Explorer', kanji: '力', to: b({ screen: 'powers' }), hint: 'How each power connects' },

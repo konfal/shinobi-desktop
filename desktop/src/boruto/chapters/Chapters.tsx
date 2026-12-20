@@ -4,7 +4,7 @@ import {
   arcLabel, arcsOf, chapterById, chaptersOf, isChapterReached, readThrough, searchChapters, SERIES, SERIES_ORDER,
   type BorutoChapter, type ChapterArc, type ChapterSeries,
 } from '@/boruto/content/chapters';
-import { citationsOf } from '@/boruto/content/chapters/citations';
+import { ChapterThumbnail } from './Discovery';
 import { eraEntries, isVisible } from '@/boruto/content/repository';
 import type { BorutoProgress } from '@/boruto/content/spoilers';
 import { useBoruto } from '@/boruto/store';
@@ -16,7 +16,7 @@ import { BEmpty } from '../ui/Kit';
 import { BorutoImage } from '../ui/Picture';
 import { SearchField } from '../ui/SearchField';
 
-import { ChapterLine, chapterRoute, SeriesBadge } from './Peek';
+import { chapterRoute, SeriesBadge } from './Peek';
 import './catalogue.css';
 
 const b = (page: Extract<Route, { name: 'boruto' }>['page']): Route => ({ name: 'boruto', page });
@@ -30,15 +30,33 @@ const b = (page: Extract<Route, { name: 'boruto' }>['page']): Route => ({ name: 
 export function BorutoChapters({ series: param }: { series?: ChapterSeries }) {
   const spoilers = useBoruto((s) => s.spoilers);
   const recent = useBoruto((s) => s.chaptersOpened);
+  const gallery = useBoruto(s => s.chapterGallery);
+  const setGallery = useBoruto(s => s.setChapterGallery);
+  const bookmarks = useBoruto(s => s.chapterBookmarks);
+  const [savedOnly, setSavedOnly] = useState<boolean>(() => history.state?.chapterList?.savedOnly ?? false);
   const series: ChapterSeries = param ?? (spoilers.protection && spoilers.tbv > 0 ? 'tbv' : 'manga');
   const catalog = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState<string>(() => history.state?.chapterList?.query ?? '');
   const setSeries = (s: ChapterSeries) => {
     history.replaceState({ ...history.state, chapterList: undefined }, '');
     setQuery('');
+    setSavedOnly(false);
     navigate(b({ screen: 'chapters', series: s }), { replace: true });
     document.getElementById('main')?.scrollTo(0, 0);
   };
+
+  function changeLayout(value: boolean) {
+    if (gallery === value) return;
+    const main = document.getElementById('main');
+    const top = main?.getBoundingClientRect().top ?? 0;
+    const row = Array.from(catalog.current?.querySelectorAll<HTMLElement>('.bc-item') ?? [])
+      .find(el => el.getBoundingClientRect().bottom > top + 64);
+    const y = row?.getBoundingClientRect().top;
+    setGallery(value);
+    if (main && row && y !== undefined) requestAnimationFrame(() => {
+      if (row.isConnected) main.scrollTop += row.getBoundingClientRect().top - Math.max(top + 64, y);
+    });
+  }
 
   useLayoutEffect(() => {
     const saved = history.state?.chapterList;
@@ -56,7 +74,7 @@ export function BorutoChapters({ series: param }: { series?: ChapterSeries }) {
 
   function remember(href: string, source: string) {
     const main = document.getElementById('main');
-    const chapterList = { query, href, source, top: main?.scrollTop ?? 0, width: main?.clientWidth };
+    const chapterList = { query, savedOnly, href, source, top: main?.scrollTop ?? 0, width: main?.clientWidth };
     history.replaceState({ ...history.state, chapterList }, '');
   }
   function jump(id: string) {
@@ -76,8 +94,13 @@ export function BorutoChapters({ series: param }: { series?: ChapterSeries }) {
     const inArc = new Set(arcs.flatMap((a) => a.chapters.map((c) => c.id)));
     return chaptersOf(series).filter((c) => !inArc.has(c.id));
   }, [arcs, series]);
-  const hits = useMemo(() => (query.trim() ? searchChapters(query, spoilers, 30) : null), [query, spoilers]);
-  const next = nextUnread(series, spoilers);
+  const hits = useMemo(() => {
+    if (query.trim()) return searchChapters(query, spoilers, Infinity).map(h => h.chapter)
+      .filter(ch => !savedOnly || bookmarks.includes(ch.id));
+    if (savedOnly) return bookmarks.map(chapterById).filter((ch): ch is BorutoChapter => !!ch);
+    return null;
+  }, [query, spoilers, savedOnly, bookmarks]);
+
   const [activeArc, setActiveArc] = useState('');
   useLayoutEffect(() => {
     const main = document.getElementById('main');
@@ -101,7 +124,7 @@ export function BorutoChapters({ series: param }: { series?: ChapterSeries }) {
   }, [series, hits]);
 
   return (
-    <div ref={catalog} className="b-page bc-index" data-series={series}
+    <div ref={catalog} className="b-page bc-index" data-layout={gallery ? 'gallery' : 'list'} data-series={series}
       onClickCapture={(e) => {
         const link = (e.target as Element).closest('a');
         if (link) remember(link.hash, link.className);
@@ -113,18 +136,13 @@ export function BorutoChapters({ series: param }: { series?: ChapterSeries }) {
         </div>
         <SearchField value={query} onChange={setQuery} placeholder="Find a chapter by number or title"
           label="Search chapters of both Boruto series by number or title"
-          onSubmit={() => { if (hits?.length === 1) catalog.current?.querySelector<HTMLAnchorElement>('.b-chline')?.click(); }} />
+          onSubmit={() => { if (hits?.length === 1) catalog.current?.querySelector<HTMLAnchorElement>('.bc-item a')?.click(); }} />
       </header>
       <div className="bc-series" role="group" aria-label="Choose a series">
         {SERIES_ORDER.map((s) => <SeriesTab key={s} series={s} selected={!hits && s === series} progress={spoilers} onSelect={() => setSeries(s)} />)}
       </div>
       <div className="b-chapters" data-search={!!hits || undefined}>
         {!hits && <aside className="b-chapters__side" aria-label="Series and shortcuts">
-          {next ? (
-            <Link to={chapterRoute(next.id)} className="b-next" aria-label={`Next to read: ${SERIES[next.series].short}, chapter ${next.number}`}>
-              <span className="b-mono-sm b-accent">Next to read</span><SeriesBadge series={next.series} /><span className="b-small" style={{ flex: 1 }}>Chapter {next.number}</span><Icon name="arrow" size={13} />
-            </Link>
-          ) : null}
           {arcs.length > 1 && <nav className="bc-arcs" aria-label="Jump to a story arc">
             <h2 className="b-label b-muted">Story arcs</h2>
             {arcs.map(({ arc }) => (
@@ -144,22 +162,34 @@ export function BorutoChapters({ series: param }: { series?: ChapterSeries }) {
         </aside>}
 
         <section className="b-chapters__list" aria-label={hits ? 'Search results' : SERIES[series].name}>
+          <div className="bc-tools">
+            <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}>
+              <Icon name={savedOnly ? 'bookmarkFilled' : 'bookmark'} size={16} /> Saved {bookmarks.length || ''}
+            </button>
+            <div role="group" aria-label="Chapter layout">
+              {[false, true].map(grid => (
+                <button key={String(grid)} type="button" aria-pressed={gallery === grid} onClick={() => changeLayout(grid)}>
+                  <span className={grid ? 'bc-gridglyph' : 'bc-linesglyph'} aria-hidden="true" />{grid ? 'Gallery' : 'List'}
+                </button>
+              ))}
+            </div>
+          </div>
           {hits ? (
             hits.length ? (
               <>
-                <p className="b-label b-muted" role="status">{hits.length} {hits.length === 1 ? 'result' : 'results'} across both series</p>
-                <ul className="b-chlines">{hits.map((h) => <li key={h.chapter.id}><ChapterLine chapter={h.chapter} progress={spoilers} /></li>)}</ul>
+                <p className="b-label b-muted" role="status">{hits.length} {hits.length === 1 ? 'result' : 'results'} {savedOnly ? 'in saved chapters' : 'across both series'}</p>
+                <ul className="bc-books">{hits.map(ch => <ChapterRow key={ch.id} chapter={ch} progress={spoilers} badge />)}</ul>
               </>
-            ) : <BEmpty kanji="無" title="No chapter matches" body="Search by number (in both series) or by the title of a chapter you have read. Titles beyond your progress are never searched." />
+            ) : savedOnly ? <BEmpty kanji="章" title="No saved chapters here" body="Use the bookmark beside a chapter to save it. Turn off Saved to browse the full library." /> : <BEmpty kanji="無" title="No chapter matches" body="Search by number (in both series) or by the title of a chapter you have read. Titles beyond your progress are never searched." />
           ) : (
             <>
               {arcs.map(({ arc, index, chapters }) => (
                 <section key={arc.id} className="b-arcblock" id={arc.id} tabIndex={-1} aria-label={arcLabel(arc, spoilers)}>
                   <ArcHeader arc={arc} index={index} progress={spoilers} />
-                  <ul className="b-chlines b-chlines--cols">{chapters.map((ch) => <li key={ch.id}><ChapterRow chapter={ch} progress={spoilers} /></li>)}</ul>
+                  <ul className="bc-books">{chapters.map((ch) => <ChapterRow key={ch.id} chapter={ch} progress={spoilers} />)}</ul>
                 </section>
               ))}
-              {loose.length ? <ul className="b-chlines b-chlines--cols">{loose.map((ch) => <li key={ch.id}><ChapterRow chapter={ch} progress={spoilers} /></li>)}</ul> : null}
+              {loose.length ? <ul className="bc-books">{loose.map((ch) => <ChapterRow key={ch.id} chapter={ch} progress={spoilers} />)}</ul> : null}
             </>
           )}
         </section>
@@ -168,19 +198,12 @@ export function BorutoChapters({ series: param }: { series?: ChapterSeries }) {
   );
 }
 
-function nextUnread(series: ChapterSeries, p: BorutoProgress): BorutoChapter | undefined {
-  if (!p.protection) return undefined;
-  const at = readThrough(series, p);
-  return chaptersOf(series).find((c) => c.number === at + 1);
-}
-
 const SeriesTab = memo(function SeriesTab({ series, selected, progress, onSelect }: { series: ChapterSeries; selected: boolean; progress: BorutoProgress; onSelect: () => void }) {
   const s = SERIES[series];
   const at = readThrough(series, progress);
-  const share = Math.min(1, at / s.total);
   const period = series === 'manga' ? 'new-generation' : 'two-blue-vortex';
   const art = at > 0 && eraEntries().find((e) => e.era === period && isVisible(e, progress));
-  const status = !progress.protection ? 'Protection off' : at ? `Read through chapter ${at}` : 'Not started';
+  const status = !progress.protection ? 'Protection off' : at ? `Spoilers hidden after chapter ${at}` : 'Spoiler protection on';
   return (
     <button type="button" aria-pressed={selected} className="bc-series__book" data-series={series} onClick={onSelect}
       aria-label={`${s.name}, ${s.total} chapters. ${status}`}>
@@ -191,7 +214,6 @@ const SeriesTab = memo(function SeriesTab({ series, selected, progress, onSelect
         <strong>{s.short}</strong>
         <span className="bc-series__where">{status}</span>
       </span>
-      {progress.protection && <span className="b-meter" aria-hidden="true"><span style={{ width: `${share * 100}%` }} /></span>}
     </button>
   );
 });
@@ -208,28 +230,39 @@ const ArcHeader = memo(function ArcHeader({ arc, index, progress }: { arc: Chapt
   );
 });
 
-const ChapterRow = memo(function ChapterRow({ chapter, progress }: { chapter: BorutoChapter; progress: BorutoProgress }) {
+const ChapterRow = memo(function ChapterRow({ chapter, progress, badge }: { chapter: BorutoChapter; progress: BorutoProgress; badge?: boolean }) {
   const reached = isChapterReached(chapter.series, chapter.number, progress);
-  if (!reached) return (
-    <Link to={chapterRoute(chapter.id)} className="b-chline bc-pending"
-      aria-label={`${SERIES[chapter.series].short}, chapter ${chapter.number}, beyond your progress`}>
-      <Icon name="lock" size={14} /><span>Chapter {chapter.number}</span><Icon name="arrow" size={13} className="b-row__go" />
-    </Link>
+  const saved = useBoruto(s => s.chapterBookmarks.includes(chapter.id));
+  const toggle = useBoruto(s => s.toggleChapterBookmark);
+  const label = SERIES[chapter.series].code + ' chapter ' + chapter.number;
+  return (
+    <li className="bc-item" data-series={chapter.series}>
+      <Link to={chapterRoute(chapter.id)} className="bc-open" aria-label={label + (reached ? ', ' + chapter.title : ', title hidden')}>
+        <ChapterThumbnail chapter={chapter} progress={progress} lazy />
+        <span className="bc-identity">
+          <span className="b-mono-sm">{badge && <SeriesBadge series={chapter.series} />} Chapter {String(chapter.number).padStart(2, '0')}</span>
+          <span className="bc-title">{reached ? chapter.title : 'Title hidden'}</span>
+        </span>
+        <Icon name="arrow" size={16} className="bc-go" />
+      </Link>
+      <button type="button" className="bc-save" aria-label={'Bookmark ' + label} aria-pressed={saved} onClick={() => toggle(chapter.id)}>
+        <Icon name={saved ? 'bookmarkFilled' : 'bookmark'} size={16} />
+      </button>
+    </li>
   );
-  const n = citationsOf(chapter.series, chapter.number, progress).shown.length;
-  return <ChapterLine chapter={chapter} progress={progress} dense badge={false} trailing={n ? `${n} ${n === 1 ? 'ref' : 'refs'}` : undefined} />;
 });
 
 function Recent({ ids, progress }: { ids: string[]; progress: BorutoProgress }) {
-  const list = ids.map(chapterById).filter((x): x is BorutoChapter => !!x).slice(0, 6);
+  const list = ids.map(chapterById).filter((x): x is BorutoChapter => !!x && isChapterReached(x.series, x.number, progress)).slice(0, 6);
   if (!list.length) return null;
   return (
     <section className="bc-recent" aria-labelledby="b-recent-ch">
-      <h2 className="b-label b-muted" id="b-recent-ch">Recent</h2>
-      <div className="b-chips">
-        {list.map((ch) => (
-          <Link key={ch.id} to={chapterRoute(ch.id)} className="b-chip" aria-label={`${SERIES[ch.series].short}, chapter ${ch.number}`}>
-            <SeriesBadge series={ch.series} /><span>{ch.number}</span>{!isChapterReached(ch.series, ch.number, progress) ? <Icon name="lock" size={10} /> : null}
+      <h2 className="b-label b-muted" id="b-recent-ch">Recently opened</h2>
+      <div className="bc-history">
+        {list.map(ch => (
+          <Link key={ch.id} to={chapterRoute(ch.id)} className="bc-return" title={ch.title}>
+            <ChapterThumbnail chapter={ch} progress={progress} />
+            <span><span className="b-mono-sm b-accent">{SERIES[ch.series].code} {ch.number}</span>{ch.title}</span>
           </Link>
         ))}
       </div>

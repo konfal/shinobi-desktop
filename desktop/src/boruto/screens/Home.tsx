@@ -1,3 +1,4 @@
+import { ChapterDiscovery } from '../chapters/Discovery';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { HomeNews } from '../../screens/News';
@@ -70,6 +71,7 @@ export function BorutoHome() {
       </header>
 
       <Hero entries={hero} />
+      <ChapterDiscovery />
 
       {showSetup ? (
         <Link to={b({ screen: 'spoilers' })} className="b-setup" aria-description={`${lockedTotal} entries are hidden until you say how far you are`}>

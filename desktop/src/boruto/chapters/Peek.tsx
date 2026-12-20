@@ -1,3 +1,4 @@
+import { ChapterThumbnail } from './Discovery';
 import { createContext, memo, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import {
@@ -62,7 +63,7 @@ function PeekPanel({ req, onClose }: { req: PeekRequest | null; onClose: () => v
                 <span className="b-small" data-series={ref.series}>{SERIES[ref.series].short} · {isRange(ref) ? `chapters ${ref.from}–${refEnd(ref)}` : `chapter ${ref.from}`}</span>
               </div>
               {ref.precision === 'volume' ? <p className="b-small b-muted">Placed by volume: the development is somewhere in these chapters; the sources do not say which one.</p> : null}
-              <ul className="b-chlines">{chapters.map((ch) => <li key={ch.id}><ChapterLine chapter={ch} progress={progress} onOpen={() => go(ch.id)} dense badge={false} /></li>)}</ul>
+              <ul className="b-chlines">{chapters.map((ch) => <li key={ch.id}><ChapterLine chapter={ch} progress={progress} onOpen={() => go(ch.id)} dense={!single} badge={false} /></li>)}</ul>
             </section>
           ))}
           {single ? (
@@ -95,6 +96,7 @@ export const ChapterLine = memo(function ChapterLine({ chapter, progress, onOpen
   const label = `${s.short}, chapter ${chapter.number}${reached ? `, ${chapter.title}` : ', beyond your progress'}`;
   const body = (
     <>
+      {!dense && <ChapterThumbnail chapter={chapter} progress={progress} />}
       {badge ? <SeriesBadge series={chapter.series} /> : null}
       <span className="b-chline__num">{chapter.number}</span>
       <span className="b-chline__text">

@@ -1,3 +1,4 @@
+import { recordById } from './recordById';
 import { createContext, memo, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
 import { momentFrame, storyPictures } from '@/boruto/content/chapters/momentFrame';
@@ -101,11 +102,7 @@ const Moment = memo(function Moment({ m, total, prompt }: { m: MomentView; total
 /* Pictures and diagrams                                               */
 /* ------------------------------------------------------------------ */
 
-let recordIndex: { from: readonly ImageRecord[]; map: Map<string, ImageRecord> } | null = null;
-function recordById(id: string, all: readonly ImageRecord[] = imageRecords()): ImageRecord | undefined {
-  if (recordIndex?.from !== all) recordIndex = { from: all, map: new Map(all.map((r) => [r.id, r])) };
-  return recordIndex.map.get(id);
-}
+
 
 /** Whether an image visual has a usable picture in the registry; the story leaves out slots that have none (as on the phone). */
 export function hasPicture(v: MomentVisualView): boolean {

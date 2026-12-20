@@ -1,7 +1,8 @@
+import { ChapterDiscovery } from '../chapters/Discovery';
 import { useEffect, useMemo, useState } from 'react';
 
 import { BORUTO_CATALOGUE } from '@/boruto/content/catalogue';
-import { searchChapters } from '@/boruto/content/chapters';
+import { chapterMatches, libraryQuery } from '@/boruto/content/chapters/discovery';
 import { archive, CATEGORY_LABEL, CONTENT_CATEGORIES, openEntry as visibleEntry, searchBoruto, SOURCE_LABEL, type ContentCategory } from '@/boruto/content/repository';
 import type { BorutoEntry, BorutoSource } from '@/boruto/content/schema';
 import { BORUTO_LIMITS, describeBorutoProgress, MANGA_VOLUMES, volumeOf } from '@/boruto/content/spoilers';
@@ -44,13 +45,15 @@ export function BorutoSearch({ initial }: { initial?: string }) {
   const recent = useBoruto((s) => s.recentSearches);
   const pushSearch = useBoruto((s) => s.pushSearch);
   const narutoProgress = useUser((s) => s.progress);
-  const [q, setQ] = useState(initial ?? '');
-  const [category, setCategory] = useState<ContentCategory | undefined>();
-  const [source, setSource] = useState<BorutoSource | undefined>();
-  const [both, setBoth] = useState(false);
+  const [q, setQ] = useState<string>(() => history.state?.borutoSearch?.q ?? initial ?? '');
+  const [category, setCategory] = useState<ContentCategory | undefined>(() => history.state?.borutoSearch?.category);
+  const [source, setSource] = useState<BorutoSource | undefined>(() => history.state?.borutoSearch?.source);
+  const [both, setBoth] = useState<boolean>(() => history.state?.borutoSearch?.both ?? false);
 
   const hits = useMemo(() => searchBoruto(q, spoilers, { category, source }), [q, spoilers, category, source]);
-  const chapters = useMemo(() => (category || source === 'anime' ? [] : searchChapters(q, spoilers, 6).filter((h) => !source || h.chapter.series === source)), [q, spoilers, category, source]);
+  const allowChapters = !category && (!source || source === 'manga' || source === 'tbv');
+  const showLibrary = allowChapters && libraryQuery(q);
+  const chapters = useMemo(() => allowChapters ? chapterMatches(q, spoilers, source) : [], [q, spoilers, allowChapters, source]);
   const naruto = useMemo(() => {
     if (!both || q.trim().length < 2) return [];
     const shared = new Set(hits.filter((h) => h.entry.canonical).map((h) => `${h.entry.canonical!.kind}:${h.entry.canonical!.id}`));
@@ -59,7 +62,11 @@ export function BorutoSearch({ initial }: { initial?: string }) {
   const typed = !!q.trim();
 
   return (
-    <div className="b-page b-page--reading">
+    <div className="b-page b-page--reading" onClickCapture={e => {
+      if (e.target instanceof Element && e.target.closest('a')) {
+        history.replaceState({ ...history.state, borutoSearch: { q, category, source, both } }, '');
+      }
+    }}>
       <PageHead eyebrow="Search · 検索" title="Boruto universe">
         <SearchField value={q} onChange={setQ} onSubmit={() => pushSearch(q)} autoFocus placeholder="Kawaki, Karma, カワキ, chapter 12…" label="Search the Boruto universe" />
         <div className="b-chips" role="group" aria-label="Narrow the search">
@@ -81,6 +88,7 @@ export function BorutoSearch({ initial }: { initial?: string }) {
       ) : (
         <div className="b-searchcols" data-both={both || undefined} role="status" aria-live="polite">
           <div className="b-stack" style={{ gap: 28 }}>
+            {showLibrary && <ChapterDiscovery compact />}
             {chapters.length ? (
               <section className="b-stack" aria-label={`Manga chapters, ${chapters.length}`}>
                 <h2 className="b-label b-muted">Manga chapters · {chapters.length}</h2>
@@ -94,7 +102,7 @@ export function BorutoSearch({ initial }: { initial?: string }) {
                   {hits.map((h) => <EntryRow key={h.entry.id} entry={h.entry} note={h.matched !== h.entry.name ? `Matched “${h.matched}”` : undefined} />)}
                 </div>
               </section>
-            ) : chapters.length ? null : (
+            ) : chapters.length || showLibrary ? null : (
               <BEmpty kanji="無" title="No Boruto entries match" body={both ? 'Nothing at your progress. See the Naruto results, if any.' : 'Try another spelling, or search both universes.'}
                 action={both ? undefined : { label: 'Search both universes', onClick: () => setBoth(true) }} />
             )}

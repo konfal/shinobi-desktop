@@ -1,3 +1,6 @@
+import { ChapterDiscovery } from '../chapters/Discovery';
+import { chapterMatches, libraryQuery } from '@/boruto/content/chapters/discovery';
+import { ChapterLine } from '../chapters/Peek';
 import { useMemo, useState } from 'react';
 
 import { CATEGORY_META } from '@/boruto/explore/categoryMeta';
@@ -24,7 +27,7 @@ const b = (page: Extract<Route, { name: 'boruto' }>['page']): Route => ({ name: 
 export function BorutoExplore() {
   const spoilers = useBoruto((s) => s.spoilers);
   const pushSearch = useBoruto((s) => s.pushSearch);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState<string>(() => history.state?.borutoExplore ?? '');
 
   const counts = useMemo(() => Object.fromEntries(ARCHIVE_CATEGORIES.map((k) => {
     const r = archive({ category: k }, spoilers);
@@ -32,23 +35,31 @@ export function BorutoExplore() {
   })) as Record<ArchiveCategory, { open: number; locked: number }>, [spoilers]);
   const total = ARCHIVE_CATEGORIES.reduce((n, k) => n + counts[k].open, 0);
   const groups = useMemo(() => (query.trim() ? searchGrouped(query, spoilers) : null), [query, spoilers]);
+  const chapters = useMemo(() => chapterMatches(query, spoilers), [query, spoilers]);
 
   return (
-    <div className="b-page b-page--narrow">
+    <div className="b-page b-page--narrow" onClickCapture={e => {
+      if (e.target instanceof Element && e.target.closest('a')) {
+        history.replaceState({ ...history.state, borutoExplore: query }, '');
+      }
+    }}>
       <PageHead eyebrow="Archive · 記録庫" title="Explore" lead={`${total} entries across ${ARCHIVE_CATEGORIES.length} archives, at your progress.`}>
         <SearchField value={query} onChange={setQuery} onSubmit={() => pushSearch(query)} autoFocus
-          placeholder="Search the encyclopedia — names, aliases, 日本語" label="Search the whole Boruto encyclopedia" />
+          placeholder="Search names, aliases, chapters…" label="Search the whole Boruto encyclopedia" />
       </PageHead>
 
       {groups ? (
         <section aria-label="Search results" className="b-stack" style={{ gap: 28 }}>
-          {groups.length ? groups.map((g) => <ResultGroup key={g.category} group={g} query={query} onOpen={() => pushSearch(query)} />) : (
+          {libraryQuery(query) && <ChapterDiscovery compact />}
+          {chapters.length > 0 && <ul className="b-chlines">{chapters.map(({ chapter }) => <li key={chapter.id} onClickCapture={() => pushSearch(query)}><ChapterLine chapter={chapter} progress={spoilers} /></li>)}</ul>}
+          {groups.length ? groups.map((g) => <ResultGroup key={g.category} group={g} query={query} onOpen={() => pushSearch(query)} />) : chapters.length || libraryQuery(query) ? null : (
             <BEmpty kanji="探" title="Nothing matches" body="Try another spelling, a nickname or the Japanese name. Entries beyond your progress are never searched."
               action={{ label: 'Spoiler settings', to: b({ screen: 'spoilers' }) }} />
           )}
         </section>
       ) : (
         <>
+          <ChapterDiscovery compact />
           <section aria-labelledby="b-index">
             <div className="b-indexhead"><h2 className="b-label b-muted" id="b-index">Index</h2><span className="b-mono-sm b-faint">索引</span></div>
             <ol className="b-index">
@@ -75,15 +86,10 @@ export function BorutoExplore() {
               })}
             </ol>
           </section>
-          <div className="b-grid b-grid--two">
+          <div className="b-grid">
             <Link to={b({ screen: 'chronicle' })} className="b-powers" aria-label="Open the Chronicle, the Boruto timeline">
               <ArchiveEmblem category="events" size={40} />
               <span className="b-setup__text"><span className="b-strong">Looking for when, rather than what?</span><span className="b-small b-muted">The Chronicle tells the story in order, era by era.</span></span>
-              <Icon name="arrow" size={16} className="b-accent" />
-            </Link>
-            <Link to={b({ screen: 'chapters' })} className="b-powers" aria-label="Open the manga chapters of both Boruto series">
-              <span className="b-chaptermark" aria-hidden="true">章</span>
-              <span className="b-setup__text"><span className="b-strong">Manga chapters</span><span className="b-small b-muted">Naruto Next Generations and Two Blue Vortex, and what each chapter is cited for.</span></span>
               <Icon name="arrow" size={16} className="b-accent" />
             </Link>
           </div>
