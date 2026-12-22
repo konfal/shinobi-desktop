@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import { persistStorage } from '@/services/storage/persist';
-import { feedSchema, mergeEdition } from './contract.ts';
+import { mergeEdition, readFeed } from './contract.ts';
 import { edition, type Story } from './edition.ts';
 
 export const studioAddress = 'http://127.0.0.1:4769';
@@ -21,6 +21,10 @@ const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const connected = !previewUrl && process.env.EXPO_PUBLIC_PRESS_ENABLED === 'true' && Boolean(url && key);
 const cache = 'shinobi-press-feed-v1:' + (previewUrl || url || 'local');
+/** The news server can also send alerts. Off until Firebase and the push worker are set up. */
+export const serverAlerts = connected && process.env.EXPO_PUBLIC_PRESS_PUSH === 'true';
+/** Whether news, date and chapter alerts can reach this build at all. */
+export const canPush = serverAlerts || Boolean(previewUrl);
 export const artUrl = (s: Story) => s.image
   ? (previewUrl ? previewUrl + '/photos/' : url + '/storage/v1/object/public/press-art/') + s.image : undefined;
 
@@ -38,7 +42,7 @@ let previous = '';
 async function load() {
   const update = (json: string, status: FeedState['status']) => {
     if (previous !== json) {
-      const feed = feedSchema.parse(JSON.parse(json));
+      const feed = readFeed(JSON.parse(json));
       previous = json;
       useFeed.setState({ stories: mergeEdition(feed), status });
     } else if (useFeed.getState().status !== status) useFeed.setState({ status });

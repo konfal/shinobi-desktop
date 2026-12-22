@@ -18,6 +18,6 @@ Full artwork stays intact. The small Jump Festa view shows the two outer edges s
 
 ## Updating the edition
 
-Add a story to src/features/news/edition.ts in descending publication order. Use a unique id for each announcement and reuse the topic for later developments. Keep the public copy safe even for readers at the beginning of the series. Use the presentation function for protected text and artwork. Supply the actual known date precision for the calendar (year, month or day).
+Add a story to src/features/news/edition.ts in descending publication order. Use a unique id for each announcement and reuse the topic for later developments. Give each event an id, and a time zone when the date belongs to one country. Add `after` wording for any story that mentions an exact date. Keep the public copy safe even for readers at the beginning of the series. Use the presentation function for protected text and artwork. Supply the actual known date precision for the calendar (year, month or day).
 
 Register new art in both HomeNews.tsx and desktop/src/screens/News.tsx and in the standalone desktop shared asset manifest. Sync the shared model and artwork to the desktop project. Run the edition, navigation and desktop route tests before shipping. Changes ship with the application. Bookmarks, followed topics and read history stay on the device. Following alone does not grant notification permission. File Boruto stories explicitly in the Boruto edition. Each world has its own follows, reading history, saved stories and alert choices.

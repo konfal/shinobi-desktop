@@ -32,6 +32,9 @@ jobs:
     env:
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      # Live SHINOBI Press news, and news alerts while the app is running (it checks the feed itself, no push service).
+      EXPO_PUBLIC_PRESS_ENABLED: 'true'
+      EXPO_PUBLIC_PRESS_PUSH: 'true'
     steps:
       - uses: actions/checkout@v4
 

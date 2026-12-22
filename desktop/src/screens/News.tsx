@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 
 import { FollowButton, PreferencesButton } from './PressControls';
 
-import { byId, dateLabel, fresh, homeStories, officialSource, publisher, selectStories, storyText, storyWorld, tabs, upcoming, type Artwork, type Story, type Tab, type World } from '@/features/news/edition';
+import { byId, eventWhen, fresh, homeStories, officialSource, postedLabel, publisher, selectStories, storyText, storyWorld, tabs, type Artwork, type Story, type Tab, type World } from '@/features/news/edition';
+import { ahead, calendar, stateLabels, type StoryView } from '@/features/news/events';
 import { artUrl, previewUrl, useFeed } from '@/features/news/feed';
 import { readKey } from '@/features/news/contract';
-import { useNews, usePresentation, useToday } from '@/features/news/store';
+import { useNews, usePresentation, useStories, useToday } from '@/features/news/store';
 import { useUniverse } from '@/universe/store';
 
 import team from '../../../assets/news/team-seven.webp?url';
@@ -51,14 +52,16 @@ function Category({ story }: { story: Story }) {
     ? <strong className="press-tbv">TBV · {story.category}</strong> : <>{story.category}</>;
 }
 
-function StoryCard({ story, hero = false }: { story: Story; hero?: boolean }) {
+const byline = (story: StoryView, year = true) => [stateLabels[story.state], postedLabel(story, year)].filter(Boolean).join(' · ');
+
+function StoryCard({ story, hero = false }: { story: StoryView; hero?: boolean }) {
   return (
     <Link to={{ name: 'news', id: story.id }} className={hero ? 'press-lead' : 'press-row'}>
       <Art story={story} thumb={!hero} />
       <span className="press-copy">
-        <span className="press-category"><Category story={story} /> <span>· {hero ? (officialSource(story) ? 'Official' : 'News') : dateLabel(story.date, false)}</span></span>
+        <span className="press-category"><Category story={story} /> <span>· {hero ? (officialSource(story) ? 'Official' : 'News') : byline(story, false)}</span></span>
         <span className={hero ? 'heading' : 'subheading'}>{storyText(hero ? story.title : story.short)}</span>
-        {hero && <span className="caption secondary">{publisher(story)} · {dateLabel(story.date)}</span>}
+        {hero && <span className="caption secondary">{publisher(story)} · {byline(story)}</span>}
       </span>
       {!hero && <Icon name="arrow" size={16} />}
     </Link>
@@ -66,8 +69,8 @@ function StoryCard({ story, hero = false }: { story: Story; hero?: boolean }) {
 }
 
 export function HomeNews({ world }: { world: World }) {
-  const [lead, second] = homeStories(world, useFeed(s => s.stories));
   const day = useToday();
+  const [lead, second] = homeStories(world, useStories(), day);
   if (!lead) return null;
   return (
     <section className="press-home" aria-label={world === 'boruto' ? 'Boruto news' : 'Latest news'}>
@@ -82,28 +85,37 @@ export function HomeNews({ world }: { world: World }) {
   );
 }
 
-function Calendar({ world }: { world: World }) {
-  const day = useToday();
-  const events = upcoming(day, useFeed(s => s.stories), world);
+function Dates({ world, title, kanji, items, empty }: { world: World; title: string; kanji: string; items: StoryView[]; empty?: string }) {
+  if (!items.length && !empty) return null;
+  return <>
+    {world === 'boruto' ? <BorutoHeading kanji={kanji} title={title} /> : <SectionHeader kanji={kanji} title={title} />}
+    {items.map(s => (
+      <div className="press-date" key={s.id}>
+        <Link to={{ name: 'news', id: s.id }}>
+          <Art story={s} thumb />
+          <span className="press-copy">
+            <span className="press-category">{eventWhen(s)}</span>
+            <span className="subheading">{storyText(s.event.label)}</span>
+            <span className="caption secondary">{s.event.detail}</span>
+          </span>
+        </Link>
+        {(ahead(s.state) || s.state === 'postponed') && <FollowButton small story={s} />}
+      </div>
+    ))}
+    {!items.length && <p className="caption secondary">{empty}</p>}
+  </>;
+}
+
+/** The full calendar has its own tab. Beside the lead story, only what is ahead or has changed. */
+function Calendar({ world, full = false }: { world: World; full?: boolean }) {
+  const dates = calendar(world, useStories(), useToday());
   return (
     <section className="press-dates">
-      {world === 'boruto' ? <BorutoHeading kanji="予定" title="Coming up" /> : <SectionHeader kanji="予定" title="Coming up" />}
-      {events.map(s => {
-        return (
-          <div className="press-date" key={s.id}>
-            <Link to={{ name: 'news', id: s.id }}>
-              <Art story={s} thumb />
-              <span className="press-copy">
-                <span className="press-category">{dateLabel(s.event.date)}</span>
-                <span className="subheading">{storyText(s.event.label)}</span>
-                <span className="caption secondary">{s.event.detail}</span>
-              </span>
-            </Link>
-            <FollowButton small story={s} />
-          </div>
-        );
-      })}
-      <p className="caption secondary">{events.length ? 'Use the bell to follow a topic and choose your alerts.' : 'No upcoming dates have been announced.'}</p>
+      <Dates world={world} title="On now" kanji="今" items={dates.now} />
+      <Dates world={world} title="Coming up" kanji="予定" items={dates.soon} empty="No upcoming dates have been announced." />
+      <Dates world={world} title="Date changes" kanji="変更" items={dates.changed} />
+      {full && <Dates world={world} title="Released" kanji="済" items={dates.released} />}
+      <p className="caption secondary">Use the bell to follow a topic and choose your alerts.</p>
     </section>
   );
 }
@@ -119,7 +131,7 @@ function EditionScreen({ world, id }: { world:World; id?:string }) {
   const [tab, setTab] = useState<Tab>('Latest');
   const [query, setQuery] = useState('');
   function select(next: Tab) { setTab(next); setQuery(''); }
-  const feed = useFeed(s => s.stories);
+  const feed = useStories();
   const stories = selectStories(world, tab, query, library, feed);
   const lead = tab === 'Latest' && !query.trim() ? stories[0] : undefined;
   const story = byId(id, feed, world);
@@ -145,7 +157,7 @@ function EditionScreen({ world, id }: { world:World; id?:string }) {
           {t !== 'Latest' && <Icon name={t === 'Saved' ? 'bookmark' : t === 'Calendar' ? 'calendar' : 'bell'} size={16} />}{t}
         </button>)}
       </nav>
-      {tab === 'Calendar' ? <Calendar world={world} /> : <>
+      {tab === 'Calendar' ? <Calendar world={world} full /> : <>
         {lead && <div className="press-grid"><StoryCard story={lead} hero /><Calendar world={world} /></div>}
         <section>
           {lead && (world === 'boruto' ? <BorutoHeading index="01" kanji="最新" title="More stories" /> : <SectionHeader index="01" kanji="最新" title="More stories" />)}
@@ -163,11 +175,12 @@ function EditionScreen({ world, id }: { world:World; id?:string }) {
   );
 }
 
-function Reader({ story }: { story: Story }) {
+function Reader({ story }: { story: StoryView }) {
   const { context, hiddenContext } = usePresentation(story);
   const { saved, markRead, save } = useNews(storyWorld(story));
   const kept = saved.includes(story.id);
-  useEffect(() => { markRead(readKey(story)); }, [markRead, story]);
+  const key = readKey(story);
+  useEffect(() => { markRead(key); }, [markRead, key]);
   return (
     <article className="page press-page">
       <Link to={{ name: 'news' }} className="press-link"><Icon name="back" size={16} /> All news</Link>
@@ -175,7 +188,12 @@ function Reader({ story }: { story: Story }) {
         <div className="press-reader">
           <div className="press-category"><Category story={story} /> · {officialSource(story) ? 'Official' : 'News'}</div>
           <h1 className="title">{storyText(story.title)}</h1>
-          <div className="small secondary">{publisher(story)} · {dateLabel(story.date)}</div>
+          <div className="small secondary">{publisher(story)} · {postedLabel(story)}</div>
+          {!!story.event.date && !!(stateLabels[story.state] || story.update || story.event.was?.length) && <div className="press-box">
+            <div className="press-category">{eventWhen(story)}</div>
+            <strong>{story.event.label}</strong>
+            {story.update && <Link className="press-link" to={{ name: 'news', id: story.update }}><Icon name="arrow" size={16} />Read the update</Link>}
+          </div>}
           <Art story={story} />
           {story.paragraphs.map((p,i) => <p key={i}>{p}</p>)}
           {context && <div className="press-box"><h2 className="subheading">Where it fits</h2><p>{context}</p></div>}

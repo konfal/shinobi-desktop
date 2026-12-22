@@ -3,13 +3,13 @@ import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 
 import { useBoruto } from '@/boruto/store';
-import { readKey } from '@/features/news/contract';
-import { localDay, storiesFor, storyWorld, type Story, type World } from '@/features/news/edition';
-import { connected, pairingKey, previewUrl, studioAddress, refreshPress, useFeed, usePressSync } from '@/features/news/feed';
-import { hourLabel, interests, interestsFor, matches, notificationText, options, quietAt, reminders, topicKinds, type Option } from '@/features/news/preferences';
+import { storyWorld, type Story, type World } from '@/features/news/edition';
+import { exactDate } from '@/features/news/events';
+import { canPush, pairingKey, previewUrl, studioAddress, refreshPress, useFeed, usePressSync } from '@/features/news/feed';
+import { alertKey, defaultKinds, hourLabel, interests, interestsFor, isLocal, matches, notificationText, optionDetail, options, quietAt, reminders, topicKinds, type Option, type ReminderKind } from '@/features/news/preferences';
 import { borutoAccess } from '@/universe/access';
 import { useUniverse } from '@/universe/store';
-import { libraryFor, useNews } from '@/features/news/store';
+import { libraryFor, useNews, useStories } from '@/features/news/store';
 import { useUser } from '@/store/user';
 
 import { inTauri } from '../platform/window';
@@ -87,14 +87,14 @@ function Switch({ label, on, change, disabled, detail }: {
 
 const denied = 'Allow SHINOBI notifications in system settings, or follow silently.';
 const explanation = !inTauri() ? 'Browser preview shows alerts inside SHINOBI. Install the desktop app for system notifications.'
-  : !connected && !previewUrl ? 'Reminders work while SHINOBI is running.'
+  : !canPush ? 'Reminders work while SHINOBI is running.'
   : 'Receive notifications on this computer while SHINOBI is running.';
 
 function TopicPanel({ story }: {story:Story}) {
   const world = storyWorld(story);
   const { prefs, configure, setTopic, followed } = useNews(world);
   const following = followed.includes(story.topic);
-  const [values,set] = useState<Option[]>(following ? topicKinds(prefs,story.topic) : ['date','news']);
+  const [values,set] = useState<Option[]>(following ? topicKinds(prefs,story.topic) : defaultKinds(canPush));
   const [error,setError] = useState(false);
   const [busy,wait] = useState(false);
   async function save(kinds: Option[], follow=true) {
@@ -102,7 +102,6 @@ function TopicPanel({ story }: {story:Story}) {
     if (kinds.length) {
       wait(true);
       if (!await permission()) { wait(false); setError(true); return; }
-      if (world !== useUniverse.getState().session) return;
       if (!prefs.enabled) remember(world,{since:Date.now(),seen:[]});
       configure({enabled:true});
     }
@@ -114,8 +113,8 @@ function TopicPanel({ story }: {story:Story}) {
     <h3 className="heading">{story.topic}</h3>
     <p className="small secondary">Choose which updates reach this computer.</p>
     <div>{(Object.keys(options) as Option[]).filter(k=>k!=='chapter'||story.category==='Manga').map(k=>
-      <Switch key={k} label={options[k]} on={values.includes(k)} change={()=>set(toggle(values,k))}
-        detail={k==='reminder' ? (story.event.date.length===10 ? 'At 09:00 local time, outside quiet hours.' : 'Starts once a date is confirmed.') : undefined} />)}</div>
+      <Switch key={k} label={options[k]} on={values.includes(k) && (canPush || isLocal(k))} change={()=>set(toggle(values,k))}
+        disabled={!canPush && !isLocal(k)} detail={optionDetail(k, exactDate(story.event), canPush)} />)}</div>
     {error && <p role="alert">{denied}</p>}
     <Button disabled={busy} onClick={()=>void save(values)}>{!values.length ? 'Follow without alerts' : following ? 'Save preferences' : 'Enable notifications'}</Button>
     {!!values.length && <Button disabled={busy} variant="ghost" onClick={()=>void save([])}>Follow without alerts</Button>}
@@ -133,17 +132,17 @@ function SettingsPanel({ world }: { world:World }) {
   async function enable(enabled:boolean) {
     const ok = !enabled || await permission();
     setError(!ok);
-    if (world !== useUniverse.getState().session) return;
     if (ok && enabled) remember(world,{since:Date.now(),seen:[]});
     if (ok) configure({enabled});
   }
   return <div className="press-preferences" data-universe={world}>
     <div className="label">{world === 'boruto' ? 'BORUTO PRESS' : 'SHINOBI PRESS'}</div>
-    <p className="small secondary">Only {world === 'boruto' ? 'Boruto' : 'Naruto'} news reaches you here. Switching universes changes your alerts and keeps your choices separate.</p>
+    <p className="small secondary">Only {world === 'boruto' ? 'Boruto' : 'Naruto'} news is set here. Naruto and Boruto each have their own switch, and both can be on.</p>
     <div className="press-option-main"><Switch label="Desktop alerts" detail={explanation} on={prefs.enabled} change={on=>void enable(on)} /></div>
     {error && <p role="alert">{denied}</p>}
     <div className="label">Categories</div>
-    <div>{interestsFor(world).map(k=><Switch key={k} label={interests[k]} on={prefs.interests.includes(k)}
+    {!canPush && <p className="caption secondary">Category alerts are coming later. For now, use the bell on a story or date for reminders.</p>}
+    <div>{interestsFor(world).map(k=><Switch key={k} label={interests[k]} disabled={!canPush} on={canPush && prefs.interests.includes(k)}
       change={()=>configure({interests:toggle(prefs.interests,k)})} />)}</div>
     <div className="label">Privacy and timing</div>
     <div>
@@ -158,7 +157,9 @@ function SettingsPanel({ world }: { world:World }) {
   </div>;
 }
 
-interface Alert { id:string; title:string; body:string }
+interface Alert { world:World; id:string; title:string; body:string }
+const useNotice = create<{ notice:Alert|null }>(()=>({ notice:null }));
+const dismiss = () => useNotice.setState({ notice:null });
 const ledgerKey = (world: World) => 'shinobi-press-delivery-v1:' + (previewUrl || 'desktop') + (world === 'boruto' ? ':boruto' : '');
 type Ledger = { since:number; seen:string[] };
 const memory: Partial<Record<World, Ledger>> = {};
@@ -175,62 +176,96 @@ function remember(world:World,state:Ledger) {
   memory[world]=state;
   try { localStorage.setItem(ledgerKey(world),JSON.stringify(state)); } catch { /* Session only. */ }
 }
-async function systemAlert(world:World,{title,body}:Alert) {
-  if (!inTauri() || !document.hidden) return;
+async function systemAlert({world,title,body}:Alert) {
+  // A window can be visible and still sit behind another one.
+  if (!inTauri() || (!document.hidden && document.hasFocus())) return;
   try {
     const api = await import('@tauri-apps/plugin-notification');
-    if (await api.isPermissionGranted() && world === useUniverse.getState().session && libraryFor(world).getState().prefs.enabled) api.sendNotification({title,body});
+    if (await api.isPermissionGranted() && libraryFor(world).getState().prefs.enabled) api.sendNotification({title,body});
   } catch { /* The in-app alert is still available. */ }
 }
 
 export function PressRuntime() {
   usePressSync();
-  const world = useUniverse(s=>s.session);
-  return world ? <EditionRuntime key={world} world={world} /> : null;
+  const session = useUniverse(s=>s.session);
+  // Both universes can alert, whichever one is open.
+  return <>
+    <Watcher world="naruto" /><Watcher world="boruto" />
+    {session && <Toast />}
+    {session && <Panels key={session} world={session} />}
+  </>;
 }
 
-function EditionRuntime({ world }: { world:World }) {
-  // Remount when changing universes so an in-flight toast or editor cannot cross over.
+function Panels({ world }: { world:World }) {
+  // Remount when changing universes so an open editor cannot cross over.
   useEffect(() => close, []);
   const panel = usePanel(s => !s.panel || s.panel === 'settings' || storyWorld(s.panel) === world ? s.panel : null);
   const unlocked = useUser(s => world === 'naruto' || borutoAccess(s.progress).open);
-  const items = useFeed(s=>s.stories);
+  return createPortal(<SidePanel open={!!panel && (panel === 'settings' || unlocked)} onClose={close} title={panel==='settings'?'Notifications':'Topic notifications'}>
+    {panel==='settings' ? <SettingsPanel world={world} /> : panel ? <TopicPanel key={panel.id} story={panel} /> : null}
+  </SidePanel>,document.body);
+}
+
+function Toast() {
+  const notice = useNotice(s=>s.notice);
+  useEffect(()=>{
+    if (!notice) return;
+    const timer=window.setTimeout(dismiss,14000);
+    return ()=>window.clearTimeout(timer);
+  },[notice]);
+  if (!notice) return null;
+  return createPortal(<aside className="press-toast" role="status" data-universe={notice.world}>
+    <Icon name="bell" size={20} />
+    <button onClick={()=>{
+      const universe = useUniverse.getState();
+      if (universe.session !== notice.world) universe.choose(notice.world);
+      navigate({name:'news',id:notice.id||undefined}); close(); dismiss();
+    }}>
+      <strong className="subheading">{notice.title}</strong><span className="small secondary">{notice.body}</span>
+    </button>
+    <button className="icon-btn" aria-label="Dismiss notification" onClick={dismiss}><Icon name="close" size={16} /></button>
+  </aside>,document.body);
+}
+
+function Watcher({ world }: { world:World }) {
+  const unlocked = useUser(s => world === 'naruto' || borutoAccess(s.progress).open);
+  const items = useStories();
   const prefs = useNews(world, s=>s.prefs);
-  const [notice,setNotice] = useState<Alert | null>(null);
   const protectedNaruto = useUser(s => s.progress.mode !== 'full');
   const protectedBoruto = useBoruto(s=>s.spoilers.protection);
   const safe = prefs.safe || protectedNaruto || protectedBoruto;
   useEffect(()=>{
     function check() {
-      if (!libraryFor(world).persist.hasHydrated() || useUniverse.getState().session !== world) return;
+      if (!libraryFor(world).persist.hasHydrated()) return;
       if (!prefs.enabled || !unlocked) return;
       const state=ledger(world);
       const now=new Date();
       const seen=new Set(state.seen);
       const due:Alert[]=[];
       const quiet=quietAt(prefs,now.getHours());
-      const enqueue = (s:Story,key:string,at:number,selected:boolean,reminder=false) => {
+      const enqueue = (s:Story,key:string,at:number,selected:boolean,reminder?:ReminderKind) => {
         if (seen.has(key) || at>now.getTime()) return;
         if (selected && at>=state.since && now.getTime()-at<86400000) {
           if (quiet) return;
-          due.push({id:s.id,...notificationText(s,safe,reminder)});
+          due.push({world,id:s.id,...notificationText(s,safe,reminder)});
         }
         seen.add(key);
       };
-      for (const story of storiesFor(world,items)) {
-        if (story.revision && story.alert) enqueue(story,readKey(story),Date.parse(story.revision),matches(story,prefs,world));
+      for (const story of items) {
+        // An older story whose event has since changed must not alert with the old date.
+        if (storyWorld(story)===world && story.revision && story.alert && !story.update) enqueue(story,alertKey(story),Date.parse(story.revision),matches(story,prefs,world));
       }
       const start = new Date(now);
       start.setHours(0,0,0,0);
-      for (const r of reminders(items,prefs,localDay(now),start.getTime(),world)) {
-        enqueue(r.story,r.identifier,r.time.getTime(),true,true);
+      for (const r of reminders(items,prefs,start.getTime(),world)) {
+        enqueue(r.story,r.identifier,r.time.getTime(),true,r.kind);
       }
       if (!memory[world] || seen.size!==state.seen.length) remember(world,{since:state.since,seen:[...seen].slice(-1200)});
       if (due.length) {
         const first=due[0];
-        const shown=due.length===1 ? first : {id:'',title:world === 'boruto' ? 'Boruto Press' : 'SHINOBI Press',body:due.length+' new updates are ready to read.'};
-        setNotice(shown);
-        void systemAlert(world,shown);
+        const shown=due.length===1 ? first : {world,id:'',title:world === 'boruto' ? 'Boruto Press' : 'SHINOBI Press',body:due.length+' new updates are ready to read.'};
+        useNotice.setState({notice:shown});
+        void systemAlert(shown);
       }
     }
     const hydrated=libraryFor(world).persist.onFinishHydration(check);
@@ -240,21 +275,5 @@ function EditionRuntime({ world }: { world:World }) {
     document.addEventListener('visibilitychange',resume);
     return ()=>{ hydrated(); window.clearInterval(timer); document.removeEventListener('visibilitychange',resume); };
   },[items,prefs,safe,world,unlocked]);
-  useEffect(()=>{
-    if (!notice) return;
-    const timer=window.setTimeout(()=>setNotice(null),14000);
-    return ()=>window.clearTimeout(timer);
-  },[notice]);
-  return createPortal(<>
-    <SidePanel open={!!panel && (panel === 'settings' || unlocked)} onClose={close} title={panel==='settings'?'Notifications':'Topic notifications'}>
-      {panel==='settings' ? <SettingsPanel world={world} /> : panel ? <TopicPanel key={panel.id} story={panel} /> : null}
-    </SidePanel>
-    {prefs.enabled && unlocked && notice && <aside className="press-toast" role="status" data-universe={world}>
-      <Icon name="bell" size={20} />
-      <button onClick={()=>{ navigate({name:'news',id:notice.id||undefined}); close(); setNotice(null); }}>
-        <strong className="subheading">{notice.title}</strong><span className="small secondary">{notice.body}</span>
-      </button>
-      <button className="icon-btn" aria-label="Dismiss notification" onClick={()=>setNotice(null)}><Icon name="close" size={16} /></button>
-    </aside>}
-  </>,document.body);
+  return null;
 }

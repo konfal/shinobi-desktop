@@ -354,6 +354,7 @@ src/features/battles/store.ts
 src/features/battles/useBattles.ts
 src/features/news/contract.ts
 src/features/news/edition.ts
+src/features/news/events.ts
 src/features/news/feed.ts
 src/features/news/preferences.ts
 src/features/news/store.ts

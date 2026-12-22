@@ -4,10 +4,11 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { useBoruto } from '@/boruto/store';
 import { persistStorage } from '@/services/storage/persist';
-import { useUniverse } from '@/universe/store';
 import { useUser } from '@/store/user';
 import { changeTopic, defaults, type Preferences, type Option } from './preferences';
 import { localDay, presentation, type Library, type Story, type World } from './edition';
+import { createResolver, type StoryView } from './events';
+import { useFeed } from './feed';
 
 interface NewsStore extends Library {
   save: (id: string) => void;
@@ -43,11 +44,6 @@ export function useNews(world: World, select: (s: NewsStore) => unknown = identi
   return useStore(libraryFor(world), select);
 }
 
-// A device has one active notification profile, even between launches.
-const lastWorld = (s: ReturnType<typeof useUniverse.getState>) => s.session ?? s.preferred ?? 'naruto';
-export const activeWorld = () => lastWorld(useUniverse.getState());
-export const usePressWorld = () => useUniverse(lastWorld);
-
 export function usePresentation(story: Story) {
   const progress = useUser(s => s.progress);
   const spoilers = useBoruto(s => s.spoilers);
@@ -61,4 +57,16 @@ export function useToday() {
     return () => clearInterval(timer);
   }, []);
   return day;
+}
+
+const resolve = createResolver();
+/** Every reading surface uses this: the feed as it stands at this minute. */
+export function useStories(): readonly StoryView[] {
+  const stories = useFeed(s => s.stories);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  return resolve(stories, now);
 }

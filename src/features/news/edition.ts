@@ -2,6 +2,9 @@ import { borutoAccess } from '../../universe/access.ts';
 import type { ReaderProgress } from '../../database/types.ts';
 import { isRevealed } from '../spoilers/spoilers.ts';
 import { isBorutoRevealed, type BorutoProgress } from '../../boruto/content/spoilers.ts';
+import { daysSince, onHome, storyDay, type PressEvent, type StoryView } from './events.ts';
+
+export { localDay } from './events.ts';
 
 export type World = 'naruto' | 'boruto';
 export type Artwork = 'team-seven' | 'cards' | 'stage' | 'festa' | 'volume' | 'vortex' | 'anniversary' | 'english' | 'figure';
@@ -26,7 +29,11 @@ export interface Story {
   source: string;
   sourceLabel: string;
   related: { label: string; href: string }[];
-  event: { date: string; label: string; detail: string };
+  event: PressEvent;
+  /** Day of the last change of substance. Corrections leave it alone. */
+  updated?: string;
+  /** Wording that replaces the original once the event has happened. */
+  after?: { title: string; short: string; paragraphs?: string[] };
 }
 
 const official = 'https://naruto-official.com/en/news/01_';
@@ -36,7 +43,8 @@ const boruto = { label: 'Boruto chapters', href: '/boruto/chapters' };
 const chronicle = { label: 'Boruto Chronicle', href: '/boruto/chronicle' };
 
 // Public copy stays plot-free, including search terms and calendar labels.
-// Each entry represents one announcement. Later updates reuse its topic.
+// Each entry represents one announcement. Later updates reuse its topic, and its
+// event ID when they concern the same date. `after` takes over once a date passes.
 export const edition: readonly Story[] = [
   {
     id: 'naruto-2027', topic: 'New Naruto manga', category: 'Manga', world: 'naruto',
@@ -49,7 +57,7 @@ export const edition: readonly Story[] = [
     ],
     source: official + '2750', sourceLabel: 'Jump Festa announcement and creator message',
     related: [naruto, manga, { label: 'Character journeys', href: '/chronicle' }],
-    event: { date: '2027', label: 'New Naruto manga', detail: 'Weekly Shonen Jump · Japan · Date to come' },
+    event: { id: 'naruto-manga-2027', date: '2027', label: 'New Naruto manga', detail: 'Weekly Shonen Jump · Japan · Date to come' },
   },
   {
     id: 'card-game-launch', topic: 'Naruto Card Game', category: 'Games', world: 'naruto',
@@ -61,7 +69,14 @@ export const edition: readonly Story[] = [
     ],
     source: official + '2750', sourceLabel: 'Card reveal and launch trailer',
     related: [naruto, { label: 'Jutsu', href: '/explore?section=jutsu' }],
-    event: { date: '2027-06-25', label: 'Naruto Card Game', detail: 'Worldwide launch' },
+    event: { id: 'naruto-card-game', date: '2027-06-25', label: 'Naruto Card Game', detail: 'Worldwide launch' },
+    after: {
+      title: 'Naruto Card Game is out worldwide', short: 'Naruto Card Game is out worldwide',
+      paragraphs: [
+        'June 25, 2027 was the worldwide release date announced for the Naruto Card Game. The Jump Festa presentation paired it with a new trailer.',
+        'Kishimoto also drew an original Naruto illustration for the game. The official recap shows the drawing alongside the finished card.',
+      ],
+    },
   },
   {
     id: 'boruto-tbv-40', topic: 'Two Blue Vortex chapters', category: 'Manga', world: 'boruto',
@@ -74,7 +89,15 @@ export const edition: readonly Story[] = [
     ],
     source: official + '2736', sourceLabel: 'Chapter 40 preview in Japanese · Spoilers',
     related: [boruto, chronicle],
-    event: { date: '2026-12-21', label: 'Two Blue Vortex Ch. 40', detail: 'V Jump · Japan' },
+    event: { id: 'tbv-chapter-40', date: '2026-12-21', zone: 'Asia/Tokyo', label: 'Two Blue Vortex Ch. 40', detail: 'V Jump · Japan' },
+    after: {
+      title: 'Two Blue Vortex Chapter 40 is out in Japan', short: 'Two Blue Vortex Chapter 40 is out in Japan',
+      paragraphs: [
+        'Chapter 40 of Boruto: Two Blue Vortex was scheduled for Monday, December 21 in Japan, in the February special issue of V Jump.',
+        'The official site shared a second preview on December 18. The link opens a page from Chapter 40 in Japanese, so save it for later if you want to go in spoiler-free.',
+        'The date here is for the Japanese magazine. Check your local publisher for the release in your language.',
+      ],
+    },
   },
   {
     id: 'boruto-festa-2027', topic: 'Boruto 10th Anniversary', category: 'Events', world: 'boruto',
@@ -87,7 +110,14 @@ export const edition: readonly Story[] = [
     ],
     source: official + '2742', sourceLabel: 'Boruto anniversary stage and gallery schedule',
     related: [chronicle, boruto],
-    event: { date: '2026-12-20', label: 'Boruto 10th Anniversary', detail: 'Jump Festa · 14:00 JST' },
+    event: { id: 'boruto-anniversary-stage', date: '2026-12-19', end: '2026-12-20', zone: 'Asia/Tokyo', label: 'Boruto 10th Anniversary', detail: 'Jump Festa · 14:00 JST' },
+    after: {
+      title: 'Jump Festa marked ten years of Boruto in ten moments', short: 'Boruto turned ten at Jump Festa',
+      paragraphs: [
+        'A decade after the manga began, Jump Festa looked back at ten moments from Boruto. The anniversary stage was scheduled for 2 pm Japan time on both December 19 and 20, 2026.',
+        'The retrospective was set for the Mountain Stage in Jump Amusement Island at Makuhari Messe in Chiba. The Jump Genga World gallery also had original art and signed illustrations on its programme.',
+      ],
+    },
   },
   {
     id: 'boruto-english-7', topic: 'Two Blue Vortex in English', category: 'Manga', world: 'boruto',
@@ -100,7 +130,8 @@ export const edition: readonly Story[] = [
     source: 'https://www.viz.com/manga-books/manga/boruto-two-blue-vortex-volume-7-0/product/9205',
     sourceLabel: 'English Volume 7 listing · Includes synopsis',
     related: [boruto],
-    event: { date: '2027-03-02', label: 'Two Blue Vortex Vol. 7', detail: 'VIZ · English edition' },
+    event: { id: 'tbv-volume-7-english', date: '2027-03-02', label: 'Two Blue Vortex Vol. 7', detail: 'VIZ · English edition' },
+    after: { title: 'Two Blue Vortex Volume 7 is out in English', short: 'Two Blue Vortex Volume 7 is out in English' },
   },
   {
     id: 'ninja-show', topic: 'Ninja Show', category: 'Stage', world: 'naruto',
@@ -112,19 +143,33 @@ export const edition: readonly Story[] = [
     ],
     source: official + '2725', sourceLabel: 'Interview with Yuri Takahashi',
     related: [naruto, { label: 'Characters', href: '/explore?section=characters' }],
-    event: { date: '2027-02', label: 'Ninja Show opens', detail: 'Minamiza Theatre · Kyoto, Japan' },
+    event: { id: 'ninja-show-kyoto', date: '2027-02', end: '2027-06', zone: 'Asia/Tokyo', label: 'Ninja Show Naruto', detail: 'Minamiza Theatre · Kyoto, Japan' },
+    after: {
+      title: 'How Yuri Takahashi came to play Naruto in Kyoto', short: 'Yuri Takahashi on bringing Naruto to the stage',
+      paragraphs: [
+        'Watching Live Spectacle Naruto inspired Yuri Takahashi to become an actor. He shared the role of Naruto Uzumaki with Ryuma Aoi in Ninja Show Naruto.',
+        'The production uses movement and action to tell its story without dialogue. Its run at Kyoto’s Minamiza Theatre was announced for February through June 2027.',
+      ],
+    },
   },
   {
-    id: 'festa-2027', topic: 'Jump Festa', category: 'Events', world: 'both',
-    date: '2026-12-11', art: 'festa', short: 'Naruto and Boruto take the stage at Jump Festa',
-    title: 'Naruto and Boruto share the spotlight at Jump Festa',
+    id: 'festa-2027', topic: 'Jump Festa', category: 'Events', world: 'naruto',
+    date: '2026-12-11', art: 'festa', short: 'Naruto takes the stage at Jump Festa',
+    title: 'The voices of Naruto take the stage at Jump Festa',
     paragraphs: [
       'Jump Festa 2027 takes place on December 19 and 20, 2026 at Makuhari Messe in Chiba, Japan.',
-      'The Japanese voices of Naruto, Sasuke and Sakura join the Naruto Super Stage on Saturday. Both days also feature a ten-part look back at Boruto on the Jump Amusement Island Mountain Stage at 2 pm Japan time.',
+      'The Japanese voices of Naruto, Sasuke and Sakura join the Naruto Super Stage on Saturday, December 19.',
     ],
     source: official + '2742', sourceLabel: 'Jump Festa schedule and exhibition guide',
-    related: [naruto, boruto],
-    event: { date: '2026-12-20', label: 'Boruto 10th Anniversary Stage', detail: 'Jump Festa · 14:00 JST' },
+    related: [naruto],
+    event: { id: 'naruto-super-stage-2027', date: '2026-12-19', zone: 'Asia/Tokyo', label: 'Naruto Super Stage', detail: 'Jump Festa · Chiba, Japan' },
+    after: {
+      title: 'The voices of Naruto at Jump Festa', short: 'Naruto at Jump Festa',
+      paragraphs: [
+        'Jump Festa 2027 was scheduled for December 19 and 20, 2026 at Makuhari Messe in Chiba, Japan.',
+        'The Japanese voices of Naruto, Sasuke and Sakura were announced for the Naruto Super Stage on Saturday, December 19.',
+      ],
+    },
   },
   {
     id: 'two-blue-vortex-9', topic: 'Two Blue Vortex', category: 'Manga', world: 'boruto',
@@ -136,7 +181,8 @@ export const edition: readonly Story[] = [
     ],
     source: official + '2688', sourceLabel: 'Japanese volume announcement',
     related: [boruto, chronicle],
-    event: { date: '2026-10-02', label: 'Two Blue Vortex Vol. 9', detail: 'Japanese edition' },
+    event: { id: 'tbv-volume-9-japan', date: '2026-10-02', zone: 'Asia/Tokyo', label: 'Two Blue Vortex Vol. 9', detail: 'Japanese edition' },
+    after: { title: 'Boruto: Two Blue Vortex Volume 9 is out in Japan', short: 'Boruto: Two Blue Vortex Vol. 9 is out in Japan' },
   },
   {
     id: 'boruto-anniversary-figure', topic: 'Boruto collectibles', category: 'Merchandise', world: 'boruto',
@@ -154,16 +200,14 @@ export const edition: readonly Story[] = [
 
 export const tabs = ['Latest', 'Following', 'Calendar', 'Saved'] as const;
 export type Tab = typeof tabs[number];
-// The first combined Jump Festa story belongs to the original Naruto edition.
 // Only an explicit Boruto filing is eligible for any Boruto surface.
 export const storyWorld = (s: Pick<Story, 'world'>): World => s.world === 'boruto' ? 'boruto' : 'naruto';
-export const storiesFor = (world: World, feed = edition) => feed.filter(s => storyWorld(s) === world);
-export const byId = (id?: string, stories = edition, world?: World) =>
+export const byId = <T extends Story = Story>(id: string | undefined, stories: readonly T[], world?: World) =>
   stories.find(s => s.id === id && (!world || storyWorld(s) === world));
-export function homeStories(world: World, stories = edition) {
-  const result: Story[] = [];
+export function homeStories(world: World, stories: readonly StoryView[], today: string) {
+  const result: StoryView[] = [];
   for (const story of stories) {
-    if (storyWorld(story) === world) result.push(story);
+    if (storyWorld(story) === world && onHome(story, today)) result.push(story);
     if (result.length === 2) break;
   }
   return result;
@@ -177,9 +221,6 @@ export function publisher(story: Story) {
 export const officialSource = (s: Story) =>
   s.source.startsWith('https://naruto-official.com/') || s.source.startsWith('https://www.viz.com/');
 
-export function localDay(now = new Date()) {
-  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
-}
 // Keep chapter and volume numbers with the word they belong to on small screens.
 export const storyText = (title: string) => title.replace(/\b(Ch\.|Vol\.|Chapter|Volume|January|February|March|April|May|June|July|August|September|October|November|December) (\d+)/gi, '$1\u00a0$2');
 
@@ -190,23 +231,25 @@ export function dateLabel(iso: string, year = true) {
   if (!d) return month + ' ' + y;
   return month + ' ' + Number(d) + (year ? ', ' + y : '');
 }
-// A month or year is a release window, never a made-up day.
-export function upcoming(day: string, stories = edition, world: World = 'naruto') {
-  const sortKey = (date: string) => date.length === 4 ? date + '-13' : date.length === 7 ? date + '-32' : date;
-  const seen = new Set<string>();
-  return storiesFor(world, stories).filter(({ event, topic }) => {
-    if (!event.date || seen.has(topic)) return false;
-    seen.add(topic);
-    return event.date >= day.slice(0, event.date.length);
-  })
-    .sort((a, b) => {
-      const first = sortKey(a.event.date), second = sortKey(b.event.date);
-      return first === second ? 0 : first < second ? -1 : 1;
-    });
+export function dateRange({ date, end }: Pick<PressEvent, 'date' | 'end'>) {
+  if (!date || !end || end === date) return date ? dateLabel(date) : '';
+  return dateLabel(date, date.slice(0, 4) !== end.slice(0, 4)) + ' – ' + dateLabel(end);
 }
+export const postedLabel = (s: Story, year = true) => (s.updated && s.updated !== s.date ? 'Updated ' : '') + dateLabel(storyDay(s), year);
+/** The calendar line for an event as it stands now. */
+export function eventWhen({ event: e, state }: StoryView) {
+  const old = (day?: string) => day ? ' · was ' + dateLabel(day) : '';
+  if (state === 'cancelled') return 'Cancelled' + old(e.date);
+  if (state === 'postponed') return 'Postponed' + old(e.date);
+  if (state === 'today') return 'Today' + (e.time ? ' · ' + e.time + ' ' + zoneName(e.zone) : '');
+  if (state === 'running') return 'Now running' + (e.end ? ' · until ' + dateLabel(e.end) : '');
+  if (state === 'released' || state === 'ended') return (state === 'ended' ? 'Ended · ' : 'Out now · ') + dateRange(e);
+  return dateRange(e) + (state === 'upcoming' ? (e.time ? ' · ' + e.time + ' ' + zoneName(e.zone) : '') + old(e.was?.[0]) : '');
+}
+const zoneName = (zone = '') => zone === 'Asia/Tokyo' ? 'JST' : zone.split('/').pop()!.replace(/_/g, ' ') + ' time';
 export function fresh(story: Story, today: string) {
-  const age = Date.parse(today) - Date.parse(story.date);
-  return age >= 0 && age < 14 * 86400000;
+  const age = daysSince(storyDay(story), today);
+  return age >= 0 && age < 14;
 }
 export interface Library { saved: string[]; followed: string[]; read: string[] }
 const searchDocuments = new WeakMap<Story,string>();
@@ -219,7 +262,7 @@ function searchDocument(story:Story) {
   return text;
 }
 
-export function selectStories(world: World, tab: Tab, query: string, library: Library, feed = edition) {
+export function selectStories<T extends Story>(world: World, tab: Tab, query: string, library: Library, feed: readonly T[]) {
   const term = query.trim().toLowerCase();
   return feed.filter(s => {
     if (storyWorld(s) !== world) return false;
