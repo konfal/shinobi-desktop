@@ -89,7 +89,7 @@ export interface CaseProgress {
   chrono: ChronoState;
   hintsUsed: string[];
   report: ReportDraft;
-  submitted?: { at: number; score: number; grade: string };
+  submitted?: { at: number; score: number; grade: string; review?: import('./report.ts').Evaluation };
   log: LogEntry[];
 }
 

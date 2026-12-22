@@ -36,7 +36,7 @@ export function revise(d: Desk, t: Theory, held: string[]) {
   const before = d.theories.find((x) => x.id === t.id);
   const next = {
     ...t,
-    atDiscovery: before && before.prediction === t.prediction && before.idea === t.idea ? before.atDiscovery : [...held],
+    atDiscovery: before && before.prediction === t.prediction ? before.atDiscovery : [...held],
     support: [...new Set(t.support)].filter((x) => held.includes(x)),
     against: [...new Set(t.against)].filter((x) => held.includes(x) && !t.support.includes(x)),
   };
@@ -48,3 +48,14 @@ export function revise(d: Desk, t: Theory, held: string[]) {
     [...next.support, ...next.against],
   );
 }
+export type Change = { before: Desk; after: Desk };
+const UNDOABLE = ['pins', 'compare', 'relation', 'theories', 'edit'] as const;
+const changed = ({ before, after }: Change) => UNDOABLE.filter((k) => before[k] !== after[k]);
+/** Only while nothing has since touched the same fields, so undo never discards later work. */
+export const canUndo = (now: Desk, c: Change) => changed(c).every((k) => now[k] === c.after[k]);
+/** Puts back what the change altered and leaves everything else (drafts, notes, trail) alone. */
+export const undo = (now: Desk, c: Change): Desk => ({ ...now, ...Object.fromEntries(changed(c).map((k) => [k, c.before[k]])) });
+/** Adds or removes a record; with two already chosen, a new one takes the second place. */
+export const pair = (compare: string[], id: string) =>
+  compare.length === 2 && !compare.includes(id) ? [compare[0]!, id] : toggle(compare, id);
+export const isPinned = (d: Desk, refs: string[]) => refs.some((id) => d.pins.includes(id));

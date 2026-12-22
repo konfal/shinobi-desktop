@@ -21,6 +21,7 @@ export interface Evaluation {
   unsupported: string[];
   missed: { evidence: string[]; findings: string[]; contradictions: string[] };
   placement: Placement;
+  counts: { findings: number; contradictions: number; accepted: number; unsupported: number };
 }
 
 const ORDER: Certainty[] = ['contradicted', 'unverified', 'plausible', 'strong', 'confirmed'];
@@ -217,6 +218,12 @@ export function evaluateReport(spec: CaseSpec, st: CaseProgress, r: ReportDraft 
       contradictions: keyC.filter((c) => !st.contradictions.includes(c.id)).map((c) => c.id),
     },
     placement: cg.placement,
+    counts: {
+      findings: reached.size,
+      contradictions: st.contradictions.length,
+      accepted: st.wall.links.filter((l) => l.verdict === 'accepted').length,
+      unsupported: st.wall.links.filter((l) => l.verdict === 'misread' || l.verdict === 'unsupported').length,
+    },
   };
 }
 
@@ -224,3 +231,11 @@ export function evaluateReport(spec: CaseSpec, st: CaseProgress, r: ReportDraft 
 export function attachable(spec: CaseSpec, st: CaseProgress) {
   return st.discovered.map((id) => evidenceById(spec, id)!).filter(Boolean);
 }
+
+/** Closes the case. The evaluation is kept, so exploring afterwards cannot change it. */
+export function fileReport(spec: CaseSpec, st: CaseProgress, now: number): CaseProgress {
+  const review = evaluateReport(spec, st);
+  return { ...st, submitted: { at: now, score: review.score, grade: review.grade, review } };
+}
+/** The evaluation as filed. Cases filed before it was kept are evaluated as they stand. */
+export const filedEvaluation = (spec: CaseSpec, st: CaseProgress): Evaluation => st.submitted?.review ?? evaluateReport(spec, st);

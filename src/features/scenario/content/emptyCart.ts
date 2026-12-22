@@ -186,6 +186,7 @@ export const emptyCart = defineInvestigation({
         },
         {
           id: 'go-north', kind: 'move', label: 'Follow the trail north', verb: 'Go', kanji: '北', at: { x: 0.5, y: 0.22 }, lead: true, hidden: false,
+          prompt: 'There won’t be time to come back to the road before dawn. Finish here first.',
           requires: [{ any: [{ clue: 'sandals' }, { clue: 'scent' }, { clue: 'small-prints' }, { clue: 'sighted' }] }],
           locked: 'The forest is dark in every direction. You don’t know which way to go yet.',
           text: 'You leave the road and follow the trail into the trees.',

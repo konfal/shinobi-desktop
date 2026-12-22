@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { clock, placeEvent, tagEvent, timeLabel, unplaceEvent, visibleEvents, visiblePresence } from '@/features/intel/engine/chronology';
-import { markContradiction } from '@/features/intel/engine/reasoning';
+import { clock, placeEvent, tagEvent, timeLabel, unplaceEvent, visibleEvents, visiblePresence, TAG_LABEL } from '@/features/intel/engine/chronology';
+import { contradictionTitle, markContradiction } from '@/features/intel/engine/reasoning';
 import type { ChronoEvent } from '@/features/intel/engine/schema';
 import type { ChronoTag } from '@/features/intel/engine/state';
 import { useCaseProgress, useIntel } from '@/features/intel/store';
@@ -13,10 +13,10 @@ import { CaseScaffold, goto, Label, LayerTag, Note, Sheet } from './kit';
 import { NoCase } from './parts';
 
 const TAGS: { id: ChronoTag; label: string; tint: string; help: string }[] = [
-  { id: 'genuine', label: 'Accurate as recorded', tint: 'var(--c-canon)', help: 'It happened as the record says.' },
-  { id: 'corroborated', label: 'Corroborated', tint: '#9CC07A', help: 'Two independent sources agree.' },
-  { id: 'falsified', label: 'Falsified record', tint: '#E0616A', help: 'Someone wrote something false into a record.' },
-  { id: 'false-claim', label: 'Untrue account', tint: 'var(--c-estimate)', help: 'A person\'s account that is not true — a lie or an honest mistake.' },
+  { id: 'genuine', label: TAG_LABEL.genuine, tint: 'var(--c-canon)', help: 'It happened as the record says.' },
+  { id: 'corroborated', label: TAG_LABEL.corroborated, tint: '#9CC07A', help: 'Two independent sources agree.' },
+  { id: 'falsified', label: TAG_LABEL.falsified, tint: '#E0616A', help: 'Someone wrote something false into a record.' },
+  { id: 'false-claim', label: TAG_LABEL['false-claim'], tint: 'var(--c-estimate)', help: 'A person\'s account that is not true — a lie or an honest mistake.' },
 ];
 
 const START = 18 * 60;
@@ -44,9 +44,12 @@ export function Chronology({ caseId }: { caseId: string }) {
     if (!conflict) return;
     const next = conflict.includes(id) ? conflict.filter((x) => x !== id) : [...conflict, id];
     if (next.length < 2) { setConflict(next); return; }
-    const r = run(caseId, (s) => markContradiction(spec, s, next[0]!, next[1]!, Date.now()));
-    const hit = r.find((f) => f.kind === 'contradiction');
-    setResult(hit ? { tint: '#E0616A', title: 'Cannot both be true', text: hit.text } : { tint: 'var(--c-text-muted)', title: 'Checked', text: r[0]?.text ?? 'These entries can both be accurate.' });
+    run(caseId, (s) => {
+      const r = markContradiction(spec, s, next[0]!, next[1]!, Date.now());
+      const { verdict, feedback } = r.result;
+      setResult({ tint: verdict === 'found' ? '#E0616A' : verdict === 'premature' ? 'var(--c-estimate)' : 'var(--c-text-muted)', title: contradictionTitle(verdict), text: feedback });
+      return r;
+    });
     setConflict(null);
   };
   const place = (after: string | null, before: string | null) => {

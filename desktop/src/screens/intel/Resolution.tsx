@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
-import { findingsView, refName } from '@/features/intel/engine/reasoning';
-import { evaluateReport } from '@/features/intel/engine/report';
+import { refName } from '@/features/intel/engine/reasoning';
+import { filedEvaluation } from '@/features/intel/engine/report';
 import { useCaseProgress, useIntel } from '@/features/intel/store';
 import { intel } from '@/features/intel/ui/theme';
 
@@ -12,7 +12,7 @@ import { NoCase } from './parts';
 export function Resolution({ caseId }: { caseId: string }) {
   const { spec, st } = useCaseProgress(caseId);
   const setActive = useIntel((s) => s.setActive);
-  const ev = useMemo(() => (spec && st ? evaluateReport(spec, st) : null), [spec, st]);
+  const ev = useMemo(() => (spec && st ? filedEvaluation(spec, st) : null), [spec, st]);
 
   if (!spec || !st || !ev) return <NoCase caseId={caseId} />;
   if (!st.submitted) {
@@ -25,9 +25,6 @@ export function Resolution({ caseId }: { caseId: string }) {
   }
   const had = (id: string) => st.discovered.includes(id);
   const misleading = spec.evidence.filter((e) => e.misleading && (!e.minDifficulty || had(e.id)));
-  const accepted = st.wall.links.filter((l) => l.verdict === 'accepted');
-  const wrong = st.wall.links.filter((l) => l.verdict === 'misread' || l.verdict === 'unsupported');
-  const reached = findingsView(spec, st);
   const missedAny = ev.missed.evidence.length || ev.missed.findings.length || ev.missed.contradictions.length;
 
   return (
@@ -102,7 +99,7 @@ export function Resolution({ caseId }: { caseId: string }) {
             <Label tint="var(--c-canon)">Your reasoning</Label>
             {ev.correct.map((t) => <span key={t} className="small" style={{ color: 'var(--c-canon)' }}>{`✓ ${t}`}</span>)}
             {ev.unsupported.map((t) => <span key={t} className="small" style={{ color: '#E0616A' }}>{`✕ ${t}`}</span>)}
-            <span className="caption secondary">{`${reached.length} findings established · ${st.contradictions.length} contradictions found · ${accepted.length} connections accepted on the wall${wrong.length ? ` · ${wrong.length} unsupported strings` : ''}.`}</span>
+            <span className="caption secondary">{`${ev.counts.findings} findings established · ${ev.counts.contradictions} contradictions found · ${ev.counts.accepted} connections accepted on the wall${ev.counts.unsupported ? ` · ${ev.counts.unsupported} unsupported strings` : ''}.`}</span>
           </div>
           {missedAny ? (
             <div className="stack-2">

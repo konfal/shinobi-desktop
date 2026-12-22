@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { deleteHypothesis, evaluateHypothesis, findingsView, markContradiction, refName, saveHypothesis, type HypothesisEvaluation } from '@/features/intel/engine/reasoning';
+import { contradictionTitle, deleteHypothesis, evaluateHypothesis, findingsView, markContradiction, refName, saveHypothesis, type HypothesisEvaluation } from '@/features/intel/engine/reasoning';
 import { AXES, DIFFICULTY_META, type Axis, type CaseSpec } from '@/features/intel/engine/schema';
 import { compare, openLeads, takeHint, type CaseProgress, type CompareOutcome, type Hypothesis } from '@/features/intel/engine/state';
 import { useCaseProgress, useIntel } from '@/features/intel/store';
@@ -51,7 +51,7 @@ function Compare({ spec, st, initial }: { spec: CaseSpec; st: CaseProgress; init
   const [b, setB] = useState<string | undefined>();
   const [pick, setPick] = useState<'a' | 'b' | null>(null);
   const [res, setRes] = useState<{ outcome: CompareOutcome; text: string } | null>(null);
-  const [contra, setContra] = useState<{ tint: string; text: string } | null>(null);
+  const [contra, setContra] = useState<{ tint: string; title: string; text: string } | null>(null);
   const ea = spec.evidence.find((e) => e.id === a);
   const eb = spec.evidence.find((e) => e.id === b);
   const doCompare = () => {
@@ -63,9 +63,12 @@ function Compare({ spec, st, initial }: { spec: CaseSpec; st: CaseProgress; init
   };
   const doContra = () => {
     if (!a || !b) return;
-    const fb = run(spec.id, (s) => markContradiction(spec, s, a, b, Date.now()));
-    const hit = fb.find((f) => f.kind === 'contradiction');
-    setContra(hit ? { tint: RED, text: hit.text } : { tint: 'var(--c-text-muted)', text: fb[0]?.text ?? 'These can both be accurate.' });
+    run(spec.id, (s) => {
+      const r = markContradiction(spec, s, a, b, Date.now());
+      const { verdict, feedback } = r.result;
+      setContra({ tint: verdict === 'found' ? RED : verdict === 'premature' ? 'var(--c-estimate)' : 'var(--c-text-muted)', title: contradictionTitle(verdict), text: feedback });
+      return r;
+    });
   };
   return (
     <div className="stack-4">
@@ -93,7 +96,7 @@ function Compare({ spec, st, initial }: { spec: CaseSpec; st: CaseProgress; init
         <button type="button" className="i-secondary" disabled={!a || !b} onClick={doContra}>Contradiction?</button>
       </div>
       {res ? <Note tint={OUTCOME[res.outcome].tint} title={OUTCOME[res.outcome].label}><p className="body">{res.text}</p></Note> : null}
-      {contra ? <Note tint={contra.tint} title={contra.tint === RED ? 'Contradiction established' : 'Not a contradiction'}><p className="body">{contra.text}</p></Note> : null}
+      {contra ? <Note tint={contra.tint} title={contra.title}><p className="body">{contra.text}</p></Note> : null}
       <EvidencePicker spec={spec} st={st} visible={!!pick} onClose={() => setPick(null)} title="Choose a record"
         exclude={pick === 'a' ? (b ? [b] : []) : (a ? [a] : [])}
         onDone={([id]) => { if (pick === 'a') setA(id); else setB(id); setRes(null); setContra(null); }} />
@@ -119,14 +122,14 @@ function Hypotheses({ spec, st }: { spec: CaseSpec; st: CaseProgress }) {
     <div className="stack-4">
       <p className="small secondary">State who, how and when, then test it against your case file. Keep rivals alive until the evidence kills them — changing your mind costs nothing.</p>
       {edit ? (
-        <Editor spec={spec} st={st} h={edit} onCancel={() => setEdit(null)} onSave={(h) => { run(spec.id, (s) => saveHypothesis(s, h, Date.now())); setEdit(null); setOpen(h.id); }} />
+        <Editor key={edit.id} spec={spec} st={st} h={edit} onCancel={() => setEdit(null)} onSave={(h) => { run(spec.id, (s) => saveHypothesis(s, h, Date.now())); setEdit(null); setOpen(h.id); }} />
       ) : (
         <button type="button" className="i-accept" onClick={() => setEdit(blank())}>New hypothesis</button>
       )}
       {st.hypotheses.map((h) => {
         const ev = evaluateHypothesis(spec, st, h);
         const m = STATUS[ev.status];
-        const expanded = open === h.id;
+        const expanded = open === h.id && edit?.id !== h.id;
         return (
           <div key={h.id} className="i-card" style={h.status === 'rejected' ? { opacity: 0.55 } : undefined}>
             <button type="button" className="i-hyp__head" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : h.id)}>

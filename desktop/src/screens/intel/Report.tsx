@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 
 import { clock } from '@/features/intel/engine/chronology';
 import { refName } from '@/features/intel/engine/reasoning';
-import { evaluateReport, MIN_EVIDENCE } from '@/features/intel/engine/report';
+import { fileReport, MIN_EVIDENCE } from '@/features/intel/engine/report';
 import { CERTAINTY_LABEL, ROLE_LABEL, type CaseSpec, type Certainty, type RoleOption } from '@/features/intel/engine/schema';
 import { inDifficulty, type ReportDraft } from '@/features/intel/engine/state';
 import { useCaseProgress, useIntel } from '@/features/intel/store';
@@ -44,10 +44,10 @@ export function Report({ caseId }: { caseId: string }) {
   const missing = [!r.culprit && 'who', !r.method && 'method', !r.window && 'window'].filter(Boolean);
 
   const file = () => {
-    const ev = evaluateReport(spec, st);
-    const now = Date.now();
-    run(caseId, (s) => ({ ...s, submitted: { at: now, score: ev.score, grade: ev.grade } }));
-    record({ caseId, difficulty: st.difficulty, score: ev.score, grade: ev.grade, at: now });
+    const filed = fileReport(spec, st, Date.now());
+    const { at, score, grade } = filed.submitted!;
+    run(caseId, () => filed);
+    record({ caseId, difficulty: st.difficulty, score, grade, at });
     play('stamp');
     goto(`/intel/${caseId}/resolution`);
   };

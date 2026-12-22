@@ -63,7 +63,7 @@ export function evaluateInvestigation(sc: Investigation, p: Play, d: ReportDraft
   if (rules.supports > 0) {
     const chosen = d.supports.filter((s) => held.has(s));
     const proof = prove(sc,p,d);
-    const good = [...new Set(chosen)].filter((s,i) => !p.proofVersion||rules.supports===1 ? key.has(s) : i===0 ? proof.motion : i===1 && proof.intent);
+    const good = [...new Set(chosen)].filter((s) => !p.proofVersion||rules.supports===1 ? key.has(s) : (s===d.supports[0] && proof.motion) || (s===d.supports[1] && proof.intent));
     const bad = chosen.filter((s) => !good.includes(s));
     const enough = good.length >= rules.supports;
     const names = (ids: string[]) => ids.map((i) => clueById(sc, i)?.title ?? i).join(', ');

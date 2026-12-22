@@ -9,6 +9,10 @@ import { compareText } from '../../../utils/compare.ts';
 
 export const DAY = 1440;
 
+export const TAG_LABEL: Record<ChronoTag, string> = {
+  genuine: 'Accurate as recorded', corroborated: 'Corroborated', falsified: 'Falsified record', 'false-claim': 'Untrue account',
+};
+
 export function clock(min: number): string {
   const m = ((min % DAY) + DAY) % DAY;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;

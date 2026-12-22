@@ -134,10 +134,13 @@ export function choiceAvailable(p: Play, i: Interaction, c: Choice): boolean {
   return inBand(c.band, p.difficulty) && allMet(p, c.requires) && !p.choices.includes(`${i.id}/${c.id}`);
 }
 
+/** A path to another scene stays open: walking it again takes its time again. */
+const leadsAway = (p: Play, i: Interaction) => i.kind === 'move' && !!i.goto && i.goto !== p.scene;
+
 /** Everything the interaction could still offer has been taken. */
 export function exhausted(p: Play, i: Interaction): boolean {
   if (!p.done.includes(i.id)) return false;
-  if (!i.choices.length) return true;
+  if (!i.choices.length) return !leadsAway(p, i);
   if (i.exclusive) return choicesTaken(p, i).length > 0;
   return !i.choices.some((c) => choiceAvailable(p, i, c));
 }
@@ -248,11 +251,13 @@ export function interact(sc: Scenario, p: Play, interactionId: string, now: numb
     return { play: { ...p, done, pending: i.id, last: { title: i.label, text: say(i.text, d), clues: [], tone: 'result' }, updatedAt: now } };
   }
 
-  if (p.done.includes(i.id)) {
+  const again = p.done.includes(i.id);
+  if (again && !leadsAway(p, i)) {
     return { play: { ...p, pending: undefined, last: { title: i.label, text: i.again ?? say(i.text, d), clues: [], tone: 'result' } } };
   }
   const left = timeLeft(sc, p);
   if (left !== undefined && costOf(sc, i) > left) return warn(p, i.label, outOfTime(sc));
+  if (again) return apply(sc, p, { clues: [], flags: [], meters: {}, goto: i.goto, cost: i.cost }, i.label, i.again ?? say(i.text, d), now);
   const marked = { ...p, done: [...p.done, i.id] };
   return apply(sc, marked, i, i.label, say(i.text, d), now);
 }

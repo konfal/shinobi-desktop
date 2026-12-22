@@ -124,6 +124,8 @@ export function markContradiction(spec: CaseSpec, st: CaseProgress, a: string, b
   const result = judgeContradiction(spec, st, a, b);
   if (result.verdict === 'none' || result.verdict === 'premature' || !result.id) return { state: st, feedback: [{ kind: 'info', text: result.feedback }], result };
   const r = applyContradiction(spec, st, result.id, now);
+  // Already established: nothing changes, but the answer is still "yes".
+  if (result.verdict === 'found' && !r.feedback.length) return { ...r, feedback: [{ kind: 'contradiction', text: result.feedback, ref: result.id }], result };
   return { ...r, feedback: result.verdict === 'found' ? r.feedback : [{ kind: 'info', text: result.feedback }], result };
 }
 
@@ -245,10 +247,17 @@ export function evaluateHypothesis(spec: CaseSpec, st: CaseProgress, h: Hypothes
 }
 
 export function saveHypothesis(st: CaseProgress, h: Hypothesis, now: number): CaseProgress {
-  const exists = st.hypotheses.some((x) => x.id === h.id);
-  return { ...st, updatedAt: now, hypotheses: exists ? st.hypotheses.map((x) => (x.id === h.id ? h : x)) : [...st.hypotheses, h] };
+  const old = st.hypotheses.find((x) => x.id === h.id);
+  // A test covers the claim and attachments it was run on; changing either asks for a new one.
+  const same = !old || (AXES.every((ax) => old[ax] === h[ax]) && (['supports', 'contradicts'] as const).every((k) => old[k].join() === h[k].join()));
+  if (!same) h = { ...h, tested: false };
+  return { ...st, updatedAt: now, hypotheses: old ? st.hypotheses.map((x) => (x.id === h.id ? h : x)) : [...st.hypotheses, h] };
 }
 
 export function deleteHypothesis(st: CaseProgress, id: string): CaseProgress {
   return { ...st, hypotheses: st.hypotheses.filter((h) => h.id !== id) };
 }
+
+/** Heading for the answer to "is this a contradiction?". A hunch that still needs proof is not a "no". */
+export const contradictionTitle = (v: ContradictionResult['verdict']) =>
+  v === 'found' ? 'Contradiction established' : v === 'premature' ? 'Look closer first' : 'Not a contradiction';
