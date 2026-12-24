@@ -9,6 +9,7 @@
  * - `shinobi-manga`: Manga Archive trail, bookmarks, reading positions.
  * - `shinobi-history`, `shinobi-scenarios`, `shinobi-intel`: learning and
  *   investigation progress (domains/progress.ts).
+ * - Soundtracks: favourites only.
  * - The Journal: every collection, reference, document, investigation,
  *   link and image, through its own engine (journal_rows / journal bucket).
  * Device-only by design (D13): recent lists, searches, scroll positions
@@ -25,6 +26,7 @@ import {
 } from '@/features/journal/state/journal';
 import { useMangaTrail } from '@/features/manga/store';
 import { useScenarios } from '@/features/scenario/store';
+import { runtime as soundtracks } from '@/features/soundtracks/player';
 import { useHistory } from '@/features/timeline/store/history';
 import { persistStorage } from '@/services/storage/persist';
 import { getAccessToken, getSupabase } from '@/services/supabase/client';
@@ -36,6 +38,7 @@ import { AccountSyncController, deviceId, recordsLink } from './controller.ts';
 import { SyncCoordinator, type FirstSyncChoice, type JournalLink, type LeaveChoice, type SyncOverview } from './coordinator.ts';
 import { mangaDomain } from './domains/manga.ts';
 import { historyDomain, intelDomain, scenarioDomain } from './domains/progress.ts';
+import { soundtracksDomain } from './domains/soundtracks.ts';
 import { userDomain } from './domains/user.ts';
 import type { KeyValueStorage } from './sync/engine.ts';
 import { supabaseRecordsRemote } from './sync/remote.ts';
@@ -73,6 +76,7 @@ function vaults(): VaultStore[] {
     zustandVault('shinobi-intel', asVault<ReturnType<typeof useIntel.getState>>(useIntel), ['cases', 'active', 'records']),
     // A quiz in progress belongs to whoever started it: it is put aside with the rest when the identity changes.
     zustandVault('shinobi-quiz', asVault<ReturnType<typeof quizSessions.getState>>(quizSessions), ['sessions']),
+    zustandVault('shinobi-soundtracks', soundtracks.personal, ['favourites', 'history']),
   ];
 }
 
@@ -132,6 +136,7 @@ export function startSync(): Promise<void> {
         historyDomain(useHistory),
         scenarioDomain(useScenarios),
         intelDomain(useIntel),
+        soundtracksDomain(soundtracks.personal),
       ],
       remote: () => supabaseRecordsRemote({ url: accountConfig.url, apiKey: accountConfig.publishableKey, accessToken: getAccessToken }),
     });

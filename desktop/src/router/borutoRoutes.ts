@@ -27,6 +27,7 @@ export type BorutoPage =
   | { screen: 'chapters'; series?: 'manga' | 'tbv' }
   | { screen: 'chapter'; id: string }
   | { screen: 'search'; q?: string }
+  | { screen: 'soundtracks'; collection?: string }
   | { screen: 'profile' }
   | { screen: 'spoilers' };
 
@@ -53,6 +54,7 @@ export function parseBorutoPage(parts: readonly string[], params: URLSearchParam
       case 'atlas': { const focus = get('focus'); return focus ? { screen: 'atlas', focus } : { screen: 'atlas' }; }
       case 'chapters': { const s = get('series'); return s === 'manga' || s === 'tbv' ? { screen: 'chapters', series: s } : { screen: 'chapters' }; }
       case 'search': { const q = get('q'); return q ? { screen: 'search', q } : { screen: 'search' }; }
+      case 'soundtracks': return { screen: 'soundtracks' };
       case 'profile': return { screen: 'profile' };
       case 'spoilers': return { screen: 'spoilers' };
       default: return undefined;
@@ -68,6 +70,7 @@ export function parseBorutoPage(parts: readonly string[], params: URLSearchParam
     }
     case 'entry': return { screen: 'entry', id: c };
     case 'network': return { screen: 'network', id: c };
+    case 'soundtracks': return { screen: 'soundtracks', collection: c };
     case 'chapter': return { screen: 'chapter', id: c };
     default: return undefined;
   }
@@ -96,6 +99,7 @@ export function formatBorutoPage(page: BorutoPage): string {
     case 'chapters': return `#/boruto/chapters${qs({ series: page.series })}`;
     case 'chapter': return `#/boruto/chapter/${id(page.id)}`;
     case 'search': return `#/boruto/search${qs({ q: page.q })}`;
+    case 'soundtracks': return page.collection ? `#/boruto/soundtracks/${id(page.collection)}` : '#/boruto/soundtracks';
     case 'profile': return '#/boruto/profile';
     case 'spoilers': return '#/boruto/spoilers';
   }

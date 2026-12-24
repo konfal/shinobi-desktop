@@ -10,6 +10,8 @@ import { goBack, goForward, Link, navigate } from '../router/router';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/Button';
 
+import { MusicButton } from '../soundtracks/MusicButton';
+
 import type { Crumb } from './meta';
 
 /** Page bar: history, where you are, search and the spoiler setting — always one glance away. */
@@ -54,6 +56,7 @@ export function TopBar({ crumbs, navMode, universe }: { crumbs: Crumb[]; navMode
             <span>{describeProgress(progress)}</span>
           </Link>
         )}
+        <MusicButton />
         <IconButton icon="info" label="Keyboard shortcuts" shortcut="?" onClick={() => setShortcuts(true)} />
       </div>
     </header>

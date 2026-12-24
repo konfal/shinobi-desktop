@@ -8,6 +8,7 @@ import type { ReaderProgress } from '@/database/types';
 import type { BorutoPage } from '../router/borutoRoutes';
 import type { Route } from '../router/routes';
 import type { NavItem } from '../shell/nav';
+import { collectionTitle } from '../soundtracks/desk';
 
 /**
  * The Boruto universe's navigation and page titles on the desktop. The
@@ -43,6 +44,7 @@ export const BORUTO_STORY_NAV: NavItem[] = [
   { key: 'b:atlas', label: 'Atlas', kanji: '図', to: b({ screen: 'atlas' }), hint: 'The world map, Boruto places lit' },
   { key: 'b:network', label: 'Character Network', kanji: '絆', to: b({ screen: 'network', id: 'boruto-uzumaki' }), hint: 'Bonds around a person or group' },
   { key: 'b:powers', label: 'Power System Explorer', kanji: '力', to: b({ screen: 'powers' }), hint: 'How each power connects' },
+  { key: 'b:soundtracks', label: 'Soundtracks', kanji: '音', to: b({ screen: 'soundtracks' }), hint: 'Music of a new era, while you explore' },
 ];
 
 export const BORUTO_ALL_NAV: NavItem[] = [...BORUTO_PRIMARY, ...BORUTO_ARCHIVE_NAV, ...BORUTO_STORY_NAV];
@@ -100,6 +102,10 @@ export function describeBorutoPage(page: BorutoPage, spoilers: BorutoProgress, n
     case 'entry': {
       const e = openEntry(page.id, spoilers);
       return { title: e ? `${e.name} · Boruto` : 'Boruto', crumbs: [HOME, EXPLORE, { label: e?.name ?? 'Beyond your progress' }] };
+    }
+    case 'soundtracks': {
+      const at = page.collection && collectionTitle(page.collection, 'boruto');
+      return at ? { title: `${at} · Soundtracks`, crumbs: [HOME, { label: 'Soundtracks', to: b({ screen: 'soundtracks' }) }, { label: at }] } : one('Soundtracks');
     }
     case 'search': return one('Search');
     case 'profile': return one('My Boruto');

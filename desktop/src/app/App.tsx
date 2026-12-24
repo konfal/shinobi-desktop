@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { startUpdates, updateActions } from '@/features/updates/store';
+import { hydrateCatalogue, useCatalogueSync } from '@/features/soundtracks/catalogue/store';
 import { hydrateFromCache, useContentSync } from '@/services/content/sync';
 
 import { loadFonts } from '../design/fonts';
@@ -11,6 +12,8 @@ import type { Route } from '../router/routes';
 import { ArchivesScreen } from '../screens/Archives';
 import { DiscoverScreen } from '../screens/Discover';
 import { PressRuntime } from '../screens/PressControls';
+import { Soundtracks } from '../soundtracks/Soundtracks';
+import { MusicRuntime } from '../soundtracks/MusicRuntime';
 import { NewsScreen } from '../screens/News';
 import { HomeScreen } from '../screens/Home';
 import { MangaArcScreen } from '../screens/manga/Arc';
@@ -67,6 +70,7 @@ const queryClient = new QueryClient({
 /** Background content sync (shared): validated snapshots from Supabase, when configured. */
 function ContentSync() {
   useContentSync();
+  useCatalogueSync();
   return null;
 }
 
@@ -94,6 +98,7 @@ function screenFor(route: Route) {
     case 'home': return <HomeScreen />;
     case 'news': return <NewsScreen id={route.id} />;
     case 'discover': return <DiscoverScreen category={route.category} />;
+    case 'soundtracks': return <Soundtracks universe="naruto" collection={route.collection} />;
     case 'archives': return <ArchivesScreen section={route.section} />;
     case 'record': return <RecordScreen key={`${route.ref.kind}:${route.ref.id}`} entityRef={route.ref} />;
     case 'settings': return <SettingsScreen />;
@@ -165,7 +170,7 @@ export function App() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     // Fonts and a previously downloaded content update, as on mobile; both fall back safely.
-    Promise.allSettled([loadFonts(), hydrateFromCache()]).then(() => setReady(true));
+    Promise.allSettled([loadFonts(), hydrateFromCache(), hydrateCatalogue()]).then(() => setReady(true));
   }, []);
 
   if (!ready) return <div className="boot"><LoadingState label="Opening the archive" /></div>;
@@ -174,6 +179,7 @@ export function App() {
       <ContentSync />
       <PressRuntime />
       <AccountRuntime />
+      <MusicRuntime />
       <Universes />
       <AppUpdates />
     </QueryClientProvider>

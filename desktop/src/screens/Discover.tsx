@@ -1,5 +1,6 @@
 import { CATEGORIES, childrenOf, experiences, featuresIn, getCategory, type CategoryId, type Feature } from '@/features/directory/registry';
 
+
 import { useDesktopDiscovery } from '../app/discoveryStore';
 import { elementStyle } from '../design/theme';
 import { desktopFeatures, desktopRouteFor } from '../lib/features';

@@ -8,6 +8,7 @@ import { isBattleVisible, titleOf } from '@/features/battles/model';
 import { getCase } from '@/features/intel/cases';
 import { DEFAULT_PROGRESS, type BorutoProgress } from '@/boruto/content/spoilers';
 
+import { collectionTitle } from '../soundtracks/desk';
 import { borutoNavKey, describeBorutoPage } from '../boruto/meta';
 
 import { sectionForKind, type ArchiveSection, type IntelView, type Route } from '../router/routes';
@@ -50,6 +51,10 @@ export function describeRoute(route: Route, progress: ReaderProgress, spoilers: 
       const crumbs: Crumb[] = [{ label: 'Archives' }, { label: SECTION_META[section].label, to: { name: 'archives', section } }];
       if (!e) return { title: 'Record unavailable', crumbs: [...crumbs, { label: 'Unavailable' }] };
       return { title: e.name, crumbs: [...crumbs, { label: e.name }] };
+    }
+    case 'soundtracks': {
+      const at = route.collection && collectionTitle(route.collection, 'naruto');
+      return at ? { title: `${at} · Soundtracks`, crumbs: [{ label: 'Soundtracks', to: { name: 'soundtracks' } }, { label: at }] } : { title: 'Soundtracks', crumbs: [{ label: 'Soundtracks' }] };
     }
     case 'settings': return { title: 'Settings', crumbs: [{ label: 'Settings' }] };
     case 'account': return { title: 'Account', crumbs: [{ label: 'Account' }] };

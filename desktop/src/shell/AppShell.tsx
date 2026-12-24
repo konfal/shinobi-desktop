@@ -18,6 +18,12 @@ import { ErrorBoundary } from '../ui/ErrorBoundary';
 
 import { CommandPalette } from './CommandPalette';
 import { ContextPanel } from './ContextPanel';
+import { useVisible } from '@/features/soundtracks/player';
+import { keptScroll, useDockShown } from '../soundtracks/desk';
+import { DeskNote } from '../soundtracks/DeskNote';
+import { Tips } from '../ui/Tips';
+import { Dock } from '../soundtracks/Dock';
+import { ListeningPanel } from '../soundtracks/ListeningPanel';
 import { describeRoute, navKeyFor } from './meta';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { Sidebar } from './Sidebar';
@@ -50,10 +56,12 @@ export function AppShell({ children }: { children: (route: ReturnType<typeof use
   const key = formatRoute(route);
   const scroller = useRef<HTMLElement>(null);
   useShortcuts(navMode);
+  const dock = useDockShown();
+  useVisible(); // an album's name in the page bar arrives with the catalogue
 
   useEffect(() => { void setWindowTitle(route.name === 'home' ? 'SHINOBI' : `${meta.title} — SHINOBI`); }, [meta.title, route.name]);
   useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
+    scroller.current?.scrollTo({ top: keptScroll(key) });
     setDrawer(false);
     const path = registryPathFor(route);
     if (path) visitPath(path);
@@ -67,7 +75,7 @@ export function AppShell({ children }: { children: (route: ReturnType<typeof use
   const focused = route.name === 'news' || route.name === 'battles' || route.name === 'battle';
   const context = showsContextColumn(cls) && !focused && (universe !== 'boruto' || (route.name === 'boruto' && route.page.screen === 'home'));
   return (
-    <div className="app" data-nav={navMode} data-wc={cls} data-context={context || undefined} data-universe={universe}>
+    <div className="app" data-nav={navMode} data-wc={cls} data-context={context || undefined} data-universe={universe} data-dock={dock || undefined}>
       {universe === 'boruto' ? <BorutoSky /> : null}
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); scroller.current?.focus(); }}>Skip to content</a>
       <Sidebar mode={navMode} activeKey={navKeyFor(route)} canCollapse={cls === 'wide' || cls === 'ultra'} universe={universe} />
@@ -82,8 +90,12 @@ export function AppShell({ children }: { children: (route: ReturnType<typeof use
               <ErrorBoundary resetKey={key}>{universe === 'boruto' ? <BorutoContextPanel /> : <ContextPanel />}</ErrorBoundary>
             </aside>
           ) : null}
+          {dock ? <ListeningPanel /> : null}
         </div>
+        {dock ? <Dock /> : null}
       </div>
+      <DeskNote />
+      <Tips />
       <CommandPalette />
       <ShortcutsDialog />
     </div>

@@ -1,0 +1,32 @@
+/*
+ * Shared controls that replace the browser's own: the dropdown (ui/Select) and
+ * the tooltip (ui/Tips). Colours are the shell's, re-pointed for Boruto, so a
+ * list always belongs to the world on screen. Naruto is cut paper and ink:
+ * near-square corners, a washi tick. Boruto is glass and light: round, lit.
+ */
+.pick { display: inline-flex; min-width: 0; --pick-r: 4px; --pick-mark: var(--c-paper); --pick-line: var(--c-border-subtle); --pick-lit: color-mix(in srgb, var(--c-paper) 9%, transparent); }
+[data-universe='boruto'] .pick { --pick-r: 14px; --pick-mark: var(--b-glow); --pick-line: var(--b-hairline-strong); --pick-lit: rgba(114, 184, 242, 0.13); }
+.pick__button { display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; height: 38px; padding: 0 12px 0 14px; border: 1px solid var(--pick-line); border-radius: var(--pick-r); background: var(--c-surface); color: var(--c-text); font-family: var(--f-body-semibold); font-size: 13.5px; transition: border-color 120ms, background 120ms; }
+[data-universe='boruto'] .pick__button { border-radius: 999px; padding-left: 16px; }
+.pick__button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick__button svg { flex: none; color: var(--c-text-secondary); transition: transform 160ms ease-out, color 120ms; }
+.pick__button:hover { border-color: color-mix(in srgb, var(--pick-mark) 45%, var(--c-border)); background: var(--c-surface-raised); }
+.pick__button[aria-expanded='true'] { border-color: var(--pick-mark); background: var(--c-surface-raised); } .pick__button[aria-expanded='true'] svg { transform: rotate(180deg); color: var(--pick-mark); }
+.pick__button:focus-visible { outline: 2px solid var(--pick-mark); outline-offset: 2px; }
+
+.pick__list { position: fixed; inset: auto; margin: 0; padding: 5px; box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 16px)); max-height: 372px; overflow-y: auto; list-style: none; border: 1px solid var(--pick-line); border-radius: calc(var(--pick-r) + 2px); background: var(--c-surface-raised); color: var(--c-text); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5); opacity: 0; transform: translateY(-5px); transition: opacity 120ms ease-out, transform 140ms ease-out, overlay 140ms allow-discrete, display 140ms allow-discrete; }
+.pick__list[data-up='true'] { transform: translateY(5px); }
+.pick__list:popover-open { opacity: 1; transform: none; }
+@starting-style { .pick__list:popover-open { opacity: 0; transform: translateY(-5px); } }
+[data-universe='boruto'] .pick__list { background: linear-gradient(170deg, #1B2C46, #131F33); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 30px rgba(57, 127, 195, 0.14); }
+.pick__list li { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 16px 4px 10px; border-radius: calc(var(--pick-r) - 1px); font-family: var(--f-body); font-size: 13.5px; line-height: 1.35; color: var(--c-text-secondary); cursor: pointer; }
+.pick__list li > :is(svg, i) { flex: none; width: 15px; color: var(--pick-mark); }
+/* A name too long for one line wraps: cut short, two volumes of one series would read the same. */
+.pick__list li > span { overflow-wrap: anywhere; }
+.pick__list li[data-at] { background: var(--pick-lit); color: var(--c-text); }
+.pick__list li[aria-selected='true'] { color: var(--c-text); font-family: var(--f-body-semibold); }
+
+.tip { position: fixed; inset: auto; margin: 0; padding: 6px 10px; box-sizing: border-box; max-width: 300px; width: max-content; pointer-events: none; border: 1px solid var(--c-border-subtle); border-radius: 4px; background: var(--c-surface-high); color: var(--c-text); font-family: var(--f-body-semibold); font-size: 12.5px; line-height: 1.4; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4); opacity: 0; transition: opacity 100ms; }
+.tip:popover-open { opacity: 1; } @starting-style { .tip:popover-open { opacity: 0; } }
+[data-universe='boruto'] .tip { border-radius: 10px; border-color: var(--b-hairline-strong); background: #1B2C46; }
+@media (prefers-reduced-motion: reduce) { .pick__list, .pick__list[data-up='true'], .tip { transition: none; transform: none; } .pick__button svg { transition: none; } }

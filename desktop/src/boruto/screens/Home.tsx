@@ -2,6 +2,7 @@ import { ChapterDiscovery } from '../chapters/Discovery';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { HomeNews } from '../../screens/News';
+import { HomeSoundtracks } from '../../soundtracks/HomeSoundtracks';
 import { borutoEntry } from '@/boruto/content/catalogue';
 import { dayIndex, DISCOVER_MAX, discoverSection, SPOTLIGHT, type Discovery } from '@/boruto/content/discover';
 import { HERO_IDS, heroLabel, START_HERE } from '@/boruto/content/featured';
@@ -85,6 +86,7 @@ export function BorutoHome() {
       ) : null}
 
       <HomeNews world="boruto" />
+      <HomeSoundtracks world="boruto" />
       <DiscoverSomethingNew />
 
       <ContinueExploring />

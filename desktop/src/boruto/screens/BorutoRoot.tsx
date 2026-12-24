@@ -1,4 +1,5 @@
 import type { BorutoPage } from '../../router/borutoRoutes';
+import { Soundtracks } from '../../soundtracks/Soundtracks';
 import { BorutoAtlasMap } from '../atlas/Atlas';
 import { BorutoChapter } from '../chapters/Chapter';
 import { BorutoChapters } from '../chapters/Chapters';
@@ -33,6 +34,7 @@ function screenFor(page: BorutoPage) {
     case 'chronicle': return <BorutoChronicle key={`${page.era ?? ''}|${page.q ?? ''}`} era={page.era} q={page.q} />;
     case 'chapters': return <BorutoChapters series={page.series} />;
     case 'chapter': return <BorutoChapter key={page.id} id={page.id} />;
+    case 'soundtracks': return <Soundtracks universe="boruto" collection={page.collection} />;
     case 'search': return <BorutoSearch key={page.q ?? ''} initial={page.q} />;
     case 'profile': return <BorutoProfile />;
     case 'spoilers': return <BorutoSpoilers />;

@@ -22,7 +22,7 @@ const shared = fileURLToPath(new URL('../src', import.meta.url));
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
 /** Only these values may reach the bundle. Never add a server-side secret here. */
-const PUBLIC_ENV = ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'EXPO_PUBLIC_MANGA_SEMANTIC', 'EXPO_PUBLIC_PRESS_ENABLED', 'EXPO_PUBLIC_PRESS_PUSH', 'EXPO_PUBLIC_PRESS_PREVIEW_URL'] as const;
+const PUBLIC_ENV = ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'EXPO_PUBLIC_MANGA_SEMANTIC', 'EXPO_PUBLIC_PRESS_ENABLED', 'EXPO_PUBLIC_PRESS_PUSH', 'EXPO_PUBLIC_PRESS_PREVIEW_URL', 'EXPO_PUBLIC_SOUNDTRACKS_DEV'] as const;
 
 /** The `role` claim of a JWT-shaped value, or null. Never logs the value. */
 function jwtRole(value: string): string | null {

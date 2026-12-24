@@ -8,6 +8,8 @@ import { CATEGORIES, childrenOf, experiences, featuresIn, getFeature, type Featu
 import { suggestions } from '@/features/home/discover';
 import { useUser } from '@/store/user';
 
+import { HomeSoundtracks } from '../soundtracks/HomeSoundtracks';
+
 import { HomeNews } from './News';
 import { useDesktopDiscovery } from '../app/discoveryStore';
 import { elementStyle } from '../design/theme';
@@ -49,6 +51,7 @@ export function HomeScreen() {
       <div className="home-grid" data-aside={!showsContextColumn(cls) || undefined}>
         <div className="home-main">
           <HomeNews world="naruto" />
+          <HomeSoundtracks world="naruto" />
           <ArchiveOverview />
           <Continue />
           <PickedForYou />

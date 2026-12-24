@@ -12,11 +12,13 @@ import { searchDocs } from '@/database/repository';
 import { useAccount } from '@/features/account/auth';
 import { useAccountProfile } from '@/features/account/runtime';
 import { kindLabels, search as narutoSearch } from '@/features/search/search';
+import { musicQuery } from '@/features/soundtracks/library';
 import { useUser } from '@/store/user';
 
 import { Link } from '../../router/router';
 import { recordRoute, type Route } from '../../router/routes';
 import { AccountAvatar } from '../../screens/account/kit';
+import { SoundtracksLink } from '../../soundtracks/Soundtracks';
 import { Icon } from '../../ui/Icon';
 import { ChapterLine } from '../chapters/Peek';
 import { switchUniverse } from '../universe';
@@ -52,6 +54,7 @@ export function BorutoSearch({ initial }: { initial?: string }) {
 
   const hits = useMemo(() => searchBoruto(q, spoilers, { category, source }), [q, spoilers, category, source]);
   const allowChapters = !category && (!source || source === 'manga' || source === 'tbv');
+  const music = musicQuery(q);
   const showLibrary = allowChapters && libraryQuery(q);
   const chapters = useMemo(() => allowChapters ? chapterMatches(q, spoilers, source) : [], [q, spoilers, allowChapters, source]);
   const naruto = useMemo(() => {
@@ -78,6 +81,7 @@ export function BorutoSearch({ initial }: { initial?: string }) {
         </div>
       </PageHead>
 
+      {music ? <SoundtracksLink /> : null}
       {!typed ? (
         recent.length ? (
           <section aria-labelledby="b-recent" className="b-stack">
@@ -102,7 +106,7 @@ export function BorutoSearch({ initial }: { initial?: string }) {
                   {hits.map((h) => <EntryRow key={h.entry.id} entry={h.entry} note={h.matched !== h.entry.name ? `Matched “${h.matched}”` : undefined} />)}
                 </div>
               </section>
-            ) : chapters.length || showLibrary ? null : (
+            ) : chapters.length || showLibrary || music ? null : (
               <BEmpty kanji="無" title="No Boruto entries match" body={both ? 'Nothing at your progress. See the Naruto results, if any.' : 'Try another spelling, or search both universes.'}
                 action={both ? undefined : { label: 'Search both universes', onClick: () => setBoth(true) }} />
             )}

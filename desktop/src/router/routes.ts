@@ -85,6 +85,8 @@ export type Route =
   | { name: 'diagnostics' }
   | { name: 'news'; id?: string }
   | { name: 'discover'; category?: CategoryId }
+  /** The library, or one collection in it: an album's id, favourites, recent, albums, mood-…. */
+  | { name: 'soundtracks'; collection?: string }
   | { name: 'archives'; section: ArchiveSection }
   | { name: 'record'; ref: EntityRef }
   | { name: 'settings' }
@@ -134,6 +136,7 @@ export function parseRoute(hash: string): Route {
     if (page) return { name: 'boruto', page };
   }
   if (a === 'news' && !c) return b ? { name: 'news', id: b } : { name: 'news' };
+  if (a === 'soundtracks' && !c) return b ? { name: 'soundtracks', collection: b } : { name: 'soundtracks' };
   if (a === 'discover' && !b) {
     const category = params.get('category');
     return category && isCategory(category) ? { name: 'discover', category } : { name: 'discover' };
@@ -277,6 +280,7 @@ export function formatRoute(route: Route): string {
     case 'universe': return '#/universe';
     case 'boruto': return formatBorutoPage(route.page);
     case 'news': return route.id ? `#/news/${encodeURIComponent(route.id)}` : '#/news';
+    case 'soundtracks': return route.collection ? `#/soundtracks/${encodeURIComponent(route.collection)}` : '#/soundtracks';
     case 'discover': return route.category ? `#/discover?category=${route.category}` : '#/discover';
     case 'archives': return `#/archives/${route.section}`;
     case 'record': return `#/record/${route.ref.kind}/${encodeURIComponent(route.ref.id)}`;
@@ -420,6 +424,7 @@ export function registryPathFor(route: Route): string | undefined {
     case 'appearances': return '/appearances';
     case 'news': return '/news';
     case 'discover': return '/discover';
+    case 'soundtracks': return '/soundtracks';
     case 'manga': case 'manga-browse': case 'manga-finder': case 'manga-arc': case 'manga-chapter':
     case 'mysteries': case 'mystery': case 'assistant': case 'academy': case 'academy-quiz': case 'academy-identity':
     case 'academy-trial': case 'intel': case 'intel-play':

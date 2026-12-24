@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { useSoundtracksAvailable } from '@/features/soundtracks/player';
 import { useUniverse } from '@/universe/store';
 
 import { useUi } from '../app/uiStore';
@@ -16,6 +17,7 @@ export function ShortcutsDialog() {
   const setShortcuts = useUi((s) => s.setShortcuts);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const boruto = shellUniverse(useRoute(), useUniverse((s) => s.session)) === 'boruto';
+  const music = useSoundtracksAvailable(boruto ? 'boruto' : 'naruto');
   useEffect(() => { if (open) closeBtn.current?.focus(); }, [open]);
   if (!open) return null;
   const m = modKey();
@@ -26,6 +28,7 @@ export function ShortcutsDialog() {
     [`${m} ,`, 'Spoiler protection & settings'],
     ['Alt ←  /  Alt →', 'Back / forward'],
     ...(boruto ? BORUTO_ALL_NAV : ALL_NAV).filter((n) => n.digit).map((n) => [`${m} ${n.digit}`, n.label] as [string, string]),
+    ...(music ? [[`${m} Space`, 'Play or pause music'], [`${m} Shift ←  /  ${m} Shift →`, 'Previous / next track'], [`${m} Shift M`, 'Hide or show the player']] as [string, string][] : []),
     ['?', 'This list'],
     ['Esc', 'Close a dialog or the navigation drawer'],
   ];

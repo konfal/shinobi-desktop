@@ -202,3 +202,16 @@ test('unknown Boruto paths and parameters are not guessed', () => {
   assert.deepEqual(parseRoute('#/boruto/chapters?series=anime'), { name: 'boruto', page: { screen: 'chapters' } });
   assert.deepEqual(parseRoute('#/boruto/archive/places?placeKind=moon'), { name: 'boruto', page: { screen: 'archive', category: 'places' } });
 });
+
+test('each world has its own soundtracks page', () => {
+  assert.deepEqual(parseRoute('#/soundtracks'), { name: 'soundtracks' });
+  assert.equal(formatRoute({ name: 'soundtracks' }), '#/soundtracks');
+  assert.deepEqual(parseRoute('#/boruto/soundtracks'), { name: 'boruto', page: { screen: 'soundtracks' } });
+  assert.equal(formatRoute({ name: 'boruto', page: { screen: 'soundtracks' } }), '#/boruto/soundtracks');
+  assert.deepEqual(parseRoute('#/soundtracks/naruto-ost-1'), { name: 'soundtracks', collection: 'naruto-ost-1' });
+  assert.equal(formatRoute({ name: 'soundtracks', collection: 'favourites' }), '#/soundtracks/favourites');
+  assert.deepEqual(parseRoute('#/boruto/soundtracks/recent'), { name: 'boruto', page: { screen: 'soundtracks', collection: 'recent' } });
+  assert.equal(formatRoute({ name: 'boruto', page: { screen: 'soundtracks', collection: 'boruto-ost-1' } }), '#/boruto/soundtracks/boruto-ost-1');
+  assert.equal(parseRoute('#/soundtracks/a/b').name, 'not-found');
+  assert.equal(parseRoute('#/boruto/soundtracks/a/b').name, 'not-found');
+});

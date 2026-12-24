@@ -188,6 +188,14 @@ export const FEATURES: readonly Feature[] = [
     href: '/timeline/explore', paths: ['/timeline/explore'],
     aliases: ['chronology', 'event list'],
   },
+  {
+    id: 'soundtracks', name: 'Soundtracks', kanji: '音', category: 'world', priority: 2, element: 'neutral', status: 'available',
+    tagline: 'Music that stays with you as you explore',
+    description: 'Play the music of the shinobi world while you read, by album or by mood. It keeps playing from screen to screen, and each world remembers its own place.',
+    href: '/soundtracks', paths: ['/soundtracks'],
+    aliases: ['music', 'ost', 'soundtrack', 'songs', 'score', 'audio', 'player', 'themes'],
+    intents: ['listen to music', 'play music'],
+  },
 
   /* Missions ----------------------------------------------------------- */
   {

@@ -18,6 +18,8 @@ import './design/updates.css';
 import './design/account.css';
 import './design/battles.css';
 import './design/boruto.css';
+import './design/controls.css';
+import './design/soundtracks.css';
 import { App } from './app/App';
 import { applyBorutoTheme } from './boruto/theme';
 import { applyTheme } from './design/theme';

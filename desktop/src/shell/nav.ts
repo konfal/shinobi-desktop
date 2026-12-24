@@ -40,6 +40,7 @@ export const EXPERIENCE_NAV: NavItem[] = [
   // Key matches navKeyFor (meta.ts), which already files every battles route under 'battles'.
   { key: 'battles', label: 'Battle Intelligence', kanji: '戦', to: { name: 'battles' }, hint: 'How the great fights were fought, chapter by chapter' },
   { key: 'timeline', label: 'Living Timeline', kanji: '歴', to: { name: 'timeline' }, hint: 'History in order, with causes and lessons' },
+  { key: 'soundtracks', label: 'Soundtracks', kanji: '音', to: { name: 'soundtracks' }, hint: 'Music that stays with you as you explore' },
   { key: 'manga', label: 'Manga Archive', kanji: '漫', to: { name: 'manga' }, hint: 'All 700 chapters, explained' },
   { key: 'intel', label: 'Investigation Division', kanji: '捜', to: { name: 'intel' }, hint: 'Solve original cases' },
   { key: 'academy', label: 'Academy', kanji: '学', to: { name: 'academy' }, hint: 'Rank challenges, quizzes, identity' },
