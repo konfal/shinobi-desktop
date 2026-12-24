@@ -3,7 +3,7 @@ import { soundtracks, usePlayer } from '@/features/soundtracks/player';
 import { useNotice } from '@/features/soundtracks/ui/state';
 import { MARKS } from '@/features/soundtracks/ui/words';
 
-import { modKey } from '../platform/window';
+import { playerKeys } from '../platform/window';
 import { Link } from '../router/router';
 
 import { hidePlayer, libraryRoute, setDesk, showCurrent, togglePanel, useDesk } from './desk';
@@ -43,7 +43,7 @@ export function Dock() {
           <button type="button" className="st-btn" aria-label={volume ? 'Mute' : 'Unmute'} data-tip={volume ? 'Mute' : 'Unmute'} onClick={mute}><Glyph name={volume ? 'volume' : 'mute'} size={19} /></button>
           <input className="dock__volume" type="range" min={0} max={1} step={0.02} value={volume} aria-label="Volume" aria-valuetext={`${Math.round(volume * 100)} percent`} data-tip={`Volume ${Math.round(volume * 100)}%`} style={{ backgroundSize: `${volume * 100}% 4px, 100% 4px` }} onChange={(e) => turnTo(Number(e.target.value))} />
         </span>
-        <button type="button" className="st-btn" aria-label="Hide player. The music goes on" data-tip={`Hide player (${modKey()}+Shift+M)`} onClick={hidePlayer}><Glyph name="tuck" size={19} /></button>
+        <button type="button" className="st-btn" aria-label="Hide player. The music goes on" data-tip={`Hide player (${playerKeys().join('+')})`} onClick={hidePlayer}><Glyph name="tuck" size={19} /></button>
       </div>
     </section>
   );

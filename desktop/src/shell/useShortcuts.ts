@@ -6,7 +6,7 @@ import { useUniverse } from '@/universe/store';
 
 import { useUi } from '../app/uiStore';
 import type { NavMode } from '../lib/layout';
-import { musicShortcut, takesText } from '../lib/music';
+import { musicShortcut, seekBy, takesText } from '../lib/music';
 import { BORUTO_ALL_NAV } from '../boruto/meta';
 import { shellUniverse, switchUniverse } from '../boruto/universe';
 import { goBack, goForward, navigate } from '../router/router';
@@ -27,8 +27,36 @@ function openSearch(toggle: boolean) {
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || takesText(t.tagName, (t as HTMLInputElement).type));
 
+/** A slider, tab or choice reached with the keyboard keeps its arrows. One that was only clicked does not hold them. */
+const steering = (t: EventTarget | null) =>
+  t instanceof HTMLElement && !!t.closest('input, [role="slider"], [role="separator"], [role="tab"], [role="radio"], [role="listbox"], [role="menu"]');
+
+/**
+ * While music plays, the left and right arrows move through the track on every
+ * page. Heard before the page itself, because chapters, maps and pictures use
+ * the arrows too; they have them back as soon as the music is paused.
+ */
+function useMusicArrows() {
+  useEffect(() => {
+    let tabbed = false;
+    const onPointer = () => { tabbed = false; };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') tabbed = true;
+      const by = seekBy({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey, playing: soundtracks.store.getState().intent === 'play', typing: typing(e.target), steering: tabbed && steering(e.target) });
+      if (!by) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      soundtracks.seek(soundtracks.progress.getState().position + by);
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onPointer, true);
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('pointerdown', onPointer, true); };
+  }, []);
+}
+
 /** Application-wide keyboard shortcuts. Listed, and only listed, in ShortcutsDialog. */
 export function useShortcuts(navMode: NavMode) {
+  useMusicArrows();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // A screen that handled the key itself (editor formatting, its own shortcuts) wins.

@@ -1,6 +1,6 @@
 import { usePlayer } from '@/features/soundtracks/player';
 
-import { modKey } from '../platform/window';
+import { playerKeys } from '../platform/window';
 
 import { toggleShown, useDockAway, useDockShown } from './desk';
 import { Glyph } from './glyphs';
@@ -14,7 +14,7 @@ export function MusicButton() {
   if (!shown && !away) return null;
   const label = `${away ? 'Show' : 'Hide'} player. ${sounding ? 'Playing' : 'Paused'}: ${title}`;
   return (
-    <button type="button" className="icon-btn st-top" data-away={away || undefined} aria-pressed={shown} aria-label={label} data-tip={`${label} (${modKey()}+Shift+M)`} onClick={toggleShown}>
+    <button type="button" className="icon-btn st-top" data-away={away || undefined} aria-pressed={shown} aria-label={label} data-tip={`${label} (${playerKeys().join('+')})`} onClick={toggleShown}>
       {sounding ? <Equaliser on size={15} /> : <Glyph name="note" size={18} />}{away ? <span>Show player</span> : null}
     </button>
   );

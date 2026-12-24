@@ -23,3 +23,6 @@ export async function setWindowTitle(title: string): Promise<void> {
 
 /** "Ctrl" on Windows/Linux, "⌘" on macOS — for shortcut hints. */
 export const modKey = (): string => (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl');
+
+/** What hides and brings back the player here. Browsers keep Ctrl+Shift+M for themselves. */
+export const playerKeys = (): string[] => (inTauri() ? [modKey(), 'Shift', 'M'] : ['Alt', 'M']);

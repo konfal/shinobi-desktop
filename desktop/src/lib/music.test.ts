@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { takesText, musicShortcut } from './music.ts';
+import { musicShortcut, seekBy, takesText } from './music.ts';
 
 const key = (k: Partial<Parameters<typeof musicShortcut>[0]>) => musicShortcut({ key: '', code: '', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, typing: false, ...k });
 
@@ -30,5 +30,25 @@ test('Ctrl+Shift+M puts the player away and brings it back', () => {
   const press = { key: 'M', code: 'KeyM', ctrlKey: true, metaKey: false, shiftKey: true, altKey: false, typing: false };
   assert.equal(musicShortcut(press), 'show');
   assert.equal(musicShortcut({ ...press, shiftKey: false }), null);
-  assert.equal(musicShortcut({ ...press, typing: true }), null);
+});
+
+test('Ctrl+Shift+M follows the letter M wherever the keyboard has it, even from a search box', () => {
+  const press = { ctrlKey: true, metaKey: false, shiftKey: true, altKey: false, typing: false };
+  assert.equal(musicShortcut({ ...press, key: 'M', code: 'Semicolon' }), 'show', 'French keyboard');
+  assert.equal(musicShortcut({ ...press, key: '?', code: 'KeyM' }), null, 'on a French keyboard this key is a comma');
+  assert.equal(musicShortcut({ ...press, key: 'ة', code: 'KeyM' }), 'show', 'Arabic keyboard');
+  assert.equal(musicShortcut({ ...press, key: 'M', code: 'KeyM', typing: true }), 'show');
+});
+test('Alt+M does the same, for browsers that keep Ctrl+Shift+M to themselves', () => {
+  const press = { key: 'm', code: 'KeyM', ctrlKey: false, metaKey: false, shiftKey: false, altKey: true, typing: false };
+  assert.equal(musicShortcut(press), 'show');
+  assert.equal(musicShortcut({ ...press, ctrlKey: true }), null, 'AltGr types characters');
+});
+
+test('while music plays, the arrows move five seconds, wherever the reader is', () => {
+  const k = { key: 'ArrowRight', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, playing: true, typing: false, steering: false };
+  assert.equal(seekBy(k), 5);
+  assert.equal(seekBy({ ...k, key: 'ArrowLeft' }), -5);
+  assert.equal(seekBy({ ...k, key: 'ArrowUp' }), 0);
+  for (const off of [{ playing: false }, { typing: true }, { steering: true }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) assert.equal(seekBy({ ...k, ...off }), 0, JSON.stringify(off));
 });

@@ -47,7 +47,7 @@ let notes = 0;
 export function say(text: string, action?: Note['action'], back?: boolean) {
   clearTimeout(timer);
   useNote.setState({ note: { id: ++notes, text, ...(action ? { action } : {}), ...(back ? { back } : {}) } });
-  timer = setTimeout(hush, back ? 12000 : action ? 6000 : 2600);
+  timer = setTimeout(hush, back || action ? 3000 : 2600);
 }
 export function hush() { clearTimeout(timer); useNote.setState({ note: null }); }
 

@@ -6,7 +6,7 @@ import { useUniverse } from '@/universe/store';
 import { useUi } from '../app/uiStore';
 import { BORUTO_ALL_NAV } from '../boruto/meta';
 import { shellUniverse } from '../boruto/universe';
-import { modKey } from '../platform/window';
+import { modKey, playerKeys } from '../platform/window';
 import { useRoute } from '../router/router';
 
 import { ALL_NAV } from './nav';
@@ -28,7 +28,7 @@ export function ShortcutsDialog() {
     [`${m} ,`, 'Spoiler protection & settings'],
     ['Alt ←  /  Alt →', 'Back / forward'],
     ...(boruto ? BORUTO_ALL_NAV : ALL_NAV).filter((n) => n.digit).map((n) => [`${m} ${n.digit}`, n.label] as [string, string]),
-    ...(music ? [[`${m} Space`, 'Play or pause music'], [`${m} Shift ←  /  ${m} Shift →`, 'Previous / next track'], [`${m} Shift M`, 'Hide or show the player']] as [string, string][] : []),
+    ...(music ? [[`${m} Space`, 'Play or pause music'], ['←  /  →', 'Back / forward 5 seconds while music plays'], [`${m} Shift ←  /  ${m} Shift →`, 'Previous / next track'], [playerKeys().join(' '), 'Hide or show the player']] as [string, string][] : []),
     ['?', 'This list'],
     ['Esc', 'Close a dialog or the navigation drawer'],
   ];

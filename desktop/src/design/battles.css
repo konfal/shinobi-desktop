@@ -115,6 +115,7 @@ a.bi-chip svg { color: var(--c-accent-bright); }
 .bi-bigsearch { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px 0 18px; border-radius: var(--r-md); background: var(--c-surface-raised); border: 1px solid var(--c-border); color: var(--bi-muted); transition: border-color var(--d-quick), box-shadow var(--d-quick); }
 .bi-bigsearch:focus-within { border-color: var(--c-accent-bright); box-shadow: 0 0 0 3px rgba(95, 170, 240, 0.25); color: var(--c-text); }
 .bi-bigsearch input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; font-family: var(--f-body); font-size: 16.5px; color: var(--c-text); }
+.bi-bigsearch input:focus-visible { box-shadow: none; }
 .bi-bigsearch input::placeholder { color: var(--bi-muted); }
 .bi-bigsearch input::-webkit-search-cancel-button { display: none; }
 .bi-bigsearch__clear { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--bi-muted); }

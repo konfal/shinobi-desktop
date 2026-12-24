@@ -31,6 +31,9 @@
 .atlas__search { display: flex; align-items: center; gap: 10px; height: 42px; width: min(440px, 100%); padding: 0 12px; color: var(--c-text-secondary); }
 .atlas__search[data-active] { border-color: var(--c-accent); }
 .atlas__search input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; color: var(--c-text); font-size: 14px; }
+.atlas__search:has(input:focus) { border-color: var(--c-accent-bright); box-shadow: 0 0 0 1px var(--c-accent-bright); }
+/* The whole bar shows focus, so the field inside drops the app-wide ring. */
+.atlas__search input:focus-visible { box-shadow: none; }
 .atlas__search input::placeholder { color: var(--c-text-muted); }
 .atlas__btn { position: relative; display: grid; place-items: center; width: 42px; height: 42px; color: var(--c-text); font-size: 20px; }
 .atlas__btn:hover { border-color: var(--c-border); }
