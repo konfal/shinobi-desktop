@@ -1,6 +1,13 @@
 import { useEffect } from 'react';
+import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
+import { readEmailLinkUrl } from '@/features/account/emailLink';
+import { navigate } from '../router/router';
+import { inTauri } from '../platform/window';
 
-import { setForeground } from '@/features/account/auth';
+// Share startup across StrictMode mounts so a cold-start link waits for secure storage.
+let startup: Promise<void> | undefined;
+
+import { completeEmailLink, setForeground } from '@/features/account/auth';
 import { ensureAccountProfile, startAccounts } from '@/features/account/runtime';
 import { setSyncForeground, syncOnReconnect } from '@/features/account/syncRuntime';
 
@@ -26,18 +33,38 @@ export function AccountRuntime() {
   useEffect(() => {
     const visible = () => document.visibilityState !== 'hidden';
     let live = true;
-    void startAccounts().then(() => {
+    let unsubscribe: (() => void) | undefined;
+    const receive = async (urls: string[]) => {
+      const url = urls.find(value => /^shinobi:\/\/\/?auth\/callback\/?[?#]/.test(value));
+      if (!live || !url) return;
+      const link = readEmailLinkUrl(url);
+      if (link.kind === 'none' || link.kind === 'tokens') return;
+      const result = await completeEmailLink(link);
+      if (!live) return;
+      const name = !result.ok ? 'account-verify'
+        : result.purpose === 'recovery' ? 'account-reset'
+        : result.purpose === 'email_change' ? 'account-settings' : 'account';
+      navigate({ name }, { replace: true });
+    };
+    startup ??= startAccounts();
+    void startup.then(async () => {
       if (!live) return;
       setForeground(visible());
       setSyncForeground(visible());
       ensureAccountProfile();
-    });
+      if (!inTauri()) return;
+      const stop = await onOpenUrl(urls => { void receive(urls); });
+      if (!live) { stop(); return; }
+      unsubscribe = stop;
+      await receive(await getCurrent() ?? []);
+    }).catch(() => console.warn('[account] Could not initialise account or email link handling.'));
     const onVisibility = () => { setForeground(visible()); setSyncForeground(visible()); };
     const onOnline = () => syncOnReconnect();
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('online', onOnline);
     return () => {
       live = false;
+      unsubscribe?.();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('online', onOnline);
     };

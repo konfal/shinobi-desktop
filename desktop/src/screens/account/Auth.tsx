@@ -20,7 +20,7 @@ import { AccountForm, AccountPage, Banner, busyLabel, Note, TextField } from './
  * shared validation.ts; the database stays the authority (D4, D5).
  *
  * Email links: the phone opens SHINOBI from a link (shinobi://auth/callback).
- * A desktop app cannot be opened from a link, so here a link confirms the
+ * The installed desktop app handles the same callback. A link confirms the
  * address in the browser and the user then signs in with their password; a
  * code, when the project's email template includes one, is typed here
  * (emailRedirect.web.ts, DECISIONS.md → D18, D22).
@@ -145,7 +145,7 @@ const COPY = {
   signup: { label: 'Verify · 確認', title: 'Check your email', next: { name: 'account' } as const,
     link: 'Open the link in it — in your browser here or on your phone. It confirms your address; then sign in here with your password.' },
   recovery: { label: 'Recovery · 復旧', title: 'Check your email', next: { name: 'account-reset' } as const,
-    link: 'On this computer, enter the code from the email below. (A reset link can only be finished in the SHINOBI app on your phone.)' },
+    link: 'Open the reset link on this computer and allow your browser to open SHINOBI. Then choose a new password.' },
   email_change: { label: 'Verify · 確認', title: 'Confirm your new address', next: { name: 'account-settings' } as const,
     link: 'Open the link in it to confirm the change, or enter its code below.' },
 } as const;
@@ -167,7 +167,7 @@ export function VerifyScreen() {
   const notice = useAccount((s) => s.notice);
   const [code, setCode] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const [showCode, setShowCode] = useState(pending?.purpose === 'recovery');
+  const [showCode, setShowCode] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const waitMs = pending ? Math.max(0, pending.resendAfter - now) : 0;
@@ -176,11 +176,20 @@ export function VerifyScreen() {
     const t = window.setTimeout(() => setNow(Date.now()), 1000);
     return () => window.clearTimeout(t);
   }, [waitMs, now]);
-  useEffect(() => { if (pending?.purpose === 'recovery') setShowCode(true); }, [pending?.purpose]);
+
 
   if (!pending && canResume) return <div className="page page--narrow"><LoadingState label="Loading" kanji="確" /></div>;
 
   if (!pending) {
+    if (error) return (
+      <AccountPage label="Email verification" title="Could not open this link">
+        <Banner kind="error">{error}</Banner>
+        <div className="row-actions">
+          <LinkButton to={{ name: 'account-forgot' }}>Request a new reset link</LinkButton>
+          <LinkButton to={{ name: 'account' }} variant="quiet">Back to account</LinkButton>
+        </div>
+      </AccountPage>
+    );
     if (confirmed) {
       return (
         <AccountPage label="Verify · 確認" title="Your email is confirmed">
@@ -269,7 +278,7 @@ export function ForgotPasswordScreen() {
 
   return (
     <AccountPage label="Recovery · 復旧" title="Reset your password"
-      intro="Enter the email address of your account. If it has one, an email to reset your password is sent to it.">
+      intro="Enter your account email to request a password reset link.">
       <AccountForm onSubmit={() => void submit()} label="Reset your password">
         {error ? <Banner kind="error">{error}</Banner> : null}
         <TextField label="Email" type="email" autoComplete="email" autoFocus value={email} disabled={busy}
@@ -278,7 +287,7 @@ export function ForgotPasswordScreen() {
           <Button type="submit" disabled={busy || (submitted && !check.ok)}>{busyLabel(busy, 'Send the email', 'Sending…')}</Button>
         </div>
       </AccountForm>
-      <Note>On this computer the reset is finished with the code in the email. If your email only has a link, open it on your phone with SHINOBI installed, then sign in here with the new password.</Note>
+      <Note>Open the email on this computer. To reset on your phone, start the request in the phone app instead.</Note>
     </AccountPage>
   );
 }
@@ -295,8 +304,8 @@ export function ResetPasswordScreen() {
 
   if (!signedIn || pending?.purpose !== 'recovery') {
     return (
-      <AccountPage label="Recovery · 復旧" title="Recovery code needed">
-        <Note>Setting a new password needs the code from a recovery email first.</Note>
+      <AccountPage label="Recovery · 復旧" title="Open your reset email">
+        <Note>Open the latest password reset link on the device where you requested it.</Note>
         <div><LinkButton to={{ name: 'account-forgot' }}>Start again</LinkButton></div>
       </AccountPage>
     );

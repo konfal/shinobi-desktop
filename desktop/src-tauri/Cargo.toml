@@ -1,6 +1,6 @@
 [package]
 name = "shinobi-desktop"
-version = "3.0.3"
+version = "3.0.4"
 description = "SHINOBI Desktop — the Naruto companion, built for large screens"
 authors = ["SHINOBI"]
 edition = "2021"
@@ -18,6 +18,8 @@ tauri-build = { version = "2.8", features = [] }
 [dependencies]
 tauri = { version = "2.13", features = [] }
 tauri-plugin-window-state = "2.5"
+tauri-plugin-deep-link = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-opener = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
