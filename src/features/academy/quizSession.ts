@@ -15,11 +15,12 @@
  */
 import type { QuizRecord } from '../../store/user.ts';
 
+import { eligibleQuestions, QUIZ_LENGTH } from './availability.ts';
 import { drawQuiz, type Category, type Question } from './challenges.ts';
 
 export type QuizCategory = Category | 'mixed' | 'review';
 
-export const QUIZ_LENGTH = 10;
+export { QUIZ_LENGTH };
 
 /** An unfinished session older than this is not resumed: a fresh quiz is drawn instead. */
 export const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -61,9 +62,7 @@ export function drawSession(args: {
 }): QuizSession {
   const { category, pool, mastered, missed, seed } = args;
   const length = args.length ?? QUIZ_LENGTH;
-  const questions = category === 'review'
-    ? drawQuiz(pool.filter((q) => missed.has(q.key)), 'any', length, seed, mastered, missed)
-    : drawQuiz(pool, category, length, seed, mastered, missed);
+  const questions = drawQuiz(eligibleQuestions(pool, category, missed), 'any', length, seed, mastered, missed);
   return { id: args.id, category, seed, questions, index: 0, answers: {}, finished: false, recorded: false, startedAt: args.now, updatedAt: args.now };
 }
 

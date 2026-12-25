@@ -39,13 +39,21 @@ const BAR: Record<Universe, { inset: number; height: number; least: number; max:
   naruto: { inset: 16, height: 64, least: 12, max: 520 },
   boruto: { inset: 14, height: 66, least: 10, max: 480 },
 };
+/**
+ * How far from the bottom edge the next floating thing goes: above the tab
+ * bar where there is one, and above the mini-player when it shows. The player,
+ * short notes and the update prompt all stand on this one number, so a page
+ * without tabs never leaves room for them.
+ */
+export function floorAt({ place, world, inset, mini = false }: { place: Place; world: Universe; inset: number; mini?: boolean }): number {
+  const bar = BAR[world];
+  return Math.max(inset, bar.least) + (place === 'tabs' ? bar.height + MINI_GAP : 0) + (mini ? MINI_HEIGHT + MINI_GAP : 0);
+}
 /** The mini-player's place. The numbers are the two tab bars' own. */
 export function miniRect({ W, H, place, world, inset }: { W: number; H: number; place: Place; world: Universe; inset: number }): Rect {
   const bar = BAR[world];
-  const floor = Math.max(inset, bar.least);
   const w = Math.min(W - bar.inset * 2, bar.max);
-  const bottom = place === 'tabs' ? floor + bar.height + MINI_GAP : floor;
-  return { x: (W - w) / 2, y: H - bottom - MINI_HEIGHT, w, h: MINI_HEIGHT };
+  return { x: (W - w) / 2, y: H - floorAt({ place, world, inset }) - MINI_HEIGHT, w, h: MINI_HEIGHT };
 }
 /** The artwork inside the mini-player. */
 export const MINI_ART = { x: 8, y: 8, size: 42 } as const;

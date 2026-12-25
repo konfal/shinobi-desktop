@@ -161,7 +161,9 @@ export function annotateReference(content: DocContent, key: EntityKey, annotatio
 
 /** A short preview line for lists. */
 export function previewLine(content: DocContent, kind: 'note' | 'essay' | 'thread', max = 140): string {
-  const t = documentText(content, kind).replace(/\s+/g, ' ').trim();
+  // The reader's own words. A reference's saved name is left out: its record may be behind protection now.
+  const own = kind === 'thread' ? content : { ...content, blocks: content.blocks.filter((b) => b.type !== 'reference') };
+  const t = documentText(own, kind).replace(/\s+/g, ' ').trim();
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
 

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { useUser } from '@/store/user';
 
-import { currentQuestion, gainedOf, pickedNow, scoreOf, type QuizCategory } from './quizSession';
+import { eligibleQuestions, QUIZ_LENGTH } from './availability';
+import { currentQuestion, gainedOf, pickedNow, scoreOf, stillValid, type QuizCategory } from './quizSession';
 import { quizSessions, useQuizSessions } from './quizSessionStoreApp';
 import { useAcademy } from './useAcademy';
 
@@ -20,7 +21,7 @@ let mounts = 0;
  * A category that needs a higher Archive rank (`minRank`) stays locked: nothing is drawn then.
  */
 export function useQuizSession(category: QuizCategory, sessionParam: string | undefined, onSession: (id: string) => void, minRank?: number) {
-  const { pool, mastered, rank } = useAcademy();
+  const { pool, mastered, missed, rank } = useAcademy();
   const locked = minRank !== undefined && rank.index < minRank;
   const storeReady = useQuizSessions((s) => s.hydrated);
   const userReady = useSyncExternalStore(subscribeUserHydration, userHydrated, userHydrated);
@@ -43,6 +44,12 @@ export function useQuizSession(category: QuizCategory, sessionParam: string | un
   const opened = useQuizSessions((s) => s.opened[owner] === category);
   const session = useQuizSessions((s) => (s.opened[owner] === category ? s.sessions[category] : undefined));
 
+  // Protection was tightened (or a record withdrawn) with this quiz open: its questions may no longer be shown.
+  const poolKeys = useMemo(() => new Set(pool.map((q) => q.key)), [pool]);
+  const outdated = !!session && !session.finished && !stillValid(session, poolKeys);
+  // How many questions another round would ask, right now.
+  const nextLength = useMemo(() => Math.min(QUIZ_LENGTH, eligibleQuestions(pool, category, new Set(missed)).length), [pool, category, missed]);
+
   const choose = useCallback((optionId: string) => { if (session) quizSessions.getState().choose(category, session.id, optionId); }, [category, session]);
   const next = useCallback(() => { if (session) quizSessions.getState().next(category, session.id); }, [category, session]);
   const again = useCallback(() => {
@@ -54,7 +61,9 @@ export function useQuizSession(category: QuizCategory, sessionParam: string | un
     /** The session has been resolved (or the category is locked): safe to render. */
     ready: locked || opened,
     session,
-    question: session ? currentQuestion(session) : undefined,
+    question: session && !outdated ? currentQuestion(session) : undefined,
+    outdated,
+    nextLength,
     picked: session ? pickedNow(session) : null,
     score: session ? scoreOf(session) : 0,
     gained: session ? gainedOf(session) : 0,

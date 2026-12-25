@@ -28,7 +28,7 @@ export function fromMobileHref(href: string): Route | undefined {
     const section = new URLSearchParams(query).get('section') ?? 'characters';
     return (ARCHIVE_SECTIONS as readonly string[]).includes(section) ? { name: 'archives', section: section as ArchiveSection } : undefined;
   }
-  if (path === '/profile') return { name: 'settings' };
+  if (path === '/profile' || path === '/spoilers' || path === '/saved') return { name: 'settings' };
   if (seg[0] === 'characters' && seg[1] && seg.length === 2) return { name: 'record', ref: { kind: 'character', id: seg[1] } };
   if (seg[0] === 'jutsu' && seg[1] && seg.length === 2) return { name: 'record', ref: { kind: 'jutsu', id: seg[1] } };
   if (seg[0] === 'archive' && seg.length === 3) {

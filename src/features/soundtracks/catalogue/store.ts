@@ -14,8 +14,9 @@ import {
 
 import bundled from "../content/bundled.json";
 
+import { createLoader, FIRST, Unusable, type LibraryState, type Loader } from "./loader.ts";
 import { newestValid } from "./newest.ts";
-import { parseCatalogue, type SoundtrackCatalogue } from "./schema.ts";
+import type { SoundtrackCatalogue } from "./schema.ts";
 
 /**
  * Bundled, cached, then published catalogue.
@@ -29,7 +30,11 @@ let shared = useCatalogue.getState();
 
 let publicLibrary: {
   ids: Set<string>;
+  list: SoundtrackCatalogue;
 } | null = null;
+
+/** The public list as last downloaded. */
+const PUBLIC_CACHE = CACHE_KEY + "-public";
 
 const bucket = "shinobi-personal-ost";
 
@@ -67,89 +72,65 @@ export async function personalSource(id: string): Promise<string | null> {
  * Load the public soundtrack library.
  * Works for guests and authenticated users.
  */
-async function loadPublicLibrary(signal: AbortSignal): Promise<void> {
-  const catalogueUrl = publicStorageUrl("catalogue.json");
-
-  if (!catalogueUrl || signal.aborted) return;
-
-  const res = await fetch(catalogueUrl, {
-    headers: {
-      "Cache-Control": "no-store",
-    },
-    signal,
-  });
-
-  if (!res.ok) {
-    throw new Error(`Public soundtrack catalogue unavailable: ${res.status}`);
-  }
-
-  const catalogue = parseCatalogue(await res.json());
-
-  if (signal.aborted) return;
-
-  publicLibrary = {
-    ids: new Set(catalogue.tracks.map((track) => track.id)),
-  };
-
-  privateCovers.clear();
-
-  useCatalogue.setState(catalogue, true);
-
-  /**
-   * Load artwork independently.
-   * Missing artwork must never prevent playback.
-   */
+async function fetchList(signal: AbortSignal): Promise<unknown> {
+  const url = publicStorageUrl("catalogue.json");
+  if (!url) throw new Unusable("not configured");
+  const res = await fetch(url, { headers: { "Cache-Control": "no-store" }, signal });
+  if (!res.ok) throw new Unusable(`Public soundtrack catalogue unavailable: ${res.status}`);
   try {
-    const coversUrl = publicStorageUrl("covers-v1.json");
-
-    if (!coversUrl || signal.aborted) return;
-
-    const art = await fetch(coversUrl, {
-      headers: {
-        "Cache-Control": "no-store",
-      },
-      signal,
-    });
-
-    if (!art.ok || signal.aborted) return;
-
-    const images: Record<string, unknown> = await art.json();
-
-    if (signal.aborted) return;
-
-    const albums = catalogue.albums.map((album) => {
-      const uri = images[album.id];
-
-      if (
-        typeof uri !== "string" ||
-        !uri.startsWith("data:image/webp;base64,")
-      ) {
-        return album;
-      }
-
-      // Preserve the existing artwork lookup convention.
-      const name = "personal:" + album.id;
-
-      privateCovers.set(name, uri);
-
-      return {
-        ...album,
-        art: name,
-      };
-    });
-
-    useCatalogue.setState(
-      {
-        ...catalogue,
-        albums,
-      },
-      true,
-    );
-  } catch (error) {
-    if (!signal.aborted) {
-      console.warn("Soundtrack artwork could not be loaded:", error);
-    }
+    return await res.json();
+  } catch (e) {
+    // Cut off while reading is the connection; anything else is a bad answer.
+    if (signal.aborted || !(e instanceof SyntaxError)) throw e;
+    throw new Unusable("not JSON");
   }
+}
+
+/** Covers found so far, by album. Kept in memory only: they are large. */
+let covers = new Map<string, string>();
+const withCovers = (c: SoundtrackCatalogue): SoundtrackCatalogue => ({
+  ...c,
+  albums: c.albums.map((a) => (covers.has(a.id) ? { ...a, art: "personal:" + a.id } : a)),
+});
+
+/** Artwork comes on its own: a missing cover never holds the music back, its drawn sleeve stands in. */
+async function loadCovers(signal: AbortSignal): Promise<void> {
+  const url = publicStorageUrl("covers-v1.json");
+  if (!url) return;
+  try {
+    const res = await fetch(url, { headers: { "Cache-Control": "no-store" }, signal });
+    if (!res.ok) return;
+    const images = (await res.json()) as Record<string, unknown>;
+    if (signal.aborted || !publicLibrary || !images || typeof images !== "object") return;
+    const found = new Map<string, string>();
+    for (const [id, uri] of Object.entries(images)) {
+      if (typeof uri === "string" && uri.startsWith("data:image/webp;base64,")) found.set(id, uri);
+    }
+    covers = found;
+    // The existing artwork lookup reads this map by name.
+    privateCovers.clear();
+    for (const [id, uri] of found) privateCovers.set("personal:" + id, uri);
+    useCatalogue.setState(withCovers(publicLibrary.list), true);
+  } catch (error) {
+    if (!signal.aborted) console.warn("Soundtrack artwork could not be loaded:", error);
+  }
+}
+
+/** What to tell the listener about the list, and the way to ask again. */
+export const useLibraryState = create<LibraryState>()(() => FIRST);
+let loader: Loader | null = null;
+export const retryLibrary = () => { void loader?.retry(); };
+/** Ask again if the last answer was no. */
+export const wakeLibrary = () => { void loader?.wake(); };
+
+/** While a page that needs the list is open and the list has not come, look again now and then: the phone may be back online. */
+export function useLibraryWatch() {
+  const waiting = useLibraryState((s) => s.phase === "offline" || s.phase === "error");
+  useEffect(() => {
+    if (!waiting) return;
+    const every = setInterval(() => { void loader?.wake(); }, 45_000);
+    return () => clearInterval(every);
+  }, [waiting]);
 }
 
 /**
@@ -216,15 +197,32 @@ export function useCatalogueSync() {
     if (!base || !base.startsWith("https://")) return;
 
     const controller = new AbortController();
-
-    void loadPublicLibrary(controller.signal).catch((error) => {
-      if (!controller.signal.aborted) {
-        console.warn("Public soundtrack library could not be loaded:", error);
-      }
+    const mine = createLoader({
+      fetchList,
+      // Only this public list is kept on the phone, never links or anything of an account.
+      read: async () => (await persistStorage.getItem(PUBLIC_CACHE)) ?? null,
+      write: async (json) => { await persistStorage.setItem(PUBLIC_CACHE, json); },
+      apply: (list, fresh) => {
+        publicLibrary = { ids: new Set(list.tracks.map((t) => t.id)), list };
+        useCatalogue.setState(withCovers(list), true);
+        if (fresh) void loadCovers(controller.signal);
+      },
+      say: (s) => useLibraryState.setState(s, true),
+      later: (run, ms) => { const t = setTimeout(run, ms); return () => clearTimeout(t); },
     });
+    loader = mine;
+    void mine.start();
+    // Browsers and the desktop say when the connection is back; a phone asks when it returns to the front (SoundtrackRuntime).
+    const online = () => void mine.wake();
+    globalThis.addEventListener?.("online", online);
 
     return () => {
       controller.abort();
+      mine.stop();
+      globalThis.removeEventListener?.("online", online);
+      if (loader === mine) loader = null;
+      useLibraryState.setState(FIRST, true);
+      covers = new Map();
 
       publicLibrary = null;
 

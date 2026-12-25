@@ -27,10 +27,12 @@ import {
 import { useMangaTrail } from '@/features/manga/store';
 import { useScenarios } from '@/features/scenario/store';
 import { runtime as soundtracks } from '@/features/soundtracks/player';
+import { setReader } from '@/features/search/reader';
 import { useHistory } from '@/features/timeline/store/history';
 import { persistStorage } from '@/services/storage/persist';
 import { getAccessToken, getSupabase } from '@/services/supabase/client';
 import { useUser } from '@/store/user';
+import { completeUser } from '@/store/userMigration';
 
 import { useAccount } from './auth.ts';
 import { accountConfig } from './config.ts';
@@ -68,7 +70,8 @@ function vaults(): VaultStore[] {
   const asVault = <S,>(store: unknown) => store as PersistedStoreLike<S>;
   return [
     zustandVault('shinobi-user', asVault<ReturnType<typeof useUser.getState>>(useUser),
-      ['progress', 'recent', 'saved', 'recentSearches', 'discovered', 'identity', 'mastered', 'missed', 'quizzes', 'regions']),
+      ['progress', 'position', 'places', 'series', 'recent', 'saved', 'searchHistory', 'discovered', 'identity', 'mastered', 'missed', 'quizzes', 'regions'],
+      completeUser),
     zustandVault('shinobi-manga', asVault<ReturnType<typeof useMangaTrail.getState>>(useMangaTrail),
       ['explored', 'lastChapter', 'recentChapters', 'recentArcs', 'recentSearches', 'bookmarks', 'positions']),
     zustandVault('shinobi-history', asVault<ReturnType<typeof useHistory.getState>>(useHistory), ['records']),
@@ -141,7 +144,7 @@ export function startSync(): Promise<void> {
       remote: () => supabaseRecordsRemote({ url: accountConfig.url, apiKey: accountConfig.publishableKey, accessToken: getAccessToken }),
     });
     coordinator = new SyncCoordinator({ storage, stores: vaults(), journal: journalLink(), records: recordsLink(controller) });
-    coordinator.onChange((o) => useSync.setState({ ...o, available: true }));
+    coordinator.onChange((o) => { setReader(o.owner); useSync.setState({ ...o, available: true }); });
     useSync.setState({ available: true });
     await coordinator.init();
 

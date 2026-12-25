@@ -416,3 +416,11 @@ src/features/soundtracks/ui/sleeve.ts
 src/features/soundtracks/ui/state.ts
 src/features/soundtracks/ui/words.ts
 src/features/soundtracks/visibility.ts
+src/boruto/searchHistory.ts
+src/features/academy/availability.ts
+src/features/saved/model.ts
+src/features/search/history.ts
+src/features/search/narutoHistory.ts
+src/features/search/reader.ts
+src/features/soundtracks/catalogue/loader.ts
+src/store/userMigration.ts

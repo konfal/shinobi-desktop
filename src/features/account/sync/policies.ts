@@ -107,6 +107,17 @@ export const readingProgress: Policy = (local, remote, ctx) => {
   return l.n > r.n ? local : remote;
 };
 
+/** One medium's place `{ n }`: the furthest point wins, except over a newer, deliberate rewind (as above). */
+export const readingPlace: Policy = (local, remote, ctx) => {
+  const n = (v: Json | null | undefined) => (v && typeof v === 'object' && !Array.isArray(v) && typeof v.n === 'number' ? v.n : null);
+  const l = n(local.v);
+  const r = n(remote.v);
+  const b = n(ctx.base);
+  if (l === null || r === null || l === r) return lastWriteWins(local, remote, ctx);
+  if (b !== null && l < b && local.at > remote.at) return local;
+  return l > r ? local : remote;
+};
+
 /**
  * Academy question progress `{ mastered: string[]; missed: string[] }`:
  * mastered is a union (a question mastered anywhere stays mastered); a

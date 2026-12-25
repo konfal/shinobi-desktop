@@ -1,7 +1,9 @@
 import { getVisibleEntity } from '@/database/repository';
 import { elements } from '@/design-system/tokens';
 import { ACHIEVEMENTS } from '@/features/academy/achievements';
+import { counted, quizAvailability, quizTitle } from '@/features/academy/availability';
 import { CATEGORIES } from '@/features/academy/challenges';
+import type { QuizCategory } from '@/features/academy/quizSession';
 import { ranks } from '@/features/academy/ranks';
 import { useAcademy } from '@/features/academy/useAcademy';
 import { useUser } from '@/store/user';
@@ -28,7 +30,7 @@ export function AcademyScreen() {
   const clan = identity.clan ? getVisibleEntity({ kind: 'clan', id: identity.clan }, progress) : undefined;
   const title = identity.title && titles.includes(identity.title) ? identity.title : rank.rank.title;
   const tint = identity.nature && identity.nature in elements ? elements[identity.nature as keyof typeof elements].primary : undefined;
-  const reviewable = pool.filter((q) => missed.includes(q.key)).length;
+  const available = (category: QuizCategory) => quizAvailability(category, { pool, mastered: masteredSet, missed: new Set(missed), points, rankIndex: rank.index });
   const done = new Set(achievements.map((a) => a.key));
   const spec = identity.specialization ? identity.specialization[0]!.toUpperCase() + identity.specialization.slice(1) : undefined;
 
@@ -53,7 +55,7 @@ export function AcademyScreen() {
 
         <section className="panel rank-panel" aria-labelledby="rank-title">
           <span className="label muted" id="rank-title">Archive rank — earned by exploring and by quizzes</span>
-          <div className="rank-panel__row"><span className="heading">{rank.rank.title}</span><span className="caption secondary">{`${points} points`}</span></div>
+          <div className="rank-panel__row"><span className="heading">{rank.rank.title}</span><span className="caption secondary">{counted(points, 'point')}</span></div>
           <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(rank.progress * 100)}><span className="meter__fill" style={{ width: `${Math.round(rank.progress * 100)}%` }} /></div>
           <p className="caption muted">{`${rank.next ? `${rank.next.min - points} more to ${rank.next.title}` : 'Highest rank reached'} · 1 point per entry explored, 2 per question mastered. Repeats never count twice.`}</p>
           <div className="rank-ladder">
@@ -63,21 +65,16 @@ export function AcademyScreen() {
       </div>
 
       <section aria-labelledby="rc-title">
-        <SectionHeader index="01" kanji="任" title="Rank challenges" id="rc-title" caption="Original missions with Team 7 and others. Every rank is open — no points needed." />
+        <SectionHeader index="01" kanji="任" title="Rank challenges" id="rc-title" caption="Original missions with Team 7 and others. Their difficulty has nothing to do with your Archive rank." />
         <RankChallengeList />
       </section>
 
       <section aria-labelledby="quiz-title">
         <SectionHeader index="02" kanji="試" title="Knowledge quizzes" id="quiz-title" caption="Built from the archive, filtered by your spoiler setting" />
         <div className="quiz-grid">
-          <QuizCard to={quiz('mixed')} title="Mixed quiz" kanji="混" detail="Ten questions from every category except advanced lore."
-            count={pool.filter((q) => q.category !== 'lore').length} mastered={pool.filter((q) => q.category !== 'lore' && masteredSet.has(q.key)).length} />
-          {CATEGORIES.map((c) => {
-            const qs = pool.filter((q) => q.category === c.key);
-            return <QuizCard key={c.key} to={quiz(c.key)} title={c.title} kanji={c.kanji} detail={c.blurb} count={qs.length}
-              mastered={qs.filter((q) => masteredSet.has(q.key)).length} locked={c.minRank !== undefined && rank.index < c.minRank} />;
-          })}
-          {reviewable ? <QuizCard to={quiz('review')} title="Review missed" kanji="復" detail="Questions you got wrong come back here." count={reviewable} mastered={0} /> : null}
+          <QuizCard to={quiz('mixed')} title={quizTitle('mixed')} kanji="混" detail="From every category except advanced lore." a={available('mixed')} />
+          {CATEGORIES.map((c) => <QuizCard key={c.key} to={quiz(c.key)} title={c.title} kanji={c.kanji} detail={c.blurb} a={available(c.key)} />)}
+          {available('review').state === 'open' ? <QuizCard to={quiz('review')} title={quizTitle('review')} kanji="復" detail="Questions you got wrong come back here." a={available('review')} /> : null}
         </div>
       </section>
 
@@ -103,16 +100,17 @@ export function AcademyScreen() {
   );
 }
 
-function QuizCard({ to, title, kanji, detail, count, mastered, locked }: { to: Route; title: string; kanji: string; detail: string; count: number; mastered: number; locked?: boolean }) {
-  const off = locked || count === 0;
+function QuizCard({ to, title, kanji, detail, a }: { to: Route; title: string; kanji: string; detail: string; a: ReturnType<typeof quizAvailability> }) {
+  const off = a.state !== 'open';
   const body = (
     <>
       <span className="quiz-card__kanji" aria-hidden="true">{kanji}</span>
       <span className="quiz-card__text">
         <span className="bodyStrong">{title}</span>
-        <span className="caption muted">{locked ? 'Opens at Chunin rank.' : count === 0 ? 'Nothing available at your spoiler setting yet.' : detail}</span>
+        {off ? null : <span className="caption muted">{detail}</span>}
+        <span className="caption secondary">{a.label}</span>
       </span>
-      {locked ? <Icon name="lock" size={16} /> : <span className="caption secondary">{`${mastered}/${count}`}</span>}
+      {a.state === 'rank' ? <Icon name="lock" size={16} /> : null}
     </>
   );
   return off ? <div className="quiz-card" aria-disabled="true">{body}</div> : <Link to={to} className="quiz-card">{body}</Link>;

@@ -31,9 +31,9 @@ export function RankChallengeList() {
       <p className="small secondary">{RANK_META[rank].focus}</p>
       {list.length ? (
         <div className="trial-grid">
-          {list.map((t) => (isRevealed(t.gate, progress) ? <TrialCard key={t.id} t={t} /> : <p key={t.id} className="caption muted">{`${t.code} is sealed — it relies on story you haven’t reached yet.`}</p>))}
+          {list.map((t) => (isRevealed(t.gate, progress) ? <TrialCard key={t.id} t={t} /> : <p key={t.id} className="caption muted">One mission waits here. It relies on story you have not reached, and opens by itself as you read on.</p>))}
         </div>
-      ) : <p className="caption muted">No challenge at this rank yet — it’s being written. Every rank is open to you once it arrives.</p>}
+      ) : <p className="caption muted">{`No ${RANK_META[rank].label} mission has been written yet.`}</p>}
     </div>
   );
 }

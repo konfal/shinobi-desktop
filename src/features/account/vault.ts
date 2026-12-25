@@ -41,7 +41,11 @@ export interface PersistedStoreLike<S> {
  * be the store's personal fields — normally exactly what its `partialize`
  * keeps — so that nothing personal is left behind for the next identity.
  */
-export function zustandVault<S, K extends keyof S>(name: string, store: PersistedStoreLike<S>, fields: readonly K[]): VaultStore {
+export function zustandVault<S, K extends keyof S>(
+  name: string, store: PersistedStoreLike<S>, fields: readonly K[],
+  /** Fills in fields a snapshot from an older version does not have, from the ones it does. */
+  complete: (snapshot: Record<string, Json>) => Record<string, Json> = (s) => s,
+): VaultStore {
   const pick = (state: S): Record<string, Json> => {
     const out: Record<string, Json> = {};
     for (const f of fields) out[String(f)] = toJson(state[f] ?? null);
@@ -66,7 +70,7 @@ export function zustandVault<S, K extends keyof S>(name: string, store: Persiste
 
     restore(snapshot) {
       const base = defaults();
-      const source = snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot) ? (snapshot as Record<string, Json>) : {};
+      const source = snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot) ? complete(snapshot as Record<string, Json>) : {};
       const patch: Record<string, unknown> = {};
       // Every field is written, so a field missing from an old snapshot goes
       // back to its default instead of keeping the previous identity's value.

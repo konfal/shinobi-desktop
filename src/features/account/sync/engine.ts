@@ -109,6 +109,8 @@ interface PersistedState {
   lastSyncAt: string | null;
   known: Record<string, Known>;
   outbox: Record<string, Pending>;
+  /** The record kinds this device has pulled so far. A kind added by an app update is pulled from the start. */
+  kinds?: string[];
 }
 
 const EPOCH = '1970-01-01T00:00:00.000Z';
@@ -172,6 +174,10 @@ export class AccountSyncEngine {
       const raw = await this.storage.getItem(stateKey(this.userId));
       const parsed = raw ? (JSON.parse(raw) as PersistedState) : null;
       this.st = parsed && parsed.version === 1 ? { ...emptyState(), ...parsed } : emptyState();
+      // Rows of a kind the previous version did not know were skipped for good; read the table once more.
+      const kinds = [...this.specs.keys()].sort();
+      if (this.st.cursor !== null && kinds.some((k) => !this.st.kinds?.includes(k))) this.st.cursor = null;
+      this.st.kinds = kinds;
     } catch (e) {
       console.warn('[account-sync] sync state unreadable; starting from the server copy', e);
       this.st = emptyState();

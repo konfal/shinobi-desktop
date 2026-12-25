@@ -70,7 +70,7 @@ export function hiddenCount<T>(items: Gated<T>[], progress: ReaderProgress): num
 export function describeProgress(p: ReaderProgress): string {
   switch (p.mode) {
     case 'full':
-      return 'Full universe — protection off';
+      return 'Protection off';
     case 'manga':
       return `Manga · up to chapter ${p.chapter}`;
     case 'anime':

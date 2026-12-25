@@ -7,7 +7,7 @@ import { archive, CATEGORY_LABEL, CONTENT_CATEGORIES, openEntry as visibleEntry,
 import type { BorutoEntry, BorutoSource } from '@/boruto/content/schema';
 import { BORUTO_LIMITS, describeBorutoProgress, MANGA_VOLUMES, volumeOf } from '@/boruto/content/spoilers';
 import { COMPLETE_AT } from '@/boruto/progressModel';
-import { useBoruto } from '@/boruto/store';
+import { useBoruto, useBorutoQueries } from '@/boruto/store';
 import { searchDocs } from '@/database/repository';
 import { useAccount } from '@/features/account/auth';
 import { useAccountProfile } from '@/features/account/runtime';
@@ -44,7 +44,7 @@ const SOURCES: BorutoSource[] = ['manga', 'anime', 'tbv'];
  */
 export function BorutoSearch({ initial }: { initial?: string }) {
   const spoilers = useBoruto((s) => s.spoilers);
-  const recent = useBoruto((s) => s.recentSearches);
+  const recent = useBorutoQueries();
   const pushSearch = useBoruto((s) => s.pushSearch);
   const narutoProgress = useUser((s) => s.progress);
   const [q, setQ] = useState<string>(() => history.state?.borutoSearch?.q ?? initial ?? '');

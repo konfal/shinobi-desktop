@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 
 import { coverImage, getVisibleEntity } from '@/database/repository';
 import type { EntityRef } from '@/database/types';
-import { CATEGORIES } from '@/features/academy/challenges';
+import { counted, roundSummary } from '@/features/academy/availability';
+import { CATEGORIES, questionArt } from '@/features/academy/challenges';
 import type { QuizCategory } from '@/features/academy/quizSession';
 import { useQuizSession } from '@/features/academy/useQuizSession';
 import { useUser } from '@/store/user';
@@ -17,7 +18,7 @@ import { EmptyState } from '../../ui/States';
 const VALID = new Set<string>(['mixed', 'review', ...CATEGORIES.map((c) => c.key)]);
 
 /**
- * A knowledge quiz (mobile QuizScreen): ten questions from the shared pool,
+ * A knowledge quiz (mobile QuizScreen): up to ten questions from the shared pool,
  * missed ones first, scored once per question ever. Keys 1–5 pick an answer,
  * Enter moves on.
  */
@@ -28,7 +29,8 @@ export function QuizScreen({ category: raw, session: sessionParam, onSession }: 
   // The quiz lives in the shared session store (src/features/academy), not in this screen. Opening a
   // record replaces this screen, and Back mounts it again: the session id in the URL brings back the same quiz.
   const quiz = useQuizSession(category, sessionParam, onSession, meta?.minRank);
-  const { session, question: q, picked, score, gained, mastered, locked } = quiz;
+  const { session, question: q, picked, score, gained, mastered, locked, outdated, nextLength } = quiz;
+  const art = q ? questionArt(q, !!picked) : null;
   const questions = session?.questions ?? [];
   const index = session?.index ?? 0;
   const finished = !!session?.finished;
@@ -52,13 +54,13 @@ export function QuizScreen({ category: raw, session: sessionParam, onSession }: 
       <EditorialLabel>{`Academy · ${title}`}</EditorialLabel>
       {locked ? <EmptyState kanji="鍵" title="The advanced lore examination opens at Chunin rank" action={<LinkButton to={{ name: 'academy' }} variant="ghost">Back to Academy</LinkButton>} />
         : !quiz.ready ? null
+        : outdated ? <EmptyState kanji="封" title="This quiz is behind your spoiler setting" action={nextLength ? <Button onClick={again}>{`New quiz · ${counted(nextLength, 'question')}`}</Button> : <LinkButton to={{ name: 'academy' }} variant="ghost">Back to Academy</LinkButton>}>You changed what may be shown, and some of its questions go further. What you already answered still counts.</EmptyState>
         : !questions.length ? <EmptyState kanji="無" title="No questions available yet" action={<LinkButton to={{ name: 'academy' }} variant="ghost">Back to Academy</LinkButton>}>Read further, or explore the archive and come back.</EmptyState>
         : finished ? (
           <section className="quiz__done">
             <p className="title">{`${score} / ${questions.length}`}</p>
-            <p className="body secondary">{gained ? `${gained} new question${gained > 1 ? 's' : ''} mastered · +${gained * 2} points.` : 'No new questions mastered this round — repeats never count twice.'}</p>
-            {score < questions.length ? <p className="small muted">Missed questions wait for you under “Review missed”.</p> : null}
-            <div className="row-actions"><Button onClick={again}>Another round</Button><Button variant="ghost" onClick={goBack}>Back to Academy</Button></div>
+            <p className="body secondary">{roundSummary(gained, score, questions.length)}</p>
+            <div className="row-actions">{nextLength ? <Button onClick={again}>{`Another round · ${counted(nextLength, 'question')}`}</Button> : null}<Button variant="ghost" onClick={goBack}>Back to Academy</Button></div>
           </section>
         ) : q ? (
           <section key={q.key} className="quiz__q">
@@ -67,7 +69,7 @@ export function QuizScreen({ category: raw, session: sessionParam, onSession }: 
               <span className="meter"><span className="meter__fill" style={{ width: `${((index + (picked ? 1 : 0)) / questions.length) * 100}%` }} /></span>
             </div>
             <div className="quiz__body">
-              {q.subject ? <Illustration subject={q.subject} /> : null}
+              {art ? <Illustration subject={art.subject} label={art.label} /> : null}
               <div className="quiz__main">
                 <h1 className="heading">{q.prompt}</h1>
                 <div className="quiz__options" role="radiogroup" aria-label="Answers">
@@ -98,12 +100,12 @@ export function QuizScreen({ category: raw, session: sessionParam, onSession }: 
   );
 }
 
-/** A picture of the question's subject that does not give the answer away (shared `subject`). */
-function Illustration({ subject }: { subject: EntityRef }) {
+/** The question's picture, shown only when `questionArt` allows it. */
+function Illustration({ subject, label }: { subject: EntityRef; label?: string }) {
   const progress = useUser((s) => s.progress);
   const image = coverImage(subject, subject.kind === 'character' ? 'portrait' : 'hero', progress);
   const src = image ? imageSrc(image) : undefined;
   const [failed, setFailed] = useState(false);
   if (!image || !src || failed) return null;
-  return <img className="quiz__img" src={src} alt={image.caption ?? ''} style={{ objectPosition: focusPosition(image, 'top') }} onError={() => setFailed(true)} />;
+  return <img className="quiz__img" src={src} alt={label ?? image.caption ?? ''} style={{ objectPosition: focusPosition(image, 'top') }} onError={() => setFailed(true)} />;
 }

@@ -60,6 +60,8 @@ function SpoilerEditor() {
   const setProgress = useUser((s) => s.setProgress);
   // The shared store action (phone: NarutoSpoilerControls): turning protection off keeps the reader's place.
   const choose = useUser((s) => s.chooseSpoilerMode);
+  // Each series keeps its own episode, as on the phone.
+  const chooseMedium = useUser((s) => s.chooseMedium);
   const on = narutoProtected(progress);
 
   return (
@@ -74,7 +76,7 @@ function SpoilerEditor() {
         ))}
       </div>
       {progress.mode === 'manga' ? <MangaPicker chapter={progress.chapter} onCommit={(chapter) => setProgress({ mode: 'manga', chapter })} /> : null}
-      {progress.mode === 'anime' ? <AnimePicker series={progress.series} episode={progress.episode} onCommit={(series, episode) => setProgress({ mode: 'anime', series, episode })} /> : null}
+      {progress.mode === 'anime' ? <AnimePicker series={progress.series} episode={progress.episode} onSeries={chooseMedium} onCommit={(series, episode) => setProgress({ mode: 'anime', series, episode })} /> : null}
       {progress.mode === 'full' ? (
         <>
           <p className="notice notice--warn"><Icon name="eye" size={15} />Everything is visible — including the ending, and facts whose reveal point is not yet verified.</p>
@@ -123,7 +125,7 @@ function MangaPicker({ chapter, onCommit }: { chapter: number; onCommit: (n: num
   );
 }
 
-function AnimePicker({ series, episode, onCommit }: { series: AnimeSeries; episode: number; onCommit: (s: AnimeSeries, e: number) => void }) {
+function AnimePicker({ series, episode, onSeries, onCommit }: { series: AnimeSeries; episode: number; onSeries: (s: AnimeSeries) => void; onCommit: (s: AnimeSeries, e: number) => void }) {
   const [draft, setDraft] = useState(episode);
   useEffect(() => { setDraft(episode); }, [episode]);
   const max = EPISODES[series];
@@ -132,7 +134,7 @@ function AnimePicker({ series, episode, onCommit }: { series: AnimeSeries; episo
     <div className="picker">
       <div className="picker__row">
         <label className="picker__label label muted" htmlFor="sp-series">Series</label>
-        <select id="sp-series" className="select" value={series} onChange={(e) => { const s = e.target.value as AnimeSeries; onCommit(s, clamp(draft, 1, EPISODES[s])); }}>
+        <select id="sp-series" className="select" value={series} onChange={(e) => onSeries(e.target.value as AnimeSeries)}>
           <option value="naruto">Naruto</option>
           <option value="shippuden">Naruto Shippūden</option>
         </select>

@@ -1,4 +1,4 @@
-import type { Status } from './core/types.ts';
+import type { Status, Universe } from './core/types.ts';
 
 /** Where the mini-player may be, and the room screens leave for it. */
 export const MINI_HEIGHT = 58;
@@ -14,6 +14,17 @@ export function placeOf(pathname: string): Place {
   if (TABS.has(path)) return 'tabs';
   return QUIET.test(path) ? 'none' : 'page';
 }
+
+/** The world a page belongs to, by its address. */
+export const worldOf = (pathname: string): Universe => (pathname === '/boruto' || pathname.startsWith('/boruto/') ? 'boruto' : 'naruto');
+
+/**
+ * Whether the "update ready" note may show. Only on the tab pages: everywhere
+ * else somebody is reading, playing, investigating, writing or searching, and
+ * it can wait. It also waits for anything already open over the page. Profile
+ * always says that an update is ready.
+ */
+export const promptShown = (s: { place: Place; keyboard: boolean; over: boolean; note: boolean }) => s.place === 'tabs' && !s.keyboard && !s.over && !s.note;
 
 /** Something has been chosen and not stopped or put away. Screens keep room for as long as this holds, so nothing jumps with the keyboard. */
 export const miniPresent = (s: { hasTrack: boolean; hidden: boolean; status: Status }) => s.hasTrack && !s.hidden && s.status !== 'idle';

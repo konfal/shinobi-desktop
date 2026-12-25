@@ -1,9 +1,17 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import type { EntityRef, NatureKey, ReaderProgress } from '@/database/types';
-import { applyProgress, chooseMode, migratePosition, setProtection, START, type ReadingPosition } from '@/features/spoilers/protection';
+import type { AnimeSeries, EntityRef, NatureKey, ReaderProgress } from '@/database/types';
+import {
+  applyProgress, chooseMedium, chooseMode, setProtection, START,
+  type Medium, type ReadingPlaces, type ReadingPosition,
+} from '@/features/spoilers/protection';
+import { forget, forgetAll, remember } from '@/features/search/history';
+import { putBack, without } from '@/features/saved/model';
+import { boundaryOf, type NarutoQuery } from '@/features/search/narutoHistory';
 import { persistStorage } from '@/services/storage/persist';
+
+import { completeUser } from './userMigration';
 
 const same = (a: EntityRef, b: EntityRef) => a.kind === b.kind && a.id === b.id;
 const key = (r: EntityRef) => `${r.kind}:${r.id}`;
@@ -36,9 +44,14 @@ interface UserState {
    * turning it back on restores it. Never advanced by turning protection off.
    */
   position: ReadingPosition;
+  /** One place per medium the reader has set: following one never costs them another. */
+  places: ReadingPlaces;
+  /** The anime series followed last. */
+  series: AnimeSeries;
   recent: EntityRef[];
   saved: EntityRef[];
-  recentSearches: string[];
+  /** Recent searches with the boundary each was made under. Read them through `narutoQueries`, never directly. */
+  searchHistory: NarutoQuery[];
   /** Every entity the user has opened — feeds Academy progression. */
   discovered: string[];
   /** Hero environment the user last chose. */
@@ -58,10 +71,18 @@ interface UserState {
   setProtection: (on: boolean) => void;
   /** The Manga / Anime / Off switch. */
   chooseSpoilerMode: (mode: ReaderProgress['mode']) => void;
+  /** Follow the manga, Naruto or Shippuden, from the place saved for it. */
+  chooseMedium: (medium: Medium) => void;
   visit: (r: EntityRef) => void;
   toggleSaved: (r: EntityRef) => void;
+  /** Removes several bookmarks at once. The Journal is never touched. */
+  removeSaved: (refs: EntityRef[]) => void;
+  /** Takes a removal back; `before` is the list it was made on. */
+  restoreSaved: (before: readonly EntityRef[], removed: EntityRef[]) => void;
   isSaved: (r: EntityRef) => boolean;
   pushSearch: (q: string) => void;
+  removeSearch: (q: string) => void;
+  /** All of this universe's searches on this device, hidden ones included. */
   clearSearches: () => void;
   setHeroIndex: (i: number) => void;
   setIdentity: (patch: Partial<ShinobiIdentity>) => void;
@@ -75,9 +96,11 @@ export const useUser = create<UserState>()(
     (set, get) => ({
       progress: START,
       position: START,
+      places: {},
+      series: 'naruto',
       recent: [],
       saved: [],
-      recentSearches: [],
+      searchHistory: [],
       discovered: [],
       heroIndex: 0,
       identity: {},
@@ -89,6 +112,7 @@ export const useUser = create<UserState>()(
       setProgress: (progress) => set((s) => applyProgress(s, progress)),
       setProtection: (on) => set((s) => setProtection(s, on)),
       chooseSpoilerMode: (mode) => set((s) => chooseMode(s, mode)),
+      chooseMedium: (medium) => set((s) => chooseMedium(s, medium)),
       visit: (r) =>
         set((s) => ({
           recent: [r, ...s.recent.filter((x) => !same(x, r))].slice(0, 12),
@@ -96,13 +120,15 @@ export const useUser = create<UserState>()(
         })),
       toggleSaved: (r) =>
         set((s) => ({ saved: s.saved.some((x) => same(x, r)) ? s.saved.filter((x) => !same(x, r)) : [r, ...s.saved] })),
+      removeSaved: (refs) => set((s) => ({ saved: without(s.saved, refs) })),
+      restoreSaved: (before, removed) => set((s) => ({ saved: putBack(s.saved, before, removed) })),
       isSaved: (r) => get().saved.some((x) => same(x, r)),
-      pushSearch: (q) => {
-        const v = q.trim();
-        if (v.length < 2) return;
-        set((s) => ({ recentSearches: [v, ...s.recentSearches.filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 8) }));
-      },
-      clearSearches: () => set({ recentSearches: [] }),
+      pushSearch: (q) => set((s) => {
+        const searchHistory = remember(s.searchHistory, q, boundaryOf(s.progress), Date.now());
+        return searchHistory === s.searchHistory ? s : { searchHistory };
+      }),
+      removeSearch: (q) => set((s) => ({ searchHistory: forget(s.searchHistory, q) })),
+      clearSearches: () => set((s) => ({ searchHistory: forgetAll(s.searchHistory) })),
       setHeroIndex: (heroIndex) => set({ heroIndex }),
       setIdentity: (patch) => set((s) => ({ identity: { ...s.identity, ...patch } })),
       recordAnswer: (key, correct) =>
@@ -114,16 +140,16 @@ export const useUser = create<UserState>()(
     }),
     {
       name: 'shinobi-user',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => persistStorage),
       // v1 → v2 adds identity and challenge progress; v3 keeps the reading position apart
-      // from the protection switch (from the stored setting when it was not 'Off'). Existing data is kept.
+      // from the protection switch (from the stored setting when it was not 'Off'); v4 gives each medium its own place and each search the boundary it was made under. Existing data is kept.
       migrate: (persisted) => {
         const p = (persisted ?? {}) as Partial<UserState>;
-        return { identity: {}, mastered: [], missed: [], quizzes: [], regions: [], position: migratePosition(p.progress), ...p } as unknown as UserState;
+        return { identity: {}, mastered: [], missed: [], quizzes: [], regions: [], ...completeUser(p) } as unknown as UserState;
       },
-      partialize: ({ progress, position, recent, saved, recentSearches, discovered, heroIndex, identity, mastered, missed, quizzes, regions }) => ({
-        progress, position, recent, saved, recentSearches, discovered, heroIndex, identity, mastered, missed, quizzes, regions,
+      partialize: ({ progress, position, places, series, recent, saved, searchHistory, discovered, heroIndex, identity, mastered, missed, quizzes, regions }) => ({
+        progress, position, places, series, recent, saved, searchHistory, discovered, heroIndex, identity, mastered, missed, quizzes, regions,
       }),
     },
   ),

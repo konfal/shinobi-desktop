@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
+import { libraryNote, type LibraryState } from '../catalogue/loader';
 import type { Universe } from '../core/types';
 import { homeMusic, type HomeMusic } from '../home';
 import { runtime, soundtracks, usePlayer, useVisible } from '../player';
@@ -33,9 +34,9 @@ const WORLD = {
   boruto: { new: 'Music for a new era', from: 'the series and the film' },
 } as const;
 export interface HomeWords { kicker: string; title: string; detail: string; action: string; said: string }
-export function homeWords(m: HomeMusic, universe: Universe, count: number): HomeWords {
+export function homeWords(m: HomeMusic, universe: Universe, count: number, phase: LibraryState = { phase: 'ready', kept: false, trying: false }): HomeWords {
   const w = WORLD[universe];
-  if (m.state === 'empty') return { kicker: '', title: w.new, detail: 'The first soundtracks are on their way.', action: '', said: '' };
+  if (m.state === 'empty') return { kicker: '', title: w.new, detail: (libraryNote(phase, 0) ?? { body: '' }).body, action: '', said: '' };
   if (!m.track) return { kicker: '', title: w.new, detail: `${m.albums.length} ${m.albums.length === 1 ? 'album' : 'albums'} and ${tracksCount(count)} from ${w.from}.`, action: 'Start listening', said: 'Start listening' };
   const playing = m.state === 'playing';
   return {

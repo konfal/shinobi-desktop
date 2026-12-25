@@ -1,10 +1,15 @@
+import { useMemo, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { persistStorage } from '@/services/storage/persist';
 
 import { DEFAULT_PROGRESS, type BorutoProgress } from './content/spoilers';
+import { forget, forgetAll, readHistory, remember, type PastQuery } from '@/features/search/history';
+import { currentReader, onReader } from '@/features/search/reader';
+
 import { recordVisit, recordReading, type Visit } from './progressModel';
+import { borutoQueries } from './searchHistory';
 
 /**
  * The reader's progress in the Boruto universe, kept apart from the Naruto
@@ -20,7 +25,8 @@ interface BorutoUserState {
   completed: string[];
   /** Chronicle events the reader has marked as explored. Their own choice, never inferred. */
   explored: string[];
-  recentSearches: string[];
+  /** Recent searches with the progress each was made under. Read them through `useBorutoQueries`. */
+  searchHistory: PastQuery<BorutoProgress>[];
   /**
    * Chapter pages opened (ids like `tbv-12`), newest first. Opening a chapter is
    * not reading it: only the reader's own spoiler progress says what is read.
@@ -39,10 +45,17 @@ interface BorutoUserState {
   visit: (id: string) => void;
   read: (id: string, fraction: number) => void;
   pushSearch: (q: string) => void;
+  removeSearch: (q: string) => void;
+  clearSearches: () => void;
   openedChapter: (id: string) => void;
   clearHistory: () => void;
   markSpoilerSetupSeen: () => void;
 }
+
+const isProgress = (v: unknown): v is BorutoProgress => {
+  const p = v as BorutoProgress | null;
+  return !!p && typeof p === 'object' && [p.anime, p.manga, p.tbv].every((n) => typeof n === 'number');
+};
 
 export const useBoruto = create<BorutoUserState>()(
   persist(
@@ -52,7 +65,7 @@ export const useBoruto = create<BorutoUserState>()(
       history: [],
       completed: [],
       explored: [],
-      recentSearches: [],
+      searchHistory: [],
       chaptersOpened: [],
       chapterGallery: false,
       setChapterGallery: (chapterGallery) => set({ chapterGallery }),
@@ -70,19 +83,33 @@ export const useBoruto = create<BorutoUserState>()(
         return { history, completed: completed && !s.completed.includes(id) ? [...s.completed, id] : s.completed };
       }),
       pushSearch: (q) => set((s) => {
-        const v = q.trim();
-        if (v.length < 2) return s;
-        return { recentSearches: [v, ...s.recentSearches.filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 8) };
+        const searchHistory = remember(s.searchHistory, q, s.spoilers.protection ? s.spoilers : null, Date.now(), currentReader());
+        return searchHistory === s.searchHistory ? s : { searchHistory };
       }),
+      removeSearch: (q) => set((s) => ({ searchHistory: forget(s.searchHistory, q, currentReader()) })),
+      clearSearches: () => set((s) => ({ searchHistory: forgetAll(s.searchHistory, currentReader()) })),
       openedChapter: (id) => set((s) => (s.chaptersOpened[0] === id ? s : { chaptersOpened: [id, ...s.chaptersOpened.filter((x) => x !== id)].slice(0, 12) })),
       clearHistory: () => set({ history: [] }),
       markSpoilerSetupSeen: () => set({ spoilerSetupSeen: true }),
     }),
     {
       name: 'shinobi-boruto-user',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => persistStorage),
-      partialize: ({ spoilers, saved, history, completed, explored, recentSearches, chaptersOpened, chapterGallery, chapterBookmarks, spoilerSetupSeen }) => ({ spoilers, saved, history, completed, explored, recentSearches, chaptersOpened, chapterGallery, chapterBookmarks, spoilerSetupSeen }),
+      // v2 keeps the progress each search was made under; searches from before have none and stay hidden under protection.
+      migrate: (persisted) => {
+        const p = (persisted ?? {}) as Record<string, unknown>;
+        return { ...p, searchHistory: readHistory(p.searchHistory, p.recentSearches, isProgress), recentSearches: [] } as unknown as BorutoUserState;
+      },
+      partialize: ({ spoilers, saved, history, completed, explored, searchHistory, chaptersOpened, chapterGallery, chapterBookmarks, spoilerSetupSeen }) => ({ spoilers, saved, history, completed, explored, searchHistory, chaptersOpened, chapterGallery, chapterBookmarks, spoilerSetupSeen }),
     },
   ),
 );
+
+/** The searches the current reader may see again, at their current progress. */
+export function useBorutoQueries(): string[] {
+  const list = useBoruto((s) => s.searchHistory);
+  const spoilers = useBoruto((s) => s.spoilers);
+  const reader = useSyncExternalStore(onReader, currentReader, currentReader);
+  return useMemo(() => borutoQueries(list, spoilers, reader), [list, spoilers, reader]);
+}

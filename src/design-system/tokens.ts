@@ -18,7 +18,9 @@ const palette = {
   ink700: '#1A2532', // elevated surface
   ink600: '#253344', // secondary surface
   ink500: '#344355', // muted border
-  ink400: '#56677C',
+  ink450: '#66788E', // lines that mark a control (3.4:1 or better on every surface up to ink700)
+  ink350: '#8595A9', // small supporting text (5:1 or better on every surface up to ink700)
+  ink400: '#56677C', // decoration only: too faint for words (3.4:1 on ink900)
   ink300: '#9BAABD', // secondary text (4.9:1 on ink900)
   ink100: '#E9EEF5', // primary text (15.8:1 on ink900)
   white: '#FFFFFF',
@@ -26,6 +28,7 @@ const palette = {
   blue500: '#428FE5', // electric blue — primary accent
   blue400: '#5AA2F0',
   blue300: '#78B9FF', // light blue — text-safe accent
+  blue600: '#2F77CB', // accent surface white words can stand on (4.5:1)
   blue900: '#0E2440',
 
   paper: '#D9CDB4', // washi — editorial details only
@@ -45,12 +48,20 @@ export const color = {
 
   text: palette.ink100,
   textSecondary: palette.ink300,
-  textMuted: palette.ink400,
+  textMuted: palette.ink350,
+  /** Marks and ornaments that carry no meaning of their own. Never words. */
+  faint: palette.ink400,
+  /** The edge of a field, a switch or a framed button. */
+  controlLine: palette.ink450,
   textOnAccent: palette.white,
 
   accent: palette.blue500,
   accentBright: palette.blue300,
   accentDeep: palette.blue900,
+  accentAction: palette.blue600,
+  danger: '#F08C8C',
+  /** The seal as a fill under white words. */
+  sealAction: '#C43C21',
   accentGlow: 'rgba(66,143,229,0.35)',
 
   paper: palette.paper,
@@ -133,6 +144,19 @@ export const elements: Record<ElementKey, ElementTheme> = {
     atmosphere: ['#111822', '#0C121A', '#090D14'],
   },
 };
+
+/**
+ * Naruto character profiles. `quiet` is the small supporting text there
+ * (labels, periods, credits): dimmer than `textSecondary`, but 6.2:1 on the
+ * background.
+ */
+export const profile = {
+  quiet: '#8595A9',
+  /** The page colour at a strength, for shades over artwork that must end exactly on the page. */
+  shade: (strength: number) => `rgba(9,13,20,${strength})`,
+  /** A line or outline in the character's accent. */
+  outline: (accent: string) => `${accent}66`,
+} as const;
 
 /* ------------------------------------------------------------------ */
 /* Space, geometry, elevation                                          */
@@ -237,5 +261,5 @@ export const layout = {
   tabBarHeight: 64,
   tabBarInset: space[4],
   hitSlop: { top: 10, bottom: 10, left: 10, right: 10 },
-  minTouch: 44,
+  minTouch: 48,
 } as const;

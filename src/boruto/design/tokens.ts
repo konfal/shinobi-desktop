@@ -44,9 +44,14 @@ export const c = {
   text: palette.white,
   textIce: palette.ice,
   textMuted: palette.muted,
-  textFaint: 'rgba(196,221,246,0.42)',
+  /** Small quiet words: 4.7:1 or better on every Boruto surface. */
+  textFaint: 'rgba(196,221,246,0.62)',
 
   blue: palette.blue,
+  /** A filled button white words can stand on (5:1). */
+  action: '#2F6CAA',
+  /** The edge of a field or a framed control (3:1). */
+  controlLine: '#5E7694',
   lightBlue: palette.lightBlue,
   glow: palette.glow,
   deepBlue: palette.deepBlue,
@@ -152,7 +157,7 @@ export const motion = {
 export const layout = {
   tabBarHeight: 66,
   tabBarInset: 14,
-  minTouch: 44,
+  minTouch: 48,
   /** Space to leave under scroll content so the floating bar never covers it. */
   scrollBottom: 66 + 56,
 } as const;

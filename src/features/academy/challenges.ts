@@ -38,8 +38,23 @@ export interface Question {
   explain: string;
   /** Where to read more. */
   links: EntityRef[];
-  /** Entity whose picture may illustrate the question without giving the answer away. */
+  /** Entity whose picture may illustrate the question. */
   subject?: EntityRef;
+  /**
+   * When that picture may be shown. Only a question that already names the
+   * person pictured may show it up front: a technique's art shows somebody
+   * using it (often nobody among the answers), and a portrait can carry a
+   * clan's crest. Everything else, stored questions from before this
+   * included, waits until after the answer.
+   */
+  art?: 'before';
+}
+
+/** Whether the question's picture may be on screen now, and how to describe it without saying more than the question does. */
+export function questionArt(q: Question, answered: boolean): { subject: EntityRef; label?: string } | null {
+  if (!q.subject) return null;
+  if (answered) return { subject: q.subject };
+  return q.art === 'before' ? { subject: q.subject, label: 'The person the question is about' } : null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -324,7 +339,7 @@ function loreQuestions(w: World): Question[] {
         { id: t.id, label: t.name }, pool,
         `${t.name} is ${label} ${c.name}.`, [ref('character', c.id), ref('character', t.id)], ref('character', c.id),
       );
-      if (q) out.push(q);
+      if (q) out.push({ ...q, art: 'before' });
     }
   }
   return out;

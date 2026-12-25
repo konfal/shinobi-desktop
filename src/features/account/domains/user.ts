@@ -11,18 +11,22 @@
  * adding and removing one is a small change that merges by itself, rather
  * than a whole list that conflicts every time two devices disagree.
  */
-import type { EntityRef, ReaderProgress } from '@/database/types';
+import type { AnimeSeries, EntityRef, ReaderProgress } from '@/database/types';
 // Type-only: this must not pull the store (and with it expo-sqlite) into a test.
 import type { QuizRecord, ShinobiIdentity, useUser } from '@/store/user';
 
+import { applyPlaces, applyProgress, MEDIA, type Medium, type ReadingPlaces, type ReadingPosition } from '../../spoilers/protection.ts';
 import type { Json } from '../sync/json.ts';
-import { log, membership, questions, readingProgress, union } from '../sync/policies.ts';
+import { log, membership, questions, readingPlace, readingProgress, union } from '../sync/policies.ts';
 
 import { ONE, storeDomain, stringSet, wholeField, type Binding, type StoreLike } from './support.ts';
 
 /** The fields of `shinobi-user` this domain touches. */
 export interface UserSlice {
   progress: ReaderProgress;
+  position: ReadingPosition;
+  places: ReadingPlaces;
+  series: AnimeSeries;
   saved: EntityRef[];
   discovered: string[];
   identity: ShinobiIdentity;
@@ -76,7 +80,32 @@ const progressBinding: Binding<UserSlice> = wholeField<UserSlice, 'progress'>(
 const progressRecord: Binding<UserSlice> = {
   ...progressBinding,
   read: (state) => ({ spoiler: state.progress as unknown as Json }),
-  apply: (state, incoming) => ('spoiler' in incoming ? progressBinding.apply(state, { [ONE]: incoming.spoiler! }) : null),
+  apply: (state, incoming) => {
+    const next = 'spoiler' in incoming ? progressBinding.apply(state, { [ONE]: incoming.spoiler! })?.progress : undefined;
+    // Through the same rule as a change made here, so the place it returns to moves with it.
+    return next ? applyProgress(state, next) : null;
+  },
+};
+
+/**
+ * The reader's place in each medium, one record each, so a device that only
+ * follows the anime can never overwrite a manga chapter. `reading.progress`
+ * stays the active setting, and is all that versions before 26 Dec 2026 know:
+ * they skip this kind. A place never set has no record.
+ */
+const placesBinding: Binding<UserSlice> = {
+  kind: 'reading.place',
+  policy: readingPlace,
+  deletable: false,
+  read: (state) => Object.fromEntries(MEDIA.flatMap((m) => (state.places?.[m] ? [[m, { n: state.places[m]! } as Json]] : []))),
+  apply: (state, incoming) => {
+    const places: ReadingPlaces = {};
+    for (const m of MEDIA) {
+      const v = incoming[m];
+      if (v && typeof v === 'object' && !Array.isArray(v) && typeof v.n === 'number') places[m as Medium] = v.n;
+    }
+    return Object.keys(places).length ? applyPlaces(state, places) : null;
+  },
 };
 
 /** Saved records: one record per entity, so add and remove merge cleanly. */
@@ -173,6 +202,8 @@ const discoveredBinding = stringSet<UserSlice, 'discovered'>('progress.discovere
 
 export const USER_BINDINGS: Binding<UserSlice>[] = [
   progressRecord,
+  // After the setting above: when both arrive together, the medium's own record has the last word on its place.
+  placesBinding,
   savedBinding,
   identityBinding,
   questionsBinding,

@@ -4,6 +4,7 @@ import { useContentVersion } from '@/database/contentStore';
 import { getVisibleEntity, searchDocs, type AnyEntity } from '@/database/repository';
 import { elements } from '@/design-system/tokens';
 import { getFeature } from '@/features/directory/registry';
+import { narutoQueries } from '@/features/search/narutoHistory';
 import { useUser } from '@/store/user';
 
 import { useUi } from '../app/uiStore';
@@ -38,7 +39,8 @@ export function CommandPalette() {
 function PaletteDialog() {
   const setPalette = useUi((s) => s.setPalette);
   const progress = useUser((s) => s.progress);
-  const recentSearches = useUser((s) => s.recentSearches);
+  const searchHistory = useUser((s) => s.searchHistory);
+  const recentSearches = useMemo(() => narutoQueries(searchHistory, progress), [searchHistory, progress]);
   const recent = useUser((s) => s.recent);
   const pushSearch = useUser((s) => s.pushSearch);
   const clearSearches = useUser((s) => s.clearSearches);

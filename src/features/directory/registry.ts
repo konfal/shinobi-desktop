@@ -135,7 +135,7 @@ export const FEATURES: readonly Feature[] = [
   },
   {
     id: 'chronicle', name: 'Chronicle', kanji: '年代記', category: 'knowledge', priority: 1, featured: true, element: 'fire', status: 'available',
-    tagline: 'The journeys of 25 characters',
+    tagline: 'One character’s life, told as a story',
     description: 'Follow a character’s life as a story: what happened to them, what they knew at the time, and why it mattered. In story order or chronological order.',
     href: '/chronicle', paths: ['/chronicle'],
     aliases: ['chronicles', 'character journeys', 'life story', 'biography', 'backstory'],
@@ -175,7 +175,7 @@ export const FEATURES: readonly Feature[] = [
   },
   {
     id: 'timeline', name: 'Living Timeline', kanji: '歴史', category: 'world', priority: 1, featured: true, element: 'earth', status: 'available',
-    tagline: 'The history of the shinobi world',
+    tagline: 'What happened when, across the world',
     description: 'Eras and events from the Age of the Sage to the years after the Fourth Shinobi World War: causes, consequences and the people involved, spoiler-gated.',
     href: '/timeline', paths: ['/timeline'],
     aliases: ['timeline', 'history', 'eras', 'events', 'wars', 'historical atlas'],
@@ -300,6 +300,13 @@ export const FEATURES: readonly Feature[] = [
     aliases: ['saved records', 'library'],
   },
   {
+    id: 'bookmarks', parent: 'journal', name: 'Bookmarks', kanji: '栞', category: 'create', priority: 3, element: 'earth', status: 'available',
+    tagline: 'Everything you saved with a tap',
+    description: 'All the records you bookmarked, newest first, with search, filters by kind and a way to tidy up.',
+    href: '/saved', paths: ['/saved'],
+    aliases: ['saved', 'saved entries', 'favourites', 'favorites'],
+  },
+  {
     id: 'journal-collections', parent: 'journal', name: 'Collections', kanji: '集', category: 'create', priority: 3, element: 'earth', status: 'available',
     tagline: 'Group what you find',
     description: 'Named collections of characters, chapters, events and notes.',
@@ -341,8 +348,8 @@ export const FEATURES: readonly Feature[] = [
   {
     id: 'spoilers', name: 'Spoiler protection', kanji: '護', category: 'you', priority: 2, element: 'neutral', status: 'available',
     tagline: 'Only see what you have reached',
-    description: 'Set how far you are in the manga or anime. Every screen — profiles, search, maps, timelines — then hides what comes later. Your saved entries are here too.',
-    href: '/profile', paths: ['/profile', '/spoilers'],
+    description: 'Set how far you are in the manga or anime. Every screen — profiles, search, maps, timelines — then hides what comes later.',
+    href: '/spoilers', paths: ['/profile', '/spoilers'],
     aliases: ['spoilers', 'spoiler setting', 'settings', 'profile', 'progress', 'saved entries'],
     intents: ['change spoiler setting', 'hide spoilers'],
   },
